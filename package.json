@@ -18,6 +18,8 @@
     "lint:fix": "eslint . --fix",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
+    "test": "pnpm --filter @actio/shared build && pnpm --filter @actio/api test",
+    "test:watch": "pnpm --filter @actio/shared build && pnpm --filter @actio/api test:watch",
     "db:generate": "pnpm --filter @actio/api db:generate",
     "db:migrate": "pnpm --filter @actio/api db:migrate",
     "db:seed": "pnpm --filter @actio/api db:seed",

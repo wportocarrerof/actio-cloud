@@ -50,6 +50,7 @@ pnpm dev
 - `pnpm typecheck` — Verifica tipos TypeScript en todo el monorepo.
 - `pnpm lint` — Ejecuta ESLint en todo el monorepo.
 - `pnpm format` / `pnpm format:check` — Formatea o verifica formato con Prettier.
+- `pnpm test` / `pnpm test:watch` — Ejecuta pruebas unitarias de backend con Vitest.
 - `pnpm db:migrate` / `pnpm db:status` — Aplica o revisa migraciones Prisma sobre `actio_dev`.
 - `pnpm db:seed` — Carga datos de prueba realistas (idempotente).
 - `pnpm db:studio` — Abre Prisma Studio para explorar `actio_dev`.
