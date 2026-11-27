@@ -1,0 +1,33 @@
+{
+  "name": "actio-cloud",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Plataforma Actio Cloud — Gestión Operativa, Cotizaciones y Seguimiento de Valorizaciones (ACTIO Perú)",
+  "packageManager": "pnpm@12.16.1",
+  "engines": {
+    "node": ">=22.0.0",
+    "pnpm": ">=10.0.0"
+  },
+  "scripts": {
+    "dev": "pnpm --filter @actio/shared build && pnpm --parallel --filter @actio/api --filter @actio/web dev",
+    "dev:api": "pnpm --filter @actio/shared build && pnpm --filter @actio/api dev",
+    "dev:web": "pnpm --filter @actio/shared build && pnpm --filter @actio/web dev",
+    "build": "pnpm --filter @actio/shared build && pnpm --filter @actio/api build && pnpm --filter @actio/web build",
+    "typecheck": "pnpm --filter @actio/shared build && pnpm -r typecheck",
+    "lint": "eslint .",
+    "lint:fix": "eslint . --fix",
+    "format": "prettier --write .",
+    "format:check": "prettier --check ."
+  },
+  "devDependencies": {
+    "@eslint/js": "^9.25.0",
+    "eslint": "^9.25.0",
+    "eslint-config-prettier": "^10.1.0",
+    "eslint-plugin-react-hooks": "^5.2.0",
+    "eslint-plugin-react-refresh": "^0.4.20",
+    "globals": "^16.0.0",
+    "prettier": "^3.5.0",
+    "typescript": "^5.8.3",
+    "typescript-eslint": "^8.30.1"
+  }
+}
