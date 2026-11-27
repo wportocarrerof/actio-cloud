@@ -1,6 +1,7 @@
 import cors from '@fastify/cors';
 import Fastify, { type FastifyInstance } from 'fastify';
 import { loadEnv, type Env } from './config/env.js';
+import { rawPrisma } from './lib/prisma.js';
 import { healthRoutes } from './routes/health.js';
 
 export interface BuildAppOptions {
@@ -20,6 +21,10 @@ export async function buildApp(options: BuildAppOptions = {}): Promise<FastifyIn
   });
 
   await app.register(healthRoutes, { env });
+
+  app.addHook('onClose', async () => {
+    await rawPrisma.$disconnect();
+  });
 
   return app;
 }

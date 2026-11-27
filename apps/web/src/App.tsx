@@ -1,4 +1,4 @@
-import { MONEDAS, ROLES_USUARIO, type HealthResponse } from '@actio/shared';
+import { ESTADOS_VALORIZACION, MONEDAS, ROLES_USUARIO, type HealthResponse } from '@actio/shared';
 import { useEffect, useState } from 'react';
 
 type ApiState =
@@ -14,9 +14,6 @@ export function App() {
 
     fetch('/api/health', { signal: controller.signal })
       .then(async (res) => {
-        if (!res.ok) {
-          throw new Error(`HTTP ${res.status}`);
-        }
         const data = (await res.json()) as HealthResponse;
         setApiState({ status: 'ok', data });
       })
@@ -34,19 +31,36 @@ export function App() {
   return (
     <main>
       <h1>Actio Cloud — Entorno Local</h1>
-      <p>Base del monorepo lista (Etapa 1). Fase 1: Gestión Operativa y Valorizaciones.</p>
+      <p>
+        Base del monorepo + PostgreSQL 19 (Etapa 2). Fase 1: Gestión Operativa y Valorizaciones.
+      </p>
 
       <section>
-        <h2>Estado de la API</h2>
+        <h2>Estado de API y Base de Datos</h2>
         {apiState.status === 'loading' && (
           <p>
             Consultando <code>/api/health</code>...
           </p>
         )}
         {apiState.status === 'ok' && (
-          <p>
-            Conectada a <code>{apiState.data.service}</code> ({apiState.data.environment})
-          </p>
+          <ul className="status-list">
+            <li>
+              <strong>API:</strong> <code>{apiState.data.service}</code> (
+              {apiState.data.environment}) — estado <code>{apiState.data.status}</code>
+            </li>
+            <li>
+              <strong>PostgreSQL:</strong> <code>{apiState.data.database.status}</code>
+              {apiState.data.database.name ? (
+                <>
+                  {' '}
+                  en <code>{apiState.data.database.name}</code>
+                </>
+              ) : null}
+              {apiState.data.database.latencyMs !== undefined
+                ? ` (${apiState.data.database.latencyMs} ms)`
+                : ''}
+            </li>
+          </ul>
         )}
         {apiState.status === 'error' && (
           <p>
@@ -59,6 +73,7 @@ export function App() {
         <h2>Contratos compartidos (@actio/shared)</h2>
         <p>Monedas: {MONEDAS.join(', ')}</p>
         <p>Roles: {ROLES_USUARIO.join(', ')}</p>
+        <p>Estados valorización: {ESTADOS_VALORIZACION.join(' → ')}</p>
       </section>
     </main>
   );

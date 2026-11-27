@@ -17,7 +17,12 @@
     "lint": "eslint .",
     "lint:fix": "eslint . --fix",
     "format": "prettier --write .",
-    "format:check": "prettier --check ."
+    "format:check": "prettier --check .",
+    "db:generate": "pnpm --filter @actio/api db:generate",
+    "db:migrate": "pnpm --filter @actio/api db:migrate",
+    "db:seed": "pnpm --filter @actio/api db:seed",
+    "db:status": "pnpm --filter @actio/api db:status",
+    "db:studio": "pnpm --filter @actio/api db:studio"
   },
   "devDependencies": {
     "@eslint/js": "^9.25.0",
