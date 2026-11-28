@@ -18,7 +18,7 @@ import type {
   UpdateOperacionParsed,
 } from '../domain/clientes.js';
 import { AppError } from '../lib/errors.js';
-import { buildSoftDeleteData, prisma } from '../lib/prisma.js';
+import { buildSoftDeleteData, escapeLikeQuery, prisma, rawPrisma } from '../lib/prisma.js';
 
 function mapUbigeo(u: {
   ubigeoDistInei: string;
@@ -159,13 +159,14 @@ async function ensureClienteExists(idCliente: string): Promise<void> {
 
 export const clientesService = {
   async listUbigeos(q?: string): Promise<UbigeoDto[]> {
-    const where: Prisma.UbigeoWhereInput = q
+    const escapedQ = q ? escapeLikeQuery(q) : undefined;
+    const where: Prisma.UbigeoWhereInput = escapedQ
       ? {
           OR: [
-            { ubigeoDistInei: { contains: q, mode: 'insensitive' } },
-            { departamentoRegion: { contains: q, mode: 'insensitive' } },
-            { provincia: { contains: q, mode: 'insensitive' } },
-            { distrito: { contains: q, mode: 'insensitive' } },
+            { ubigeoDistInei: { contains: escapedQ, mode: 'insensitive' } },
+            { departamentoRegion: { contains: escapedQ, mode: 'insensitive' } },
+            { provincia: { contains: escapedQ, mode: 'insensitive' } },
+            { distrito: { contains: escapedQ, mode: 'insensitive' } },
           ],
         }
       : {};
@@ -251,10 +252,11 @@ export const clientesService = {
       where.activo = filters.activo;
     }
     if (filters.q) {
+      const escapedQ = escapeLikeQuery(filters.q);
       where.OR = [
-        { razonSocial: { contains: filters.q, mode: 'insensitive' } },
-        { rucDni: { contains: filters.q, mode: 'insensitive' } },
-        { codigoPrefijo: { contains: filters.q, mode: 'insensitive' } },
+        { razonSocial: { contains: escapedQ, mode: 'insensitive' } },
+        { rucDni: { contains: escapedQ, mode: 'insensitive' } },
+        { codigoPrefijo: { contains: escapedQ, mode: 'insensitive' } },
       ];
     }
 
@@ -421,7 +423,7 @@ export const clientesService = {
     }
 
     const updated = await prisma.cliente.update({
-      where: { idCliente },
+      where: { idCliente, eliminadoEn: null },
       data: {
         ...(input.rucDni !== undefined ? { rucDni: input.rucDni } : {}),
         ...(input.codigoPrefijo !== undefined ? { codigoPrefijo: input.codigoPrefijo } : {}),
@@ -446,32 +448,42 @@ export const clientesService = {
   },
 
   async deleteCliente(idCliente: string, actorId: string | null): Promise<void> {
-    await ensureClienteExists(idCliente);
+    await rawPrisma.$transaction(async (tx) => {
+      const locked = await tx.$queryRaw<Array<{ id_cliente: string }>>`
+        SELECT id_cliente
+        FROM public.clientes
+        WHERE id_cliente = ${idCliente}::uuid AND eliminado_en IS NULL
+        FOR UPDATE
+      `;
+      if (locked.length === 0) {
+        throw new AppError(404, 'CLIENTE_NOT_FOUND', 'El cliente solicitado no existe.');
+      }
 
-    const [operacionesCount, contactosCount] = await Promise.all([
-      prisma.operacionCliente.count({ where: { idCliente } }),
-      prisma.contactoCliente.count({ where: { idCliente } }),
-    ]);
+      const [operacionesCount, contactosCount] = await Promise.all([
+        tx.operacionCliente.count({ where: { idCliente, eliminadoEn: null } }),
+        tx.contactoCliente.count({ where: { idCliente, eliminadoEn: null } }),
+      ]);
 
-    if (operacionesCount > 0) {
-      throw new AppError(
-        409,
-        'CLIENTE_HAS_OPERACIONES',
-        'No se puede eliminar el cliente porque tiene operaciones/sedes registradas. Elimínelas primero o desactive el cliente.',
-      );
-    }
+      if (operacionesCount > 0) {
+        throw new AppError(
+          409,
+          'CLIENTE_HAS_OPERACIONES',
+          'No se puede eliminar el cliente porque tiene operaciones/sedes registradas. Elimínelas primero o desactive el cliente.',
+        );
+      }
 
-    if (contactosCount > 0) {
-      throw new AppError(
-        409,
-        'CLIENTE_HAS_CONTACTOS',
-        'No se puede eliminar el cliente porque tiene contactos registrados. Elimínelos primero o desactive el cliente.',
-      );
-    }
+      if (contactosCount > 0) {
+        throw new AppError(
+          409,
+          'CLIENTE_HAS_CONTACTOS',
+          'No se puede eliminar el cliente porque tiene contactos registrados. Elimínelos primero o desactive el cliente.',
+        );
+      }
 
-    await prisma.cliente.update({
-      where: { idCliente },
-      data: buildSoftDeleteData(actorId, true),
+      await tx.cliente.update({
+        where: { idCliente },
+        data: buildSoftDeleteData(actorId, true),
+      });
     });
   },
 
@@ -579,7 +591,7 @@ export const clientesService = {
     }
 
     const updated = await prisma.operacionCliente.update({
-      where: { idOperacion },
+      where: { idOperacion, eliminadoEn: null },
       data: {
         ...(input.ubigeoDistInei !== undefined ? { ubigeoDistInei: input.ubigeoDistInei } : {}),
         ...(input.nombreOperacion !== undefined ? { nombreOperacion: input.nombreOperacion } : {}),
@@ -608,38 +620,42 @@ export const clientesService = {
   },
 
   async deleteOperacion(idOperacion: string, actorId: string | null): Promise<void> {
-    const existing = await prisma.operacionCliente.findFirst({
-      where: { idOperacion },
-      select: { idOperacion: true },
-    });
-    if (!existing) {
-      throw new AppError(404, 'OPERACION_NOT_FOUND', 'La operación solicitada no existe.');
-    }
+    await rawPrisma.$transaction(async (tx) => {
+      const locked = await tx.$queryRaw<Array<{ id_operacion: string }>>`
+        SELECT id_operacion
+        FROM public.operaciones_cliente
+        WHERE id_operacion = ${idOperacion}::uuid AND eliminado_en IS NULL
+        FOR UPDATE
+      `;
+      if (locked.length === 0) {
+        throw new AppError(404, 'OPERACION_NOT_FOUND', 'La operación solicitada no existe.');
+      }
 
-    const [contactosCount, valorizacionesCount] = await Promise.all([
-      prisma.contactoCliente.count({ where: { idOperacion } }),
-      prisma.valorizacion.count({ where: { idOperacion } }),
-    ]);
+      const [contactosCount, valorizacionesCount] = await Promise.all([
+        tx.contactoCliente.count({ where: { idOperacion, eliminadoEn: null } }),
+        tx.valorizacion.count({ where: { idOperacion, eliminadoEn: null } }),
+      ]);
 
-    if (valorizacionesCount > 0) {
-      throw new AppError(
-        409,
-        'OPERACION_HAS_VALORIZACIONES',
-        'No se puede eliminar la operación porque tiene valorizaciones registradas. Puede desactivarla en su lugar.',
-      );
-    }
+      if (valorizacionesCount > 0) {
+        throw new AppError(
+          409,
+          'OPERACION_HAS_VALORIZACIONES',
+          'No se puede eliminar la operación porque tiene valorizaciones registradas. Puede desactivarla en su lugar.',
+        );
+      }
 
-    if (contactosCount > 0) {
-      throw new AppError(
-        409,
-        'OPERACION_HAS_CONTACTOS',
-        'No se puede eliminar la operación porque tiene contactos asociados. Reasigne o elimine esos contactos primero.',
-      );
-    }
+      if (contactosCount > 0) {
+        throw new AppError(
+          409,
+          'OPERACION_HAS_CONTACTOS',
+          'No se puede eliminar la operación porque tiene contactos asociados. Reasigne o elimine esos contactos primero.',
+        );
+      }
 
-    await prisma.operacionCliente.update({
-      where: { idOperacion },
-      data: buildSoftDeleteData(actorId, true),
+      await tx.operacionCliente.update({
+        where: { idOperacion },
+        data: buildSoftDeleteData(actorId, true),
+      });
     });
   },
 
@@ -736,7 +752,7 @@ export const clientesService = {
     }
 
     const updated = await prisma.contactoCliente.update({
-      where: { idContacto },
+      where: { idContacto, eliminadoEn: null },
       data: {
         ...(input.idOperacion !== undefined ? { idOperacion: input.idOperacion } : {}),
         ...(input.tipoContacto !== undefined ? { tipoContacto: input.tipoContacto } : {}),
@@ -766,7 +782,7 @@ export const clientesService = {
     }
 
     await prisma.contactoCliente.update({
-      where: { idContacto },
+      where: { idContacto, eliminadoEn: null },
       data: buildSoftDeleteData(actorId, true),
     });
   },

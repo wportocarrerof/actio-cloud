@@ -1,7 +1,19 @@
-import { describe, expect, it } from 'vitest';
-import { buildSoftDeleteData, SOFT_DELETE_MODELS } from './prisma.js';
+import 'dotenv/config';
+import { afterAll, describe, expect, it } from 'vitest';
+import {
+  buildSoftDeleteData,
+  escapeLikeQuery,
+  prisma,
+  rawPrisma,
+  REQUIRED_PARTIAL_UNIQUE_INDEXES,
+  SOFT_DELETE_MODELS,
+} from './prisma.js';
 
 describe('prisma — auditoría y soft delete', () => {
+  afterAll(async () => {
+    await rawPrisma.$disconnect();
+  });
+
   it('incluye todos los modelos auditables y excluye Ubigeo', () => {
     expect(SOFT_DELETE_MODELS.has('Ubigeo')).toBe(false);
     expect(SOFT_DELETE_MODELS.has('Cliente')).toBe(true);
@@ -28,5 +40,70 @@ describe('prisma — auditoría y soft delete', () => {
     expect(data.eliminadoEn).toBeInstanceOf(Date);
     expect(data.idEliminadoPor).toBeNull();
     expect('activo' in data).toBe(false);
+  });
+
+  it('mantiene todos los índices únicos parciales críticos en PostgreSQL', async () => {
+    const rows = await rawPrisma.$queryRaw<Array<{ indexname: string }>>`
+      SELECT indexname
+      FROM pg_indexes
+      WHERE schemaname = 'public'
+    `;
+    const existingIndexes = new Set(rows.map((r) => r.indexname));
+
+    for (const indexName of REQUIRED_PARTIAL_UNIQUE_INDEXES) {
+      expect(existingIndexes.has(indexName), `Falta el índice parcial ${indexName}`).toBe(true);
+    }
+  });
+
+  it('mantiene ON DELETE RESTRICT en cuentas_bancarias_proveedor y valorizacion_items', async () => {
+    const rows = await rawPrisma.$queryRaw<Array<{ conname: string; confdeltype: string }>>`
+      SELECT conname, confdeltype::text AS confdeltype
+      FROM pg_constraint
+      WHERE conname IN (
+        'cuentas_bancarias_proveedor_id_proveedor_fkey',
+        'valorizacion_items_id_valorizacion_fkey'
+      )
+    `;
+
+    expect(rows).toHaveLength(2);
+    for (const row of rows) {
+      expect(row.confdeltype, `${row.conname} debe usar RESTRICT ('r')`).toBe('r');
+    }
+  });
+
+  it('escapeLikeQuery evita que % y _ actúen como comodines SQL en contains', async () => {
+    expect(escapeLikeQuery('100%_test\\x')).toBe('100\\%\\_test\\\\x');
+    const matches = await prisma.ubigeo.findMany({
+      where: { distrito: { contains: escapeLikeQuery('%'), mode: 'insensitive' } },
+      take: 5,
+    });
+    expect(matches).toHaveLength(0);
+  });
+
+  it('filtra registros eliminados lógicamente también en findUnique', async () => {
+    const created = await rawPrisma.servicio.create({
+      data: {
+        nombreServicio: `TEST_SOFT_DELETE_${Date.now()}`,
+        eliminadoEn: new Date(),
+        activo: false,
+      },
+      select: { idServicio: true },
+    });
+
+    try {
+      const viaExtended = await prisma.servicio.findUnique({
+        where: { idServicio: created.idServicio },
+        select: { idServicio: true },
+      });
+      const viaRaw = await rawPrisma.servicio.findUnique({
+        where: { idServicio: created.idServicio },
+        select: { idServicio: true },
+      });
+
+      expect(viaExtended).toBeNull();
+      expect(viaRaw?.idServicio).toBe(created.idServicio);
+    } finally {
+      await rawPrisma.servicio.delete({ where: { idServicio: created.idServicio } });
+    }
   });
 });

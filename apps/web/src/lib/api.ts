@@ -45,7 +45,19 @@ async function requestJson<T>(url: string, init?: RequestInit): Promise<T> {
   }
 
   const text = await response.text();
-  const data = text ? (JSON.parse(text) as unknown) : undefined;
+  let data: unknown = undefined;
+  if (text) {
+    try {
+      data = JSON.parse(text) as unknown;
+    } catch {
+      if (response.ok) {
+        throw new ApiClientError(response.status, {
+          error: 'Respuesta inválida del servidor.',
+          code: 'INVALID_JSON_RESPONSE',
+        });
+      }
+    }
+  }
 
   if (!response.ok) {
     const errPayload =

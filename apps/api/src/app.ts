@@ -1,4 +1,6 @@
 import cors from '@fastify/cors';
+import helmet from '@fastify/helmet';
+import rateLimit from '@fastify/rate-limit';
 import Fastify, { type FastifyInstance } from 'fastify';
 import { loadEnv, type Env } from './config/env.js';
 import { registerErrorHandler } from './lib/errors.js';
@@ -11,6 +13,8 @@ export interface BuildAppOptions {
   env?: Env;
   logger?: boolean;
 }
+
+const MAX_JSON_BODY_BYTES = 64 * 1024; // 64 KiB suficiente para DTOs de maestros
 
 const DEV_LAN_ORIGIN_REGEX =
   /^http:\/\/(localhost|127\.0\.0\.1|192\.168\.\d{1,3}\.\d{1,3}|10\.\d{1,3}\.\d{1,3}\.\d{1,3}|172\.(1[6-9]|2\d|3[0-1])\.\d{1,3}\.\d{1,3})(:\d+)?$/;
@@ -37,9 +41,19 @@ export async function buildApp(options: BuildAppOptions = {}): Promise<FastifyIn
   const env = options.env ?? loadEnv();
   const app = Fastify({
     logger: options.logger ?? env.NODE_ENV !== 'test',
+    bodyLimit: MAX_JSON_BODY_BYTES,
   });
 
   registerErrorHandler(app);
+
+  await app.register(helmet, {
+    contentSecurityPolicy: false,
+  });
+
+  await app.register(rateLimit, {
+    max: env.NODE_ENV === 'test' ? 1000 : 180,
+    timeWindow: '1 minute',
+  });
 
   await app.register(cors, {
     origin: buildCorsOrigin(env),
@@ -49,7 +63,7 @@ export async function buildApp(options: BuildAppOptions = {}): Promise<FastifyIn
 
   await app.register(healthRoutes, { env });
   await app.register(ubigeosRoutes);
-  await app.register(clientesRoutes);
+  await app.register(clientesRoutes, { env });
 
   app.addHook('onClose', async () => {
     await rawPrisma.$disconnect();

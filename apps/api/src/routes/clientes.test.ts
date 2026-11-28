@@ -356,4 +356,24 @@ describe('Rutas Submódulo 1.1 — Clientes, Operaciones, Contactos y Ubigeos', 
     expect(res.statusCode).toBe(204);
     expect(spy).toHaveBeenCalledWith(CONTACTO_ID, null);
   });
+
+  it('rechaza payloads JSON mayores a 64 KiB con 413 PAYLOAD_TOO_LARGE', async () => {
+    const app = await createTestApp();
+    const oversizedText = 'A'.repeat(70 * 1024);
+
+    const res = await app.inject({
+      method: 'POST',
+      url: '/api/clientes',
+      payload: {
+        rucDni: '20100181167',
+        codigoPrefijo: 'BIG',
+        ubigeoDistInei: '040101',
+        razonSocial: oversizedText,
+      },
+    });
+    await app.close();
+
+    expect(res.statusCode).toBe(413);
+    expect(res.json<ApiErrorResponse>().code).toBe('PAYLOAD_TOO_LARGE');
+  });
 });

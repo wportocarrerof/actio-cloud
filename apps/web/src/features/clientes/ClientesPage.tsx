@@ -10,7 +10,7 @@ import type {
   UpdateContactoInput,
   UpdateOperacionInput,
 } from '@actio/shared';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ConfirmDialog } from '../../components/ConfirmDialog';
 import { ApiClientError, api } from '../../lib/api';
 import { ClienteDetailView, type DetailTab } from './ClienteDetailView';
@@ -81,6 +81,7 @@ export function ClientesPage() {
   const [deleteTarget, setDeleteTarget] = useState<DeleteTarget | null>(null);
   const [deleteBusy, setDeleteBusy] = useState(false);
   const [deleteError, setDeleteError] = useState<string | null>(null);
+  const listDirtyRef = useRef(false);
 
   const showToast = useCallback((message: string) => {
     setToast(message);
@@ -92,6 +93,30 @@ export function ClientesPage() {
     return () => window.clearTimeout(timer);
   }, [toast]);
 
+  const loadClientes = useCallback(
+    async (signal?: AbortSignal) => {
+      setLoadingList(true);
+      setPageError(null);
+      try {
+        const list = await api.listClientes({ q: search, activo: estadoFiltro }, signal);
+        setClientes(list);
+        listDirtyRef.current = false;
+      } catch (error) {
+        if (error instanceof DOMException && error.name === 'AbortError') return;
+        const message =
+          error instanceof ApiClientError
+            ? error.message
+            : 'No se pudo cargar la lista de clientes. Verifique que la API esté en ejecución.';
+        setPageError(message);
+      } finally {
+        if (!signal?.aborted) {
+          setLoadingList(false);
+        }
+      }
+    },
+    [search, estadoFiltro],
+  );
+
   // Sincronización con botón Atrás/Adelante del navegador
   useEffect(() => {
     const onPopState = () => {
@@ -99,10 +124,13 @@ export function ClientesPage() {
       setActiveClienteId(next.clienteId);
       setActiveTab(next.tab);
       setPageError(null);
+      if (!next.clienteId && listDirtyRef.current) {
+        void loadClientes();
+      }
     };
     window.addEventListener('popstate', onPopState);
     return () => window.removeEventListener('popstate', onPopState);
-  }, []);
+  }, [loadClientes]);
 
   const openClienteDetail = useCallback((idCliente: string, tab: DetailTab = 'operaciones') => {
     setActiveClienteId(idCliente);
@@ -112,13 +140,19 @@ export function ClientesPage() {
     window.scrollTo({ top: 0, behavior: 'instant' });
   }, []);
 
-  const backToList = useCallback((replace = false) => {
-    setActiveClienteId(null);
-    setDetalle(null);
-    setPageError(null);
-    writeRouteToLocation(null, 'operaciones', replace);
-    window.scrollTo({ top: 0, behavior: 'instant' });
-  }, []);
+  const backToList = useCallback(
+    (replace = false) => {
+      setActiveClienteId(null);
+      setDetalle(null);
+      setPageError(null);
+      writeRouteToLocation(null, 'operaciones', replace);
+      window.scrollTo({ top: 0, behavior: 'instant' });
+      if (listDirtyRef.current) {
+        void loadClientes();
+      }
+    },
+    [loadClientes],
+  );
 
   const handleTabChange = useCallback(
     (nextTab: DetailTab) => {
@@ -130,43 +164,33 @@ export function ClientesPage() {
     [activeClienteId],
   );
 
-  const loadClientes = useCallback(async () => {
-    setLoadingList(true);
-    setPageError(null);
-    try {
-      const list = await api.listClientes({ q: search, activo: estadoFiltro });
-      setClientes(list);
-    } catch (error) {
-      const message =
-        error instanceof ApiClientError
-          ? error.message
-          : 'No se pudo cargar la lista de clientes. Verifique que la API esté en ejecución.';
-      setPageError(message);
-    } finally {
-      setLoadingList(false);
-    }
-  }, [search, estadoFiltro]);
-
   useEffect(() => {
+    const controller = new AbortController();
     const timer = window.setTimeout(() => {
-      void loadClientes();
+      void loadClientes(controller.signal);
     }, 180);
-    return () => window.clearTimeout(timer);
+    return () => {
+      window.clearTimeout(timer);
+      controller.abort();
+    };
   }, [loadClientes]);
 
-  const loadDetalle = useCallback(async (idCliente: string) => {
+  const loadDetalle = useCallback(async (idCliente: string, signal?: AbortSignal) => {
     setLoadingDetail(true);
     try {
-      const data = await api.getClienteDetalle(idCliente);
+      const data = await api.getClienteDetalle(idCliente, signal);
       setDetalle(data);
     } catch (error) {
+      if (error instanceof DOMException && error.name === 'AbortError') return;
       if (error instanceof ApiClientError && error.status === 404) {
         setDetalle(null);
       } else {
         setPageError('No se pudo cargar el detalle del cliente seleccionado.');
       }
     } finally {
-      setLoadingDetail(false);
+      if (!signal?.aborted) {
+        setLoadingDetail(false);
+      }
     }
   }, []);
 
@@ -175,20 +199,24 @@ export function ClientesPage() {
       setDetalle(null);
       return;
     }
-    void loadDetalle(activeClienteId);
+    const controller = new AbortController();
+    void loadDetalle(activeClienteId, controller.signal);
+    return () => controller.abort();
   }, [activeClienteId, loadDetalle]);
 
   const handleSaveCliente = async (data: CreateClienteInput | UpdateClienteInput) => {
     if (editingCliente) {
       await api.updateCliente(editingCliente.idCliente, data);
-      await loadClientes();
       if (activeClienteId === editingCliente.idCliente) {
+        listDirtyRef.current = true;
         await loadDetalle(editingCliente.idCliente);
+      } else {
+        await loadClientes();
       }
       showToast('Cliente actualizado correctamente.');
     } else {
       const created = await api.createCliente(data as CreateClienteInput);
-      await loadClientes();
+      listDirtyRef.current = true;
       openClienteDetail(created.idCliente, 'operaciones');
       showToast(`Cliente ${created.codigoPrefijo} creado correctamente.`);
     }
@@ -197,7 +225,8 @@ export function ClientesPage() {
   const handleToggleClienteActivo = async (cliente: ClienteDetalleDto) => {
     try {
       await api.updateCliente(cliente.idCliente, { activo: !cliente.activo });
-      await Promise.all([loadClientes(), loadDetalle(cliente.idCliente)]);
+      listDirtyRef.current = true;
+      await loadDetalle(cliente.idCliente);
       showToast(cliente.activo ? 'Cliente desactivado.' : 'Cliente reactivado.');
     } catch (error) {
       setPageError(
@@ -215,7 +244,8 @@ export function ClientesPage() {
       await api.createOperacion(detalle.idCliente, data as CreateOperacionInput);
       showToast('Operación/sede registrada.');
     }
-    await Promise.all([loadClientes(), loadDetalle(detalle.idCliente)]);
+    listDirtyRef.current = true;
+    await loadDetalle(detalle.idCliente);
   };
 
   const handleSaveContacto = async (data: CreateContactoInput | UpdateContactoInput) => {
@@ -227,7 +257,8 @@ export function ClientesPage() {
       await api.createContacto(detalle.idCliente, data as CreateContactoInput);
       showToast('Contacto registrado.');
     }
-    await Promise.all([loadClientes(), loadDetalle(detalle.idCliente)]);
+    listDirtyRef.current = true;
+    await loadDetalle(detalle.idCliente);
   };
 
   const handleConfirmDelete = async () => {
@@ -239,21 +270,23 @@ export function ClientesPage() {
       if (deleteTarget.kind === 'cliente') {
         await api.deleteCliente(deleteTarget.item.idCliente);
         setDeleteTarget(null);
+        listDirtyRef.current = true;
         backToList(true);
-        await loadClientes();
         showToast('Cliente eliminado lógicamente.');
       } else if (deleteTarget.kind === 'operacion') {
         await api.deleteOperacion(deleteTarget.item.idOperacion);
         setDeleteTarget(null);
         if (detalle) {
-          await Promise.all([loadClientes(), loadDetalle(detalle.idCliente)]);
+          listDirtyRef.current = true;
+          await loadDetalle(detalle.idCliente);
         }
         showToast('Operación eliminada lógicamente.');
       } else {
         await api.deleteContacto(deleteTarget.item.idContacto);
         setDeleteTarget(null);
         if (detalle) {
-          await Promise.all([loadClientes(), loadDetalle(detalle.idCliente)]);
+          listDirtyRef.current = true;
+          await loadDetalle(detalle.idCliente);
         }
         showToast('Contacto eliminado lógicamente.');
       }

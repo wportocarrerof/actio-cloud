@@ -35,22 +35,22 @@ async function main(): Promise<void> {
   const ubigeosPath = resolve(currentDir, 'data/ubigeos_peru_2026.json');
   const ubigeos = JSON.parse(readFileSync(ubigeosPath, 'utf-8')) as UbigeoSeedRecord[];
 
-  await prisma.ubigeo.createMany({
-    data: ubigeos,
-    skipDuplicates: true,
-  });
-
-  // Normalizar nombres de registros base si existían en mayúsculas de un seed previo
-  for (const u of ubigeos) {
-    await prisma.ubigeo.updateMany({
-      where: { ubigeoDistInei: u.ubigeoDistInei },
-      data: {
-        departamentoRegion: u.departamentoRegion,
-        provincia: u.provincia,
-        distrito: u.distrito,
-      },
-    });
-  }
+  await prisma.$transaction(
+    ubigeos.map((u) =>
+      prisma.ubigeo.upsert({
+        where: { ubigeoDistInei: u.ubigeoDistInei },
+        create: u,
+        update: {
+          ubigeoDistReniec: u.ubigeoDistReniec,
+          ubigeoProvInei: u.ubigeoProvInei,
+          ubigeoDeptInei: u.ubigeoDeptInei,
+          departamentoRegion: u.departamentoRegion,
+          provincia: u.provincia,
+          distrito: u.distrito,
+        },
+      }),
+    ),
+  );
   console.log(`Catálogo Ubigeo sincronizado: ${ubigeos.length} distritos.`);
 
   // 2. Usuarios base por rol (idempotente por email activo)

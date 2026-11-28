@@ -1,4 +1,5 @@
 import type { FastifyInstance } from 'fastify';
+import type { Env } from '../config/env.js';
 import {
   clienteDisponibilidadQuerySchema,
   createClienteSchema,
@@ -13,7 +14,9 @@ import {
 import { resolveActorId } from '../lib/audit.js';
 import { clientesService } from '../services/clientes.service.js';
 
-export async function clientesRoutes(app: FastifyInstance): Promise<void> {
+export async function clientesRoutes(app: FastifyInstance, options: { env: Env }): Promise<void> {
+  const actorOptions = { allowDevHeaderFallback: options.env.NODE_ENV !== 'production' };
+
   app.get('/api/clientes', async (request) => {
     const query = listClientesQuerySchema.parse(request.query);
     return clientesService.listClientes(query);
@@ -26,7 +29,7 @@ export async function clientesRoutes(app: FastifyInstance): Promise<void> {
 
   app.post('/api/clientes', async (request, reply) => {
     const body = createClienteSchema.parse(request.body);
-    const actorId = resolveActorId(request.headers);
+    const actorId = await resolveActorId(request, actorOptions);
     const created = await clientesService.createCliente(body, actorId);
     return reply.code(201).send(created);
   });
@@ -39,7 +42,7 @@ export async function clientesRoutes(app: FastifyInstance): Promise<void> {
   app.patch<{ Params: { idCliente: string } }>('/api/clientes/:idCliente', async (request) => {
     const idCliente = uuidSchema.parse(request.params.idCliente);
     const body = updateClienteSchema.parse(request.body);
-    const actorId = resolveActorId(request.headers);
+    const actorId = await resolveActorId(request, actorOptions);
     return clientesService.updateCliente(idCliente, body, actorId);
   });
 
@@ -47,7 +50,7 @@ export async function clientesRoutes(app: FastifyInstance): Promise<void> {
     '/api/clientes/:idCliente',
     async (request, reply) => {
       const idCliente = uuidSchema.parse(request.params.idCliente);
-      const actorId = resolveActorId(request.headers);
+      const actorId = await resolveActorId(request, actorOptions);
       await clientesService.deleteCliente(idCliente, actorId);
       return reply.code(204).send();
     },
@@ -67,7 +70,7 @@ export async function clientesRoutes(app: FastifyInstance): Promise<void> {
     async (request, reply) => {
       const idCliente = uuidSchema.parse(request.params.idCliente);
       const body = createOperacionSchema.parse(request.body);
-      const actorId = resolveActorId(request.headers);
+      const actorId = await resolveActorId(request, actorOptions);
       const created = await clientesService.createOperacion(idCliente, body, actorId);
       return reply.code(201).send(created);
     },
@@ -78,7 +81,7 @@ export async function clientesRoutes(app: FastifyInstance): Promise<void> {
     async (request) => {
       const idOperacion = uuidSchema.parse(request.params.idOperacion);
       const body = updateOperacionSchema.parse(request.body);
-      const actorId = resolveActorId(request.headers);
+      const actorId = await resolveActorId(request, actorOptions);
       return clientesService.updateOperacion(idOperacion, body, actorId);
     },
   );
@@ -87,7 +90,7 @@ export async function clientesRoutes(app: FastifyInstance): Promise<void> {
     '/api/operaciones/:idOperacion',
     async (request, reply) => {
       const idOperacion = uuidSchema.parse(request.params.idOperacion);
-      const actorId = resolveActorId(request.headers);
+      const actorId = await resolveActorId(request, actorOptions);
       await clientesService.deleteOperacion(idOperacion, actorId);
       return reply.code(204).send();
     },
@@ -107,7 +110,7 @@ export async function clientesRoutes(app: FastifyInstance): Promise<void> {
     async (request, reply) => {
       const idCliente = uuidSchema.parse(request.params.idCliente);
       const body = createContactoSchema.parse(request.body);
-      const actorId = resolveActorId(request.headers);
+      const actorId = await resolveActorId(request, actorOptions);
       const created = await clientesService.createContacto(idCliente, body, actorId);
       return reply.code(201).send(created);
     },
@@ -116,7 +119,7 @@ export async function clientesRoutes(app: FastifyInstance): Promise<void> {
   app.patch<{ Params: { idContacto: string } }>('/api/contactos/:idContacto', async (request) => {
     const idContacto = uuidSchema.parse(request.params.idContacto);
     const body = updateContactoSchema.parse(request.body);
-    const actorId = resolveActorId(request.headers);
+    const actorId = await resolveActorId(request, actorOptions);
     return clientesService.updateContacto(idContacto, body, actorId);
   });
 
@@ -124,7 +127,7 @@ export async function clientesRoutes(app: FastifyInstance): Promise<void> {
     '/api/contactos/:idContacto',
     async (request, reply) => {
       const idContacto = uuidSchema.parse(request.params.idContacto);
-      const actorId = resolveActorId(request.headers);
+      const actorId = await resolveActorId(request, actorOptions);
       await clientesService.deleteContacto(idContacto, actorId);
       return reply.code(204).send();
     },

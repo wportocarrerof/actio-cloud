@@ -25,7 +25,7 @@ export interface DatabaseHealth {
 export interface HealthResponse {
   status: 'ok' | 'degraded';
   service: 'actio-api';
-  environment: string;
+  environment?: string;
   timestamp: string;
   database: DatabaseHealth;
 }

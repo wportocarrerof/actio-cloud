@@ -54,6 +54,20 @@ function mapPrismaError(error: Prisma.PrismaClientKnownRequestError): AppError |
         'Ya existe un cliente activo con ese código prefijo.',
       );
     }
+    if (target.includes('operaciones_cliente') || target.includes('nombre_operacion')) {
+      return new AppError(
+        409,
+        'DUPLICATE_OPERACION',
+        'Ya existe una operación activa con ese nombre para este cliente.',
+      );
+    }
+    if (target.includes('doc_proveedor')) {
+      return new AppError(
+        409,
+        'DUPLICATE_DOC_PROVEEDOR',
+        'Ya existe un proveedor activo con ese RUC/DNI.',
+      );
+    }
 
     return new AppError(409, 'UNIQUE_VIOLATION', 'Ya existe un registro activo con esos datos.');
   }
@@ -102,6 +116,34 @@ export function registerErrorHandler(app: FastifyInstance): void {
         };
         return reply.code(mapped.statusCode).send(payload);
       }
+    }
+
+    const fastifyError = error as { statusCode?: unknown; code?: unknown; message?: unknown };
+    const fastifyStatus =
+      typeof fastifyError.statusCode === 'number' ? fastifyError.statusCode : undefined;
+
+    if (fastifyStatus && fastifyStatus >= 400 && fastifyStatus < 500) {
+      const fastifyCode =
+        typeof fastifyError.code === 'string' ? fastifyError.code : 'HTTP_ERROR';
+      const fastifyMessage =
+        typeof fastifyError.message === 'string' && fastifyError.message.length > 0
+          ? fastifyError.message
+          : 'Solicitud inválida.';
+      const payload: ApiErrorResponse = {
+        error:
+          fastifyStatus === 429
+            ? 'Demasiadas solicitudes. Intente nuevamente en unos segundos.'
+            : fastifyStatus === 413
+              ? 'El tamaño de la solicitud excede el límite permitido.'
+              : fastifyMessage,
+        code:
+          fastifyStatus === 429
+            ? 'RATE_LIMIT_EXCEEDED'
+            : fastifyStatus === 413
+              ? 'PAYLOAD_TOO_LARGE'
+              : fastifyCode,
+      };
+      return reply.code(fastifyStatus).send(payload);
     }
 
     app.log.error(error);

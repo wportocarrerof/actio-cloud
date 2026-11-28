@@ -310,7 +310,7 @@ model CuentaBancariaProveedor {
   idEliminadoPor   String?                @map("id_eliminado_por") @db.Uuid
   eliminadoEn      DateTime?              @map("eliminado_en") @db.Timestamptz
 
-  proveedor      Proveedor @relation(fields: [idProveedor], references: [idProveedor], onDelete: Cascade, onUpdate: NoAction)
+  proveedor      Proveedor @relation(fields: [idProveedor], references: [idProveedor], onDelete: Restrict, onUpdate: NoAction)
   creadoPor      Usuario?  @relation("CuentaBancariaCreadoPor", fields: [idCreadoPor], references: [idUsuario], onDelete: Restrict, onUpdate: NoAction)
   actualizadoPor Usuario?  @relation("CuentaBancariaActualizadoPor", fields: [idActualizadoPor], references: [idUsuario], onDelete: Restrict, onUpdate: NoAction)
   eliminadoPor   Usuario?  @relation("CuentaBancariaEliminadoPor", fields: [idEliminadoPor], references: [idUsuario], onDelete: Restrict, onUpdate: NoAction)
@@ -440,7 +440,7 @@ model ValorizacionItem {
   idEliminadoPor     String?          @map("id_eliminado_por") @db.Uuid
   eliminadoEn        DateTime?        @map("eliminado_en") @db.Timestamptz
 
-  valorizacion   Valorizacion @relation(fields: [idValorizacion], references: [idValorizacion], onDelete: Cascade, onUpdate: NoAction)
+  valorizacion   Valorizacion @relation(fields: [idValorizacion], references: [idValorizacion], onDelete: Restrict, onUpdate: NoAction)
   unidad         Unidad?      @relation(fields: [idUnidad], references: [idUnidad], onDelete: Restrict, onUpdate: NoAction)
   proveedor      Proveedor?   @relation(fields: [idProveedor], references: [idProveedor], onDelete: Restrict, onUpdate: NoAction)
   servicio       Servicio?    @relation(fields: [idServicio], references: [idServicio], onDelete: Restrict, onUpdate: NoAction)

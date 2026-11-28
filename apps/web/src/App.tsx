@@ -60,7 +60,7 @@ export function App() {
               <span
                 className={`status-dot ${health.data.database.status === 'connected' ? 'status-dot--ok' : 'status-dot--err'}`}
               >
-                {health.data.database.name ?? 'actio_dev'} ·{' '}
+                {health.data.database.name ?? 'BD'} ·{' '}
                 {health.data.database.status === 'connected' ? 'Conectado' : 'Sin BD'}
               </span>
             )}
