@@ -1,12 +1,36 @@
 import cors from '@fastify/cors';
 import Fastify, { type FastifyInstance } from 'fastify';
 import { loadEnv, type Env } from './config/env.js';
+import { registerErrorHandler } from './lib/errors.js';
 import { rawPrisma } from './lib/prisma.js';
+import { clientesRoutes } from './routes/clientes.js';
 import { healthRoutes } from './routes/health.js';
+import { ubigeosRoutes } from './routes/ubigeos.js';
 
 export interface BuildAppOptions {
   env?: Env;
   logger?: boolean;
+}
+
+const DEV_LAN_ORIGIN_REGEX =
+  /^http:\/\/(localhost|127\.0\.0\.1|192\.168\.\d{1,3}\.\d{1,3}|10\.\d{1,3}\.\d{1,3}\.\d{1,3}|172\.(1[6-9]|2\d|3[0-1])\.\d{1,3}\.\d{1,3})(:\d+)?$/;
+
+function buildCorsOrigin(env: Env) {
+  const allowed = env.CORS_ORIGIN.split(',')
+    .map((v) => v.trim())
+    .filter(Boolean);
+
+  if (env.NODE_ENV !== 'development') {
+    return allowed.length === 1 ? allowed[0] : allowed;
+  }
+
+  return (origin: string | undefined, callback: (err: Error | null, allow: boolean) => void) => {
+    if (!origin || allowed.includes(origin) || DEV_LAN_ORIGIN_REGEX.test(origin)) {
+      callback(null, true);
+      return;
+    }
+    callback(null, false);
+  };
 }
 
 export async function buildApp(options: BuildAppOptions = {}): Promise<FastifyInstance> {
@@ -15,12 +39,17 @@ export async function buildApp(options: BuildAppOptions = {}): Promise<FastifyIn
     logger: options.logger ?? env.NODE_ENV !== 'test',
   });
 
+  registerErrorHandler(app);
+
   await app.register(cors, {
-    origin: env.CORS_ORIGIN,
+    origin: buildCorsOrigin(env),
     credentials: true,
+    methods: ['GET', 'POST', 'PATCH', 'PUT', 'DELETE', 'OPTIONS'],
   });
 
   await app.register(healthRoutes, { env });
+  await app.register(ubigeosRoutes);
+  await app.register(clientesRoutes);
 
   app.addHook('onClose', async () => {
     await rawPrisma.$disconnect();

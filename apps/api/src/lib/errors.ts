@@ -1,0 +1,114 @@
+import type { ApiErrorResponse } from '@actio/shared';
+import { Prisma } from '@prisma/client';
+import type { FastifyInstance } from 'fastify';
+import { ZodError } from 'zod';
+
+export class AppError extends Error {
+  readonly statusCode: number;
+  readonly code: string;
+  readonly details?: Record<string, string[]>;
+
+  constructor(
+    statusCode: number,
+    code: string,
+    message: string,
+    details?: Record<string, string[]>,
+  ) {
+    super(message);
+    this.name = 'AppError';
+    this.statusCode = statusCode;
+    this.code = code;
+    this.details = details;
+  }
+}
+
+function formatZodDetails(error: ZodError): Record<string, string[]> {
+  const flattened = error.flatten();
+  const details: Record<string, string[]> = {};
+
+  for (const [key, messages] of Object.entries(flattened.fieldErrors)) {
+    if (messages && messages.length > 0) {
+      details[key] = messages;
+    }
+  }
+
+  if (flattened.formErrors.length > 0) {
+    details._form = flattened.formErrors;
+  }
+
+  return details;
+}
+
+function mapPrismaError(error: Prisma.PrismaClientKnownRequestError): AppError | null {
+  if (error.code === 'P2002') {
+    const targetRaw = error.meta?.target;
+    const target = Array.isArray(targetRaw) ? targetRaw.join(', ') : String(targetRaw ?? '');
+
+    if (target.includes('ruc_dni')) {
+      return new AppError(409, 'DUPLICATE_RUC_DNI', 'Ya existe un cliente activo con ese RUC/DNI.');
+    }
+    if (target.includes('codigo_prefijo')) {
+      return new AppError(
+        409,
+        'DUPLICATE_CODIGO_PREFIJO',
+        'Ya existe un cliente activo con ese código prefijo.',
+      );
+    }
+
+    return new AppError(409, 'UNIQUE_VIOLATION', 'Ya existe un registro activo con esos datos.');
+  }
+
+  if (error.code === 'P2003') {
+    return new AppError(
+      400,
+      'FOREIGN_KEY_VIOLATION',
+      'Referencia inválida a un registro relacionado.',
+    );
+  }
+
+  if (error.code === 'P2025') {
+    return new AppError(404, 'RECORD_NOT_FOUND', 'El registro solicitado no existe.');
+  }
+
+  return null;
+}
+
+export function registerErrorHandler(app: FastifyInstance): void {
+  app.setErrorHandler((error, _request, reply) => {
+    if (error instanceof AppError) {
+      const payload: ApiErrorResponse = {
+        error: error.message,
+        code: error.code,
+        ...(error.details ? { details: error.details } : {}),
+      };
+      return reply.code(error.statusCode).send(payload);
+    }
+
+    if (error instanceof ZodError) {
+      const payload: ApiErrorResponse = {
+        error: 'Datos de entrada inválidos.',
+        code: 'VALIDATION_ERROR',
+        details: formatZodDetails(error),
+      };
+      return reply.code(400).send(payload);
+    }
+
+    if (error instanceof Prisma.PrismaClientKnownRequestError) {
+      const mapped = mapPrismaError(error);
+      if (mapped) {
+        const payload: ApiErrorResponse = {
+          error: mapped.message,
+          code: mapped.code,
+        };
+        return reply.code(mapped.statusCode).send(payload);
+      }
+    }
+
+    app.log.error(error);
+    const payload: ApiErrorResponse = {
+      error: 'Error interno del servidor.',
+      code: 'INTERNAL_ERROR',
+    };
+    return reply.code(500).send(payload);
+  });
+}

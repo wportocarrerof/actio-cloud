@@ -1,4 +1,7 @@
 import 'dotenv/config';
+import { readFileSync } from 'node:fs';
+import { dirname, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import {
   CombustibleEnum,
   EstadoUnidadEnum,
@@ -13,75 +16,42 @@ import {
 } from '@prisma/client';
 
 const prisma = new PrismaClient();
+const currentDir = dirname(fileURLToPath(import.meta.url));
+
+interface UbigeoSeedRecord {
+  ubigeoDistInei: string;
+  ubigeoDistReniec: string | null;
+  ubigeoProvInei: string;
+  ubigeoDeptInei: string;
+  departamentoRegion: string;
+  provincia: string;
+  distrito: string;
+}
 
 async function main(): Promise<void> {
   console.log('Iniciando seed de Actio Cloud (actio_dev)...');
 
-  // 1. Catálogo Ubigeo base (Arequipa, Lima, Callao, Cusco)
-  const ubigeos = [
-    {
-      ubigeoDistInei: '040101',
-      ubigeoDistReniec: '040101',
-      ubigeoProvInei: '0401',
-      ubigeoDeptInei: '04',
-      departamentoRegion: 'AREQUIPA',
-      provincia: 'AREQUIPA',
-      distrito: 'AREQUIPA',
-    },
-    {
-      ubigeoDistInei: '040126',
-      ubigeoDistReniec: '040126',
-      ubigeoProvInei: '0401',
-      ubigeoDeptInei: '04',
-      departamentoRegion: 'AREQUIPA',
-      provincia: 'AREQUIPA',
-      distrito: 'YANAHUARA',
-    },
-    {
-      ubigeoDistInei: '040104',
-      ubigeoDistReniec: '040104',
-      ubigeoProvInei: '0401',
-      ubigeoDeptInei: '04',
-      departamentoRegion: 'AREQUIPA',
-      provincia: 'AREQUIPA',
-      distrito: 'CERRO COLORADO',
-    },
-    {
-      ubigeoDistInei: '150101',
-      ubigeoDistReniec: '140101',
-      ubigeoProvInei: '1501',
-      ubigeoDeptInei: '15',
-      departamentoRegion: 'LIMA',
-      provincia: 'LIMA',
-      distrito: 'LIMA',
-    },
-    {
-      ubigeoDistInei: '070101',
-      ubigeoDistReniec: '240101',
-      ubigeoProvInei: '0701',
-      ubigeoDeptInei: '07',
-      departamentoRegion: 'CALLAO',
-      provincia: 'CALLAO',
-      distrito: 'CALLAO',
-    },
-    {
-      ubigeoDistInei: '080101',
-      ubigeoDistReniec: '070101',
-      ubigeoProvInei: '0801',
-      ubigeoDeptInei: '08',
-      departamentoRegion: 'CUSCO',
-      provincia: 'CUSCO',
-      distrito: 'CUSCO',
-    },
-  ];
+  // 1. Catálogo Ubigeo oficial INEI/RENIEC 2026 (25 departamentos, 196 provincias, 280 distritos)
+  const ubigeosPath = resolve(currentDir, 'data/ubigeos_peru_2026.json');
+  const ubigeos = JSON.parse(readFileSync(ubigeosPath, 'utf-8')) as UbigeoSeedRecord[];
 
+  await prisma.ubigeo.createMany({
+    data: ubigeos,
+    skipDuplicates: true,
+  });
+
+  // Normalizar nombres de registros base si existían en mayúsculas de un seed previo
   for (const u of ubigeos) {
-    await prisma.ubigeo.upsert({
+    await prisma.ubigeo.updateMany({
       where: { ubigeoDistInei: u.ubigeoDistInei },
-      update: {},
-      create: u,
+      data: {
+        departamentoRegion: u.departamentoRegion,
+        provincia: u.provincia,
+        distrito: u.distrito,
+      },
     });
   }
+  console.log(`Catálogo Ubigeo sincronizado: ${ubigeos.length} distritos.`);
 
   // 2. Usuarios base por rol (idempotente por email activo)
   const usuariosBase = [

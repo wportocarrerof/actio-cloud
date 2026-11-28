@@ -1,80 +1,79 @@
-import { ESTADOS_VALORIZACION, MONEDAS, ROLES_USUARIO, type HealthResponse } from '@actio/shared';
+import type { HealthResponse } from '@actio/shared';
 import { useEffect, useState } from 'react';
+import { ClientesPage } from './features/clientes/ClientesPage';
+import { api } from './lib/api';
 
-type ApiState =
+type HealthState =
   | { status: 'loading' }
   | { status: 'ok'; data: HealthResponse }
-  | { status: 'error'; message: string };
+  | { status: 'error' };
 
 export function App() {
-  const [apiState, setApiState] = useState<ApiState>({ status: 'loading' });
+  const [health, setHealth] = useState<HealthState>({ status: 'loading' });
 
   useEffect(() => {
     const controller = new AbortController();
-
-    fetch('/api/health', { signal: controller.signal })
-      .then(async (res) => {
-        const data = (await res.json()) as HealthResponse;
-        setApiState({ status: 'ok', data });
-      })
+    api
+      .getHealth(controller.signal)
+      .then((data) => setHealth({ status: 'ok', data }))
       .catch((error: unknown) => {
-        if (error instanceof DOMException && error.name === 'AbortError') {
-          return;
-        }
-        const message = error instanceof Error ? error.message : 'Error desconocido';
-        setApiState({ status: 'error', message });
+        if (error instanceof DOMException && error.name === 'AbortError') return;
+        setHealth({ status: 'error' });
       });
-
     return () => controller.abort();
   }, []);
 
   return (
-    <main>
-      <h1>Actio Cloud — Entorno Local</h1>
-      <p>
-        Base del monorepo + PostgreSQL 19 (Etapa 2). Fase 1: Gestión Operativa y Valorizaciones.
-      </p>
+    <div className="app-shell">
+      <header className="topbar">
+        <div className="topbar-inner">
+          <div className="brand">
+            <span className="brand-mark" aria-hidden="true">
+              AC
+            </span>
+            <div>
+              <strong className="brand-name">Actio Cloud</strong>
+              <span className="brand-sub">Módulo 1 · Maestros de Negocio</span>
+            </div>
+          </div>
 
-      <section>
-        <h2>Estado de API y Base de Datos</h2>
-        {apiState.status === 'loading' && (
-          <p>
-            Consultando <code>/api/health</code>...
-          </p>
-        )}
-        {apiState.status === 'ok' && (
-          <ul className="status-list">
-            <li>
-              <strong>API:</strong> <code>{apiState.data.service}</code> (
-              {apiState.data.environment}) — estado <code>{apiState.data.status}</code>
-            </li>
-            <li>
-              <strong>PostgreSQL:</strong> <code>{apiState.data.database.status}</code>
-              {apiState.data.database.name ? (
-                <>
-                  {' '}
-                  en <code>{apiState.data.database.name}</code>
-                </>
-              ) : null}
-              {apiState.data.database.latencyMs !== undefined
-                ? ` (${apiState.data.database.latencyMs} ms)`
-                : ''}
-            </li>
-          </ul>
-        )}
-        {apiState.status === 'error' && (
-          <p>
-            API no disponible ({apiState.message}). Ejecuta <code>pnpm dev</code>.
-          </p>
-        )}
-      </section>
+          <nav className="module-nav" aria-label="Submódulos de Maestros">
+            <span className="nav-pill nav-pill--active" aria-current="page">
+              1.1 Clientes y Sedes
+            </span>
+            <span className="nav-pill nav-pill--disabled" aria-disabled="true">
+              1.2 Proveedores
+            </span>
+            <span className="nav-pill nav-pill--disabled" aria-disabled="true">
+              1.3 Flota y Unidades
+            </span>
+            <span className="nav-pill nav-pill--disabled" aria-disabled="true">
+              1.4 Tarifarios
+            </span>
+          </nav>
 
-      <section>
-        <h2>Contratos compartidos (@actio/shared)</h2>
-        <p>Monedas: {MONEDAS.join(', ')}</p>
-        <p>Roles: {ROLES_USUARIO.join(', ')}</p>
-        <p>Estados valorización: {ESTADOS_VALORIZACION.join(' → ')}</p>
-      </section>
-    </main>
+          <div className="health-badge" aria-live="polite">
+            {health.status === 'loading' && (
+              <span className="status-dot status-dot--warn">Conectando API...</span>
+            )}
+            {health.status === 'ok' && (
+              <span
+                className={`status-dot ${health.data.database.status === 'connected' ? 'status-dot--ok' : 'status-dot--err'}`}
+              >
+                {health.data.database.name ?? 'actio_dev'} ·{' '}
+                {health.data.database.status === 'connected' ? 'Conectado' : 'Sin BD'}
+              </span>
+            )}
+            {health.status === 'error' && (
+              <span className="status-dot status-dot--err">API sin conexión</span>
+            )}
+          </div>
+        </div>
+      </header>
+
+      <main className="app-main">
+        <ClientesPage />
+      </main>
+    </div>
   );
 }
