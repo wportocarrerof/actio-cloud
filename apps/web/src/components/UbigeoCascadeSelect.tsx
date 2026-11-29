@@ -19,7 +19,7 @@ const distritosCache = new Map<string, UbigeoDto[]>();
 export function UbigeoCascadeSelect({
   value,
   onChange,
-  label = 'Ubigeo (INEI) *',
+  label = 'Ubicación *',
   hint = 'Seleccione Departamento, Provincia y Distrito.',
   required = true,
   disabled = false,
@@ -175,7 +175,6 @@ export function UbigeoCascadeSelect({
     <fieldset className="ubigeo-fieldset" disabled={disabled}>
       <div className="ubigeo-legend-row">
         <legend>{label}</legend>
-        {value ? <span className="ubigeo-code-badge mono">INEI {value}</span> : null}
       </div>
       <p id={`${idPrefix}-hint`} className="field-hint">
         {hint}

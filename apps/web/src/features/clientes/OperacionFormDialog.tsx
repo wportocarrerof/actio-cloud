@@ -175,8 +175,9 @@ export function OperacionFormDialog({
         <UbigeoCascadeSelect
           value={ubigeoDistInei}
           onChange={setUbigeoDistInei}
-          label="Ubigeo de operación (INEI) *"
-          hint="Elija Departamento, Provincia y Distrito donde opera esta sede."
+          label="Ubicación *"
+          hint="Seleccione Departamento, Provincia y Distrito de la sede."
+          required
           disabled={busy}
         />
 

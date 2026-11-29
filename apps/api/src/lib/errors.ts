@@ -68,6 +68,13 @@ function mapPrismaError(error: Prisma.PrismaClientKnownRequestError): AppError |
         'Ya existe un proveedor activo con ese RUC/DNI.',
       );
     }
+    if (target.includes('cuentas_bancarias') || target.includes('numero_cuenta')) {
+      return new AppError(
+        409,
+        'DUPLICATE_NUMERO_CUENTA',
+        'Ya existe una cuenta bancaria activa con ese número para este proveedor.',
+      );
+    }
 
     return new AppError(409, 'UNIQUE_VIOLATION', 'Ya existe un registro activo con esos datos.');
   }

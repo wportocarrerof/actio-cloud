@@ -6,15 +6,23 @@ import type {
   ContactoClienteDto,
   CreateClienteInput,
   CreateContactoInput,
+  CreateCuentaBancariaInput,
   CreateOperacionInput,
+  CreateProveedorInput,
+  CuentaBancariaProveedorDto,
   HealthResponse,
   OperacionClienteDto,
+  ProveedorDetalleDto,
+  ProveedorDisponibilidadDto,
+  ProveedorDto,
   UbigeoDepartamentoDto,
   UbigeoDto,
   UbigeoProvinciaDto,
   UpdateClienteInput,
   UpdateContactoInput,
+  UpdateCuentaBancariaInput,
   UpdateOperacionInput,
+  UpdateProveedorInput,
 } from '@actio/shared';
 
 export class ApiClientError extends Error {
@@ -189,6 +197,80 @@ export const api = {
 
   deleteContacto(idContacto: string): Promise<void> {
     return requestJson<void>(`/api/contactos/${idContacto}`, {
+      method: 'DELETE',
+    });
+  },
+
+  // Submódulo 1.2 — Proveedores y Cuentas Bancarias
+  checkProveedorDisponibilidad(
+    params: { docProveedor: string; excludeId?: string },
+    signal?: AbortSignal,
+  ): Promise<ProveedorDisponibilidadDto> {
+    const qs = new URLSearchParams({ docProveedor: params.docProveedor });
+    if (params.excludeId) qs.set('excludeId', params.excludeId);
+    return requestJson<ProveedorDisponibilidadDto>(
+      `/api/proveedores/disponibilidad?${qs.toString()}`,
+      { signal },
+    );
+  },
+
+  listProveedores(
+    filters: { q?: string; activo?: 'all' | 'true' | 'false' } = {},
+    signal?: AbortSignal,
+  ): Promise<ProveedorDto[]> {
+    const params = new URLSearchParams();
+    if (filters.q?.trim()) params.set('q', filters.q.trim());
+    if (filters.activo && filters.activo !== 'all') params.set('activo', filters.activo);
+    const qs = params.toString();
+    return requestJson<ProveedorDto[]>(`/api/proveedores${qs ? `?${qs}` : ''}`, { signal });
+  },
+
+  getProveedorDetalle(idProveedor: string, signal?: AbortSignal): Promise<ProveedorDetalleDto> {
+    return requestJson<ProveedorDetalleDto>(`/api/proveedores/${idProveedor}`, { signal });
+  },
+
+  createProveedor(input: CreateProveedorInput): Promise<ProveedorDto> {
+    return requestJson<ProveedorDto>('/api/proveedores', {
+      method: 'POST',
+      body: JSON.stringify(input),
+    });
+  },
+
+  updateProveedor(idProveedor: string, input: UpdateProveedorInput): Promise<ProveedorDto> {
+    return requestJson<ProveedorDto>(`/api/proveedores/${idProveedor}`, {
+      method: 'PATCH',
+      body: JSON.stringify(input),
+    });
+  },
+
+  deleteProveedor(idProveedor: string): Promise<void> {
+    return requestJson<void>(`/api/proveedores/${idProveedor}`, {
+      method: 'DELETE',
+    });
+  },
+
+  createCuentaBancaria(
+    idProveedor: string,
+    input: CreateCuentaBancariaInput,
+  ): Promise<CuentaBancariaProveedorDto> {
+    return requestJson<CuentaBancariaProveedorDto>(`/api/proveedores/${idProveedor}/cuentas`, {
+      method: 'POST',
+      body: JSON.stringify(input),
+    });
+  },
+
+  updateCuentaBancaria(
+    idCuentaBancaria: string,
+    input: UpdateCuentaBancariaInput,
+  ): Promise<CuentaBancariaProveedorDto> {
+    return requestJson<CuentaBancariaProveedorDto>(`/api/cuentas-bancarias/${idCuentaBancaria}`, {
+      method: 'PATCH',
+      body: JSON.stringify(input),
+    });
+  },
+
+  deleteCuentaBancaria(idCuentaBancaria: string): Promise<void> {
+    return requestJson<void>(`/api/cuentas-bancarias/${idCuentaBancaria}`, {
       method: 'DELETE',
     });
   },

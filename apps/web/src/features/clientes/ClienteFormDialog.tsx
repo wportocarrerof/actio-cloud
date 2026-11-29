@@ -370,18 +370,10 @@ export function ClienteFormDialog({
           </div>
         </div>
 
-        <UbigeoCascadeSelect
-          value={ubigeoDistInei}
-          onChange={setUbigeoDistInei}
-          label="Ubigeo fiscal (INEI) *"
-          hint="Elija Departamento, Provincia y Distrito del cliente."
-          disabled={busy}
-        />
-
         <div className="field">
           <label htmlFor={`${idPrefix}-dir`}>Dirección fiscal / oficina</label>
           <span id={`${idPrefix}-dir-hint`} className="field-hint">
-            Opcional. Calle, avenida y referencia.
+            Calle, avenida y referencia.
           </span>
           <input
             id={`${idPrefix}-dir`}
@@ -394,6 +386,15 @@ export function ClienteFormDialog({
             placeholder="Av. Ejército 710, Arequipa"
           />
         </div>
+
+        <UbigeoCascadeSelect
+          value={ubigeoDistInei}
+          onChange={setUbigeoDistInei}
+          label="Ubicación *"
+          hint="Seleccione Departamento, Provincia y Distrito."
+          required
+          disabled={busy}
+        />
 
         <label className="checkbox-inline">
           <input
