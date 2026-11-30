@@ -12,13 +12,19 @@ export const SOFT_DELETE_MODELS = new Set<string>([
   'ContactoCliente',
   'Proveedor',
   'CuentaBancariaProveedor',
+  'ProveedorServicio',
   'Unidad',
+  'UnidadDocumento',
   'Servicio',
+  'TarifarioServicio',
+  'TarifarioCorrectivo',
   'Valorizacion',
   'ValorizacionItem',
 ]);
 
 const READ_OPERATIONS = new Set<string>([
+  'findUnique',
+  'findUniqueOrThrow',
   'findFirst',
   'findFirstOrThrow',
   'findMany',
@@ -26,6 +32,26 @@ const READ_OPERATIONS = new Set<string>([
   'aggregate',
   'groupBy',
 ]);
+
+/**
+ * Índices únicos parciales (`WHERE eliminado_en IS NULL`) mantenidos por migraciones SQL.
+ * Verificados por tests automatizados para evitar que un diff de Prisma los elimine.
+ */
+export const REQUIRED_PARTIAL_UNIQUE_INDEXES = [
+  'uq_usuarios_email_activo',
+  'uq_clientes_ruc_dni_activo',
+  'uq_clientes_codigo_prefijo_activo',
+  'uq_operaciones_cliente_nombre_activo',
+  'uq_proveedores_doc_proveedor_activo',
+  'uq_cuentas_bancarias_prov_numero_activo',
+  'uq_proveedor_servicios_par_activo',
+  'uq_unidades_placa_activo',
+  'uq_servicios_codigo_activo',
+  'uq_servicios_nombre_servicio_activo',
+  'uq_tarifario_servicios_codigo_activo',
+  'uq_tarifario_correctivos_codigo_activo',
+  'uq_valorizaciones_codigo_valorizacion_activo',
+] as const;
 
 export const rawPrisma = new PrismaClient();
 
@@ -58,6 +84,13 @@ export const prisma = rawPrisma.$extends({
 export type ActioPrismaClient = typeof prisma;
 
 /**
+ * Escapa comodines de SQL LIKE/ILIKE (`\`, `%`, `_`) para búsquedas literales con `contains`.
+ */
+export function escapeLikeQuery(value: string): string {
+  return value.replace(/[\\%_]/g, '\\$&');
+}
+
+/**
  * Genera el payload estándar para borrado lógico (soft delete) con trazabilidad de usuario.
  */
 export function buildSoftDeleteData(actorId?: string | null, markInactive = true) {
@@ -71,17 +104,27 @@ export function buildSoftDeleteData(actorId?: string | null, markInactive = true
 }
 
 /**
- * Verifica conectividad real con PostgreSQL y devuelve el nombre de la BD y latencia.
+ * Verifica conectividad real con PostgreSQL y devuelve estado y latencia.
+ * En producción (`exposeDbName = false`) evita exponer el nombre interno de la BD.
  */
-export async function checkDatabaseConnection(): Promise<DatabaseHealth> {
+export async function checkDatabaseConnection(exposeDbName = true): Promise<DatabaseHealth> {
   const startedAt = performance.now();
   try {
-    const rows = await rawPrisma.$queryRaw<Array<{ db: string }>>`SELECT current_database() AS db`;
+    if (exposeDbName) {
+      const rows = await rawPrisma.$queryRaw<Array<{ db: string }>>`SELECT current_database() AS db`;
+      const latencyMs = Math.round((performance.now() - startedAt) * 100) / 100;
+      const dbName = rows[0]?.db;
+      return {
+        status: 'connected',
+        ...(dbName ? { name: dbName } : {}),
+        latencyMs,
+      };
+    }
+
+    await rawPrisma.$queryRaw`SELECT 1`;
     const latencyMs = Math.round((performance.now() - startedAt) * 100) / 100;
-    const dbName = rows[0]?.db;
     return {
       status: 'connected',
-      ...(dbName ? { name: dbName } : {}),
       latencyMs,
     };
   } catch {

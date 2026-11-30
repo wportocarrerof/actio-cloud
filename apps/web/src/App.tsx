@@ -1,80 +1,167 @@
-import { ESTADOS_VALORIZACION, MONEDAS, ROLES_USUARIO, type HealthResponse } from '@actio/shared';
-import { useEffect, useState } from 'react';
+import type { HealthResponse } from '@actio/shared';
+import { useCallback, useEffect, useState } from 'react';
+import { ClientesPage } from './features/clientes/ClientesPage';
+import { FlotaPage } from './features/flota/FlotaPage';
+import { ProveedoresPage } from './features/proveedores/ProveedoresPage';
+import { ServiciosTarifariosPage } from './features/servicios-tarifarios/ServiciosTarifariosPage';
+import { api } from './lib/api';
 
-type ApiState =
+type HealthState =
   | { status: 'loading' }
   | { status: 'ok'; data: HealthResponse }
-  | { status: 'error'; message: string };
+  | { status: 'error' };
+
+type Submodulo = 'clientes' | 'proveedores' | 'flota' | 'tarifarios';
+
+function readSubmoduloFromLocation(): Submodulo {
+  const params = new URLSearchParams(window.location.search);
+  const modulo = params.get('modulo');
+  if (modulo === 'proveedores') return 'proveedores';
+  if (modulo === 'flota') return 'flota';
+  if (modulo === 'tarifarios') return 'tarifarios';
+  return 'clientes';
+}
 
 export function App() {
-  const [apiState, setApiState] = useState<ApiState>({ status: 'loading' });
+  const [health, setHealth] = useState<HealthState>({ status: 'loading' });
+  const [submodulo, setSubmodulo] = useState<Submodulo>(() => readSubmoduloFromLocation());
+
+  useEffect(() => {
+    const onPopState = () => {
+      setSubmodulo(readSubmoduloFromLocation());
+    };
+    window.addEventListener('popstate', onPopState);
+    return () => window.removeEventListener('popstate', onPopState);
+  }, []);
+
+  const switchSubmodulo = useCallback(
+    (next: Submodulo) => {
+      if (next === submodulo) return;
+      const url = new URL(window.location.href);
+      url.searchParams.set('modulo', next);
+      url.searchParams.delete('cliente');
+      url.searchParams.delete('proveedor');
+      url.searchParams.delete('unidad');
+      url.searchParams.delete('tab');
+      window.history.pushState(null, '', `${url.pathname}${url.search}${url.hash}`);
+      setSubmodulo(next);
+    },
+    [submodulo],
+  );
+
+  const openUnidadInFlota = useCallback((idUnidad: string) => {
+    const url = new URL(window.location.href);
+    url.searchParams.set('modulo', 'flota');
+    url.searchParams.set('unidad', idUnidad);
+    url.searchParams.delete('cliente');
+    url.searchParams.delete('proveedor');
+    url.searchParams.delete('tab');
+    window.history.pushState(null, '', `${url.pathname}${url.search}${url.hash}`);
+    setSubmodulo('flota');
+  }, []);
+
+  const openProveedorInMaestros = useCallback((idProveedor: string) => {
+    const url = new URL(window.location.href);
+    url.searchParams.set('modulo', 'proveedores');
+    url.searchParams.set('proveedor', idProveedor);
+    url.searchParams.delete('cliente');
+    url.searchParams.delete('unidad');
+    url.searchParams.delete('tab');
+    window.history.pushState(null, '', `${url.pathname}${url.search}${url.hash}`);
+    setSubmodulo('proveedores');
+  }, []);
 
   useEffect(() => {
     const controller = new AbortController();
-
-    fetch('/api/health', { signal: controller.signal })
-      .then(async (res) => {
-        const data = (await res.json()) as HealthResponse;
-        setApiState({ status: 'ok', data });
-      })
+    api
+      .getHealth(controller.signal)
+      .then((data) => setHealth({ status: 'ok', data }))
       .catch((error: unknown) => {
-        if (error instanceof DOMException && error.name === 'AbortError') {
-          return;
-        }
-        const message = error instanceof Error ? error.message : 'Error desconocido';
-        setApiState({ status: 'error', message });
+        if (error instanceof DOMException && error.name === 'AbortError') return;
+        setHealth({ status: 'error' });
       });
-
     return () => controller.abort();
   }, []);
 
   return (
-    <main>
-      <h1>Actio Cloud — Entorno Local</h1>
-      <p>
-        Base del monorepo + PostgreSQL 19 (Etapa 2). Fase 1: Gestión Operativa y Valorizaciones.
-      </p>
+    <div className="app-shell">
+      <header className="topbar">
+        <div className="topbar-inner">
+          <div className="brand">
+            <span className="brand-mark" aria-hidden="true">
+              AC
+            </span>
+            <div>
+              <strong className="brand-name">Actio Cloud</strong>
+              <span className="brand-sub">Módulo 1 · Maestros de Negocio</span>
+            </div>
+          </div>
 
-      <section>
-        <h2>Estado de API y Base de Datos</h2>
-        {apiState.status === 'loading' && (
-          <p>
-            Consultando <code>/api/health</code>...
-          </p>
-        )}
-        {apiState.status === 'ok' && (
-          <ul className="status-list">
-            <li>
-              <strong>API:</strong> <code>{apiState.data.service}</code> (
-              {apiState.data.environment}) — estado <code>{apiState.data.status}</code>
-            </li>
-            <li>
-              <strong>PostgreSQL:</strong> <code>{apiState.data.database.status}</code>
-              {apiState.data.database.name ? (
-                <>
-                  {' '}
-                  en <code>{apiState.data.database.name}</code>
-                </>
-              ) : null}
-              {apiState.data.database.latencyMs !== undefined
-                ? ` (${apiState.data.database.latencyMs} ms)`
-                : ''}
-            </li>
-          </ul>
-        )}
-        {apiState.status === 'error' && (
-          <p>
-            API no disponible ({apiState.message}). Ejecuta <code>pnpm dev</code>.
-          </p>
-        )}
-      </section>
+          <nav className="module-nav" aria-label="Submódulos de Maestros">
+            <button
+              type="button"
+              className={`nav-pill ${submodulo === 'clientes' ? 'nav-pill--active' : ''}`}
+              aria-current={submodulo === 'clientes' ? 'page' : undefined}
+              onClick={() => switchSubmodulo('clientes')}
+            >
+              1.1 Clientes y Sedes
+            </button>
+            <button
+              type="button"
+              className={`nav-pill ${submodulo === 'proveedores' ? 'nav-pill--active' : ''}`}
+              aria-current={submodulo === 'proveedores' ? 'page' : undefined}
+              onClick={() => switchSubmodulo('proveedores')}
+            >
+              1.2 Proveedores
+            </button>
+            <button
+              type="button"
+              className={`nav-pill ${submodulo === 'flota' ? 'nav-pill--active' : ''}`}
+              aria-current={submodulo === 'flota' ? 'page' : undefined}
+              onClick={() => switchSubmodulo('flota')}
+            >
+              1.3 Flota y Unidades
+            </button>
+            <button
+              type="button"
+              className={`nav-pill ${submodulo === 'tarifarios' ? 'nav-pill--active' : ''}`}
+              aria-current={submodulo === 'tarifarios' ? 'page' : undefined}
+              onClick={() => switchSubmodulo('tarifarios')}
+            >
+              1.4 Servicios y Tarifarios
+            </button>
+          </nav>
 
-      <section>
-        <h2>Contratos compartidos (@actio/shared)</h2>
-        <p>Monedas: {MONEDAS.join(', ')}</p>
-        <p>Roles: {ROLES_USUARIO.join(', ')}</p>
-        <p>Estados valorización: {ESTADOS_VALORIZACION.join(' → ')}</p>
-      </section>
-    </main>
+          <div className="health-badge" aria-live="polite">
+            {health.status === 'loading' && (
+              <span className="status-dot status-dot--warn">Conectando API...</span>
+            )}
+            {health.status === 'ok' && (
+              <span
+                className={`status-dot ${health.data.database.status === 'connected' ? 'status-dot--ok' : 'status-dot--err'}`}
+              >
+                {health.data.database.name ?? 'BD'} ·{' '}
+                {health.data.database.status === 'connected' ? 'Conectado' : 'Sin BD'}
+              </span>
+            )}
+            {health.status === 'error' && (
+              <span className="status-dot status-dot--err">API sin conexión</span>
+            )}
+          </div>
+        </div>
+      </header>
+
+      <main className="app-main">
+        {submodulo === 'proveedores' ? (
+          <ProveedoresPage onOpenUnidad={openUnidadInFlota} />
+        ) : submodulo === 'flota' ? (
+          <FlotaPage onOpenProveedor={openProveedorInMaestros} />
+        ) : submodulo === 'tarifarios' ? (
+          <ServiciosTarifariosPage />
+        ) : (
+          <ClientesPage />
+        )}
+      </main>
+    </div>
   );
 }

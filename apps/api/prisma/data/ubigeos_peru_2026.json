@@ -1,0 +1,2522 @@
+[
+  {
+    "ubigeoDistInei": "010201",
+    "ubigeoDistReniec": "010201",
+    "ubigeoProvInei": "0102",
+    "ubigeoDeptInei": "01",
+    "departamentoRegion": "AMAZONAS",
+    "provincia": "Bagua",
+    "distrito": "Bagua"
+  },
+  {
+    "ubigeoDistInei": "010301",
+    "ubigeoDistReniec": "010301",
+    "ubigeoProvInei": "0103",
+    "ubigeoDeptInei": "01",
+    "departamentoRegion": "AMAZONAS",
+    "provincia": "Bongará",
+    "distrito": "Jumbilla"
+  },
+  {
+    "ubigeoDistInei": "010101",
+    "ubigeoDistReniec": "010101",
+    "ubigeoProvInei": "0101",
+    "ubigeoDeptInei": "01",
+    "departamentoRegion": "AMAZONAS",
+    "provincia": "Chachapoyas",
+    "distrito": "Chachapoyas"
+  },
+  {
+    "ubigeoDistInei": "010401",
+    "ubigeoDistReniec": "010401",
+    "ubigeoProvInei": "0104",
+    "ubigeoDeptInei": "01",
+    "departamentoRegion": "AMAZONAS",
+    "provincia": "Condorcanqui",
+    "distrito": "Nieva"
+  },
+  {
+    "ubigeoDistInei": "010501",
+    "ubigeoDistReniec": "010501",
+    "ubigeoProvInei": "0105",
+    "ubigeoDeptInei": "01",
+    "departamentoRegion": "AMAZONAS",
+    "provincia": "Luya",
+    "distrito": "Lámud"
+  },
+  {
+    "ubigeoDistInei": "010601",
+    "ubigeoDistReniec": "010601",
+    "ubigeoProvInei": "0106",
+    "ubigeoDeptInei": "01",
+    "departamentoRegion": "AMAZONAS",
+    "provincia": "Rodríguez de Mendoza",
+    "distrito": "San Nicolás"
+  },
+  {
+    "ubigeoDistInei": "010701",
+    "ubigeoDistReniec": "010701",
+    "ubigeoProvInei": "0107",
+    "ubigeoDeptInei": "01",
+    "departamentoRegion": "AMAZONAS",
+    "provincia": "Utcubamba",
+    "distrito": "Bagua Grande"
+  },
+  {
+    "ubigeoDistInei": "030101",
+    "ubigeoDistReniec": "030101",
+    "ubigeoProvInei": "0301",
+    "ubigeoDeptInei": "03",
+    "departamentoRegion": "APURÍMAC",
+    "provincia": "Abancay",
+    "distrito": "Abancay"
+  },
+  {
+    "ubigeoDistInei": "030201",
+    "ubigeoDistReniec": "030201",
+    "ubigeoProvInei": "0302",
+    "ubigeoDeptInei": "03",
+    "departamentoRegion": "APURÍMAC",
+    "provincia": "Andahuaylas",
+    "distrito": "Andahuaylas"
+  },
+  {
+    "ubigeoDistInei": "030301",
+    "ubigeoDistReniec": "030301",
+    "ubigeoProvInei": "0303",
+    "ubigeoDeptInei": "03",
+    "departamentoRegion": "APURÍMAC",
+    "provincia": "Antabamba",
+    "distrito": "Antabamba"
+  },
+  {
+    "ubigeoDistInei": "030401",
+    "ubigeoDistReniec": "030401",
+    "ubigeoProvInei": "0304",
+    "ubigeoDeptInei": "03",
+    "departamentoRegion": "APURÍMAC",
+    "provincia": "Aymaraes",
+    "distrito": "Chalhuanca"
+  },
+  {
+    "ubigeoDistInei": "030601",
+    "ubigeoDistReniec": "030601",
+    "ubigeoProvInei": "0306",
+    "ubigeoDeptInei": "03",
+    "departamentoRegion": "APURÍMAC",
+    "provincia": "Chincheros",
+    "distrito": "Chincheros"
+  },
+  {
+    "ubigeoDistInei": "030501",
+    "ubigeoDistReniec": "030501",
+    "ubigeoProvInei": "0305",
+    "ubigeoDeptInei": "03",
+    "departamentoRegion": "APURÍMAC",
+    "provincia": "Cotabambas",
+    "distrito": "Tambobamba"
+  },
+  {
+    "ubigeoDistInei": "030701",
+    "ubigeoDistReniec": "030701",
+    "ubigeoProvInei": "0307",
+    "ubigeoDeptInei": "03",
+    "departamentoRegion": "APURÍMAC",
+    "provincia": "Grau",
+    "distrito": "Chuquibambilla"
+  },
+  {
+    "ubigeoDistInei": "040102",
+    "ubigeoDistReniec": "040102",
+    "ubigeoProvInei": "0401",
+    "ubigeoDeptInei": "04",
+    "departamentoRegion": "AREQUIPA",
+    "provincia": "Arequipa",
+    "distrito": "Alto Selva Alegre"
+  },
+  {
+    "ubigeoDistInei": "040101",
+    "ubigeoDistReniec": "040101",
+    "ubigeoProvInei": "0401",
+    "ubigeoDeptInei": "04",
+    "departamentoRegion": "AREQUIPA",
+    "provincia": "Arequipa",
+    "distrito": "Arequipa"
+  },
+  {
+    "ubigeoDistInei": "040103",
+    "ubigeoDistReniec": "040103",
+    "ubigeoProvInei": "0401",
+    "ubigeoDeptInei": "04",
+    "departamentoRegion": "AREQUIPA",
+    "provincia": "Arequipa",
+    "distrito": "Cayma"
+  },
+  {
+    "ubigeoDistInei": "040104",
+    "ubigeoDistReniec": "040104",
+    "ubigeoProvInei": "0401",
+    "ubigeoDeptInei": "04",
+    "departamentoRegion": "AREQUIPA",
+    "provincia": "Arequipa",
+    "distrito": "Cerro Colorado"
+  },
+  {
+    "ubigeoDistInei": "040129",
+    "ubigeoDistReniec": "040129",
+    "ubigeoProvInei": "0401",
+    "ubigeoDeptInei": "04",
+    "departamentoRegion": "AREQUIPA",
+    "provincia": "Arequipa",
+    "distrito": "José Luis Bustamante y Rivero"
+  },
+  {
+    "ubigeoDistInei": "040109",
+    "ubigeoDistReniec": "040109",
+    "ubigeoProvInei": "0401",
+    "ubigeoDeptInei": "04",
+    "departamentoRegion": "AREQUIPA",
+    "provincia": "Arequipa",
+    "distrito": "Mariano Melgar"
+  },
+  {
+    "ubigeoDistInei": "040110",
+    "ubigeoDistReniec": "040110",
+    "ubigeoProvInei": "0401",
+    "ubigeoDeptInei": "04",
+    "departamentoRegion": "AREQUIPA",
+    "provincia": "Arequipa",
+    "distrito": "Miraflores"
+  },
+  {
+    "ubigeoDistInei": "040112",
+    "ubigeoDistReniec": "040112",
+    "ubigeoProvInei": "0401",
+    "ubigeoDeptInei": "04",
+    "departamentoRegion": "AREQUIPA",
+    "provincia": "Arequipa",
+    "distrito": "Paucarpata"
+  },
+  {
+    "ubigeoDistInei": "040117",
+    "ubigeoDistReniec": "040117",
+    "ubigeoProvInei": "0401",
+    "ubigeoDeptInei": "04",
+    "departamentoRegion": "AREQUIPA",
+    "provincia": "Arequipa",
+    "distrito": "Sachaca"
+  },
+  {
+    "ubigeoDistInei": "040122",
+    "ubigeoDistReniec": "040122",
+    "ubigeoProvInei": "0401",
+    "ubigeoDeptInei": "04",
+    "departamentoRegion": "AREQUIPA",
+    "provincia": "Arequipa",
+    "distrito": "Socabaya"
+  },
+  {
+    "ubigeoDistInei": "040123",
+    "ubigeoDistReniec": "040123",
+    "ubigeoProvInei": "0401",
+    "ubigeoDeptInei": "04",
+    "departamentoRegion": "AREQUIPA",
+    "provincia": "Arequipa",
+    "distrito": "Tiabaya"
+  },
+  {
+    "ubigeoDistInei": "040124",
+    "ubigeoDistReniec": "040124",
+    "ubigeoProvInei": "0401",
+    "ubigeoDeptInei": "04",
+    "departamentoRegion": "AREQUIPA",
+    "provincia": "Arequipa",
+    "distrito": "Uchumayo"
+  },
+  {
+    "ubigeoDistInei": "040126",
+    "ubigeoDistReniec": "040126",
+    "ubigeoProvInei": "0401",
+    "ubigeoDeptInei": "04",
+    "departamentoRegion": "AREQUIPA",
+    "provincia": "Arequipa",
+    "distrito": "Yanahuara"
+  },
+  {
+    "ubigeoDistInei": "040201",
+    "ubigeoDistReniec": "040201",
+    "ubigeoProvInei": "0402",
+    "ubigeoDeptInei": "04",
+    "departamentoRegion": "AREQUIPA",
+    "provincia": "Camaná",
+    "distrito": "Camaná"
+  },
+  {
+    "ubigeoDistInei": "040301",
+    "ubigeoDistReniec": "040301",
+    "ubigeoProvInei": "0403",
+    "ubigeoDeptInei": "04",
+    "departamentoRegion": "AREQUIPA",
+    "provincia": "Caravelí",
+    "distrito": "Caravelí"
+  },
+  {
+    "ubigeoDistInei": "040401",
+    "ubigeoDistReniec": "040401",
+    "ubigeoProvInei": "0404",
+    "ubigeoDeptInei": "04",
+    "departamentoRegion": "AREQUIPA",
+    "provincia": "Castilla",
+    "distrito": "Aplao"
+  },
+  {
+    "ubigeoDistInei": "040501",
+    "ubigeoDistReniec": "040501",
+    "ubigeoProvInei": "0405",
+    "ubigeoDeptInei": "04",
+    "departamentoRegion": "AREQUIPA",
+    "provincia": "Caylloma",
+    "distrito": "Chivay"
+  },
+  {
+    "ubigeoDistInei": "040601",
+    "ubigeoDistReniec": "040601",
+    "ubigeoProvInei": "0406",
+    "ubigeoDeptInei": "04",
+    "departamentoRegion": "AREQUIPA",
+    "provincia": "Condesuyos",
+    "distrito": "Chuquibamba"
+  },
+  {
+    "ubigeoDistInei": "040701",
+    "ubigeoDistReniec": "040701",
+    "ubigeoProvInei": "0407",
+    "ubigeoDeptInei": "04",
+    "departamentoRegion": "AREQUIPA",
+    "provincia": "Islay",
+    "distrito": "Mollendo"
+  },
+  {
+    "ubigeoDistInei": "040801",
+    "ubigeoDistReniec": "040801",
+    "ubigeoProvInei": "0408",
+    "ubigeoDeptInei": "04",
+    "departamentoRegion": "AREQUIPA",
+    "provincia": "La Unión",
+    "distrito": "Cotahuasi"
+  },
+  {
+    "ubigeoDistInei": "050201",
+    "ubigeoDistReniec": "050201",
+    "ubigeoProvInei": "0502",
+    "ubigeoDeptInei": "05",
+    "departamentoRegion": "AYACUCHO",
+    "provincia": "Cangallo",
+    "distrito": "Cangallo"
+  },
+  {
+    "ubigeoDistInei": "050101",
+    "ubigeoDistReniec": "050101",
+    "ubigeoProvInei": "0501",
+    "ubigeoDeptInei": "05",
+    "departamentoRegion": "AYACUCHO",
+    "provincia": "Huamanga",
+    "distrito": "Ayacucho"
+  },
+  {
+    "ubigeoDistInei": "050301",
+    "ubigeoDistReniec": "050301",
+    "ubigeoProvInei": "0503",
+    "ubigeoDeptInei": "05",
+    "departamentoRegion": "AYACUCHO",
+    "provincia": "Huanca Sancos",
+    "distrito": "Sancos"
+  },
+  {
+    "ubigeoDistInei": "050401",
+    "ubigeoDistReniec": "050401",
+    "ubigeoProvInei": "0504",
+    "ubigeoDeptInei": "05",
+    "departamentoRegion": "AYACUCHO",
+    "provincia": "Huanta",
+    "distrito": "Huanta"
+  },
+  {
+    "ubigeoDistInei": "050501",
+    "ubigeoDistReniec": "050501",
+    "ubigeoProvInei": "0505",
+    "ubigeoDeptInei": "05",
+    "departamentoRegion": "AYACUCHO",
+    "provincia": "La Mar",
+    "distrito": "San Miguel"
+  },
+  {
+    "ubigeoDistInei": "050601",
+    "ubigeoDistReniec": "050601",
+    "ubigeoProvInei": "0506",
+    "ubigeoDeptInei": "05",
+    "departamentoRegion": "AYACUCHO",
+    "provincia": "Lucanas",
+    "distrito": "Puquio"
+  },
+  {
+    "ubigeoDistInei": "050701",
+    "ubigeoDistReniec": "050701",
+    "ubigeoProvInei": "0507",
+    "ubigeoDeptInei": "05",
+    "departamentoRegion": "AYACUCHO",
+    "provincia": "Parinacochas",
+    "distrito": "Coracora"
+  },
+  {
+    "ubigeoDistInei": "050801",
+    "ubigeoDistReniec": "050801",
+    "ubigeoProvInei": "0508",
+    "ubigeoDeptInei": "05",
+    "departamentoRegion": "AYACUCHO",
+    "provincia": "Páucar del Sara Sara",
+    "distrito": "Pausa"
+  },
+  {
+    "ubigeoDistInei": "050901",
+    "ubigeoDistReniec": "050901",
+    "ubigeoProvInei": "0509",
+    "ubigeoDeptInei": "05",
+    "departamentoRegion": "AYACUCHO",
+    "provincia": "Sucre",
+    "distrito": "Querobamba"
+  },
+  {
+    "ubigeoDistInei": "051101",
+    "ubigeoDistReniec": "051101",
+    "ubigeoProvInei": "0511",
+    "ubigeoDeptInei": "05",
+    "departamentoRegion": "AYACUCHO",
+    "provincia": "Vilcas Huamán",
+    "distrito": "Vilcas Huamán"
+  },
+  {
+    "ubigeoDistInei": "051001",
+    "ubigeoDistReniec": "051001",
+    "ubigeoProvInei": "0510",
+    "ubigeoDeptInei": "05",
+    "departamentoRegion": "AYACUCHO",
+    "provincia": "Víctor Fajardo",
+    "distrito": "Huancapi"
+  },
+  {
+    "ubigeoDistInei": "060201",
+    "ubigeoDistReniec": "060201",
+    "ubigeoProvInei": "0602",
+    "ubigeoDeptInei": "06",
+    "departamentoRegion": "CAJAMARCA",
+    "provincia": "Cajabamba",
+    "distrito": "Cajabamba"
+  },
+  {
+    "ubigeoDistInei": "060101",
+    "ubigeoDistReniec": "060101",
+    "ubigeoProvInei": "0601",
+    "ubigeoDeptInei": "06",
+    "departamentoRegion": "CAJAMARCA",
+    "provincia": "Cajamarca",
+    "distrito": "Cajamarca"
+  },
+  {
+    "ubigeoDistInei": "060301",
+    "ubigeoDistReniec": "060301",
+    "ubigeoProvInei": "0603",
+    "ubigeoDeptInei": "06",
+    "departamentoRegion": "CAJAMARCA",
+    "provincia": "Celendín",
+    "distrito": "Celendín"
+  },
+  {
+    "ubigeoDistInei": "060401",
+    "ubigeoDistReniec": "060401",
+    "ubigeoProvInei": "0604",
+    "ubigeoDeptInei": "06",
+    "departamentoRegion": "CAJAMARCA",
+    "provincia": "Chota",
+    "distrito": "Chota"
+  },
+  {
+    "ubigeoDistInei": "060501",
+    "ubigeoDistReniec": "060501",
+    "ubigeoProvInei": "0605",
+    "ubigeoDeptInei": "06",
+    "departamentoRegion": "CAJAMARCA",
+    "provincia": "Contumazá",
+    "distrito": "Contumazá"
+  },
+  {
+    "ubigeoDistInei": "060601",
+    "ubigeoDistReniec": "060601",
+    "ubigeoProvInei": "0606",
+    "ubigeoDeptInei": "06",
+    "departamentoRegion": "CAJAMARCA",
+    "provincia": "Cutervo",
+    "distrito": "Cutervo"
+  },
+  {
+    "ubigeoDistInei": "060701",
+    "ubigeoDistReniec": "060701",
+    "ubigeoProvInei": "0607",
+    "ubigeoDeptInei": "06",
+    "departamentoRegion": "CAJAMARCA",
+    "provincia": "Hualgayoc",
+    "distrito": "Bambamarca"
+  },
+  {
+    "ubigeoDistInei": "060801",
+    "ubigeoDistReniec": "060801",
+    "ubigeoProvInei": "0608",
+    "ubigeoDeptInei": "06",
+    "departamentoRegion": "CAJAMARCA",
+    "provincia": "Jaén",
+    "distrito": "Jaén"
+  },
+  {
+    "ubigeoDistInei": "060901",
+    "ubigeoDistReniec": "060901",
+    "ubigeoProvInei": "0609",
+    "ubigeoDeptInei": "06",
+    "departamentoRegion": "CAJAMARCA",
+    "provincia": "San Ignacio",
+    "distrito": "San Ignacio"
+  },
+  {
+    "ubigeoDistInei": "061001",
+    "ubigeoDistReniec": "061001",
+    "ubigeoProvInei": "0610",
+    "ubigeoDeptInei": "06",
+    "departamentoRegion": "CAJAMARCA",
+    "provincia": "San Marcos",
+    "distrito": "Pedro Gálvez"
+  },
+  {
+    "ubigeoDistInei": "061101",
+    "ubigeoDistReniec": "061101",
+    "ubigeoProvInei": "0611",
+    "ubigeoDeptInei": "06",
+    "departamentoRegion": "CAJAMARCA",
+    "provincia": "San Miguel",
+    "distrito": "San Miguel"
+  },
+  {
+    "ubigeoDistInei": "061201",
+    "ubigeoDistReniec": "061201",
+    "ubigeoProvInei": "0612",
+    "ubigeoDeptInei": "06",
+    "departamentoRegion": "CAJAMARCA",
+    "provincia": "San Pablo",
+    "distrito": "San Pablo"
+  },
+  {
+    "ubigeoDistInei": "061301",
+    "ubigeoDistReniec": "061301",
+    "ubigeoProvInei": "0613",
+    "ubigeoDeptInei": "06",
+    "departamentoRegion": "CAJAMARCA",
+    "provincia": "Santa Cruz",
+    "distrito": "Santa Cruz"
+  },
+  {
+    "ubigeoDistInei": "070102",
+    "ubigeoDistReniec": "240102",
+    "ubigeoProvInei": "0701",
+    "ubigeoDeptInei": "07",
+    "departamentoRegion": "CALLAO (Prov. Const.)",
+    "provincia": "Callao",
+    "distrito": "Bellavista"
+  },
+  {
+    "ubigeoDistInei": "070101",
+    "ubigeoDistReniec": "240101",
+    "ubigeoProvInei": "0701",
+    "ubigeoDeptInei": "07",
+    "departamentoRegion": "CALLAO (Prov. Const.)",
+    "provincia": "Callao",
+    "distrito": "Callao"
+  },
+  {
+    "ubigeoDistInei": "070103",
+    "ubigeoDistReniec": "240103",
+    "ubigeoProvInei": "0701",
+    "ubigeoDeptInei": "07",
+    "departamentoRegion": "CALLAO (Prov. Const.)",
+    "provincia": "Callao",
+    "distrito": "Carmen de la Legua Reynoso"
+  },
+  {
+    "ubigeoDistInei": "070104",
+    "ubigeoDistReniec": "240104",
+    "ubigeoProvInei": "0701",
+    "ubigeoDeptInei": "07",
+    "departamentoRegion": "CALLAO (Prov. Const.)",
+    "provincia": "Callao",
+    "distrito": "La Perla"
+  },
+  {
+    "ubigeoDistInei": "070105",
+    "ubigeoDistReniec": "240105",
+    "ubigeoProvInei": "0701",
+    "ubigeoDeptInei": "07",
+    "departamentoRegion": "CALLAO (Prov. Const.)",
+    "provincia": "Callao",
+    "distrito": "La Punta"
+  },
+  {
+    "ubigeoDistInei": "070107",
+    "ubigeoDistReniec": "240107",
+    "ubigeoProvInei": "0701",
+    "ubigeoDeptInei": "07",
+    "departamentoRegion": "CALLAO (Prov. Const.)",
+    "provincia": "Callao",
+    "distrito": "Mi Perú"
+  },
+  {
+    "ubigeoDistInei": "070106",
+    "ubigeoDistReniec": "240106",
+    "ubigeoProvInei": "0701",
+    "ubigeoDeptInei": "07",
+    "departamentoRegion": "CALLAO (Prov. Const.)",
+    "provincia": "Callao",
+    "distrito": "Ventanilla"
+  },
+  {
+    "ubigeoDistInei": "080201",
+    "ubigeoDistReniec": "070201",
+    "ubigeoProvInei": "0802",
+    "ubigeoDeptInei": "08",
+    "departamentoRegion": "CUSCO",
+    "provincia": "Acomayo",
+    "distrito": "Acomayo"
+  },
+  {
+    "ubigeoDistInei": "080301",
+    "ubigeoDistReniec": "070301",
+    "ubigeoProvInei": "0803",
+    "ubigeoDeptInei": "08",
+    "departamentoRegion": "CUSCO",
+    "provincia": "Anta",
+    "distrito": "Anta"
+  },
+  {
+    "ubigeoDistInei": "080401",
+    "ubigeoDistReniec": "070401",
+    "ubigeoProvInei": "0804",
+    "ubigeoDeptInei": "08",
+    "departamentoRegion": "CUSCO",
+    "provincia": "Calca",
+    "distrito": "Calca"
+  },
+  {
+    "ubigeoDistInei": "080501",
+    "ubigeoDistReniec": "070501",
+    "ubigeoProvInei": "0805",
+    "ubigeoDeptInei": "08",
+    "departamentoRegion": "CUSCO",
+    "provincia": "Canas",
+    "distrito": "Yanaoca"
+  },
+  {
+    "ubigeoDistInei": "080601",
+    "ubigeoDistReniec": "070601",
+    "ubigeoProvInei": "0806",
+    "ubigeoDeptInei": "08",
+    "departamentoRegion": "CUSCO",
+    "provincia": "Canchis",
+    "distrito": "Sicuani"
+  },
+  {
+    "ubigeoDistInei": "080701",
+    "ubigeoDistReniec": "070701",
+    "ubigeoProvInei": "0807",
+    "ubigeoDeptInei": "08",
+    "departamentoRegion": "CUSCO",
+    "provincia": "Chumbivilcas",
+    "distrito": "Santo Tomás"
+  },
+  {
+    "ubigeoDistInei": "080101",
+    "ubigeoDistReniec": "070101",
+    "ubigeoProvInei": "0801",
+    "ubigeoDeptInei": "08",
+    "departamentoRegion": "CUSCO",
+    "provincia": "Cusco",
+    "distrito": "Cusco"
+  },
+  {
+    "ubigeoDistInei": "080104",
+    "ubigeoDistReniec": "070104",
+    "ubigeoProvInei": "0801",
+    "ubigeoDeptInei": "08",
+    "departamentoRegion": "CUSCO",
+    "provincia": "Cusco",
+    "distrito": "San Jerónimo"
+  },
+  {
+    "ubigeoDistInei": "080105",
+    "ubigeoDistReniec": "070105",
+    "ubigeoProvInei": "0801",
+    "ubigeoDeptInei": "08",
+    "departamentoRegion": "CUSCO",
+    "provincia": "Cusco",
+    "distrito": "San Sebastián"
+  },
+  {
+    "ubigeoDistInei": "080106",
+    "ubigeoDistReniec": "070106",
+    "ubigeoProvInei": "0801",
+    "ubigeoDeptInei": "08",
+    "departamentoRegion": "CUSCO",
+    "provincia": "Cusco",
+    "distrito": "Santiago"
+  },
+  {
+    "ubigeoDistInei": "080108",
+    "ubigeoDistReniec": "070108",
+    "ubigeoProvInei": "0801",
+    "ubigeoDeptInei": "08",
+    "departamentoRegion": "CUSCO",
+    "provincia": "Cusco",
+    "distrito": "Wanchaq"
+  },
+  {
+    "ubigeoDistInei": "080801",
+    "ubigeoDistReniec": "070801",
+    "ubigeoProvInei": "0808",
+    "ubigeoDeptInei": "08",
+    "departamentoRegion": "CUSCO",
+    "provincia": "Espinar",
+    "distrito": "Espinar"
+  },
+  {
+    "ubigeoDistInei": "080901",
+    "ubigeoDistReniec": "070901",
+    "ubigeoProvInei": "0809",
+    "ubigeoDeptInei": "08",
+    "departamentoRegion": "CUSCO",
+    "provincia": "La Convención",
+    "distrito": "Santa Ana"
+  },
+  {
+    "ubigeoDistInei": "081001",
+    "ubigeoDistReniec": "071001",
+    "ubigeoProvInei": "0810",
+    "ubigeoDeptInei": "08",
+    "departamentoRegion": "CUSCO",
+    "provincia": "Paruro",
+    "distrito": "Paruro"
+  },
+  {
+    "ubigeoDistInei": "081101",
+    "ubigeoDistReniec": "071101",
+    "ubigeoProvInei": "0811",
+    "ubigeoDeptInei": "08",
+    "departamentoRegion": "CUSCO",
+    "provincia": "Paucartambo",
+    "distrito": "Paucartambo"
+  },
+  {
+    "ubigeoDistInei": "081201",
+    "ubigeoDistReniec": "071201",
+    "ubigeoProvInei": "0812",
+    "ubigeoDeptInei": "08",
+    "departamentoRegion": "CUSCO",
+    "provincia": "Quispicanchi",
+    "distrito": "Urcos"
+  },
+  {
+    "ubigeoDistInei": "081301",
+    "ubigeoDistReniec": "071301",
+    "ubigeoProvInei": "0813",
+    "ubigeoDeptInei": "08",
+    "departamentoRegion": "CUSCO",
+    "provincia": "Urubamba",
+    "distrito": "Urubamba"
+  },
+  {
+    "ubigeoDistInei": "090201",
+    "ubigeoDistReniec": "080201",
+    "ubigeoProvInei": "0902",
+    "ubigeoDeptInei": "09",
+    "departamentoRegion": "HUANCAVELICA",
+    "provincia": "Acobamba",
+    "distrito": "Acobamba"
+  },
+  {
+    "ubigeoDistInei": "090301",
+    "ubigeoDistReniec": "080301",
+    "ubigeoProvInei": "0903",
+    "ubigeoDeptInei": "09",
+    "departamentoRegion": "HUANCAVELICA",
+    "provincia": "Angaraes",
+    "distrito": "Lircay"
+  },
+  {
+    "ubigeoDistInei": "090401",
+    "ubigeoDistReniec": "080401",
+    "ubigeoProvInei": "0904",
+    "ubigeoDeptInei": "09",
+    "departamentoRegion": "HUANCAVELICA",
+    "provincia": "Castrovirreyna",
+    "distrito": "Castrovirreyna"
+  },
+  {
+    "ubigeoDistInei": "090501",
+    "ubigeoDistReniec": "080501",
+    "ubigeoProvInei": "0905",
+    "ubigeoDeptInei": "09",
+    "departamentoRegion": "HUANCAVELICA",
+    "provincia": "Churcampa",
+    "distrito": "Churcampa"
+  },
+  {
+    "ubigeoDistInei": "090101",
+    "ubigeoDistReniec": "080101",
+    "ubigeoProvInei": "0901",
+    "ubigeoDeptInei": "09",
+    "departamentoRegion": "HUANCAVELICA",
+    "provincia": "Huancavelica",
+    "distrito": "Huancavelica"
+  },
+  {
+    "ubigeoDistInei": "090601",
+    "ubigeoDistReniec": "080601",
+    "ubigeoProvInei": "0906",
+    "ubigeoDeptInei": "09",
+    "departamentoRegion": "HUANCAVELICA",
+    "provincia": "Huaytará",
+    "distrito": "Huaytará"
+  },
+  {
+    "ubigeoDistInei": "090701",
+    "ubigeoDistReniec": "080701",
+    "ubigeoProvInei": "0907",
+    "ubigeoDeptInei": "09",
+    "departamentoRegion": "HUANCAVELICA",
+    "provincia": "Tayacaja",
+    "distrito": "Pampas"
+  },
+  {
+    "ubigeoDistInei": "100201",
+    "ubigeoDistReniec": "090201",
+    "ubigeoProvInei": "1002",
+    "ubigeoDeptInei": "10",
+    "departamentoRegion": "HUÁNUCO",
+    "provincia": "Ambo",
+    "distrito": "Ambo"
+  },
+  {
+    "ubigeoDistInei": "100301",
+    "ubigeoDistReniec": "090301",
+    "ubigeoProvInei": "1003",
+    "ubigeoDeptInei": "10",
+    "departamentoRegion": "HUÁNUCO",
+    "provincia": "Dos de Mayo",
+    "distrito": "La Unión"
+  },
+  {
+    "ubigeoDistInei": "100401",
+    "ubigeoDistReniec": "090401",
+    "ubigeoProvInei": "1004",
+    "ubigeoDeptInei": "10",
+    "departamentoRegion": "HUÁNUCO",
+    "provincia": "Huacaybamba",
+    "distrito": "Huacaybamba"
+  },
+  {
+    "ubigeoDistInei": "100501",
+    "ubigeoDistReniec": "090501",
+    "ubigeoProvInei": "1005",
+    "ubigeoDeptInei": "10",
+    "departamentoRegion": "HUÁNUCO",
+    "provincia": "Huamalíes",
+    "distrito": "Llata"
+  },
+  {
+    "ubigeoDistInei": "100101",
+    "ubigeoDistReniec": "090101",
+    "ubigeoProvInei": "1001",
+    "ubigeoDeptInei": "10",
+    "departamentoRegion": "HUÁNUCO",
+    "provincia": "Huánuco",
+    "distrito": "Huánuco"
+  },
+  {
+    "ubigeoDistInei": "101001",
+    "ubigeoDistReniec": "091001",
+    "ubigeoProvInei": "1010",
+    "ubigeoDeptInei": "10",
+    "departamentoRegion": "HUÁNUCO",
+    "provincia": "Lauricocha",
+    "distrito": "Jesús"
+  },
+  {
+    "ubigeoDistInei": "100601",
+    "ubigeoDistReniec": "090601",
+    "ubigeoProvInei": "1006",
+    "ubigeoDeptInei": "10",
+    "departamentoRegion": "HUÁNUCO",
+    "provincia": "Leoncio Prado",
+    "distrito": "Rupa-Rupa"
+  },
+  {
+    "ubigeoDistInei": "100701",
+    "ubigeoDistReniec": "090701",
+    "ubigeoProvInei": "1007",
+    "ubigeoDeptInei": "10",
+    "departamentoRegion": "HUÁNUCO",
+    "provincia": "Marañón",
+    "distrito": "Huacrachuco"
+  },
+  {
+    "ubigeoDistInei": "100801",
+    "ubigeoDistReniec": "090801",
+    "ubigeoProvInei": "1008",
+    "ubigeoDeptInei": "10",
+    "departamentoRegion": "HUÁNUCO",
+    "provincia": "Pachitea",
+    "distrito": "Panao"
+  },
+  {
+    "ubigeoDistInei": "100901",
+    "ubigeoDistReniec": "090901",
+    "ubigeoProvInei": "1009",
+    "ubigeoDeptInei": "10",
+    "departamentoRegion": "HUÁNUCO",
+    "provincia": "Puerto Inca",
+    "distrito": "Puerto Inca"
+  },
+  {
+    "ubigeoDistInei": "101101",
+    "ubigeoDistReniec": "091101",
+    "ubigeoProvInei": "1011",
+    "ubigeoDeptInei": "10",
+    "departamentoRegion": "HUÁNUCO",
+    "provincia": "Yarowilca",
+    "distrito": "Chavinillo"
+  },
+  {
+    "ubigeoDistInei": "110201",
+    "ubigeoDistReniec": "100201",
+    "ubigeoProvInei": "1102",
+    "ubigeoDeptInei": "11",
+    "departamentoRegion": "ICA",
+    "provincia": "Chincha",
+    "distrito": "Chincha Alta"
+  },
+  {
+    "ubigeoDistInei": "110101",
+    "ubigeoDistReniec": "100101",
+    "ubigeoProvInei": "1101",
+    "ubigeoDeptInei": "11",
+    "departamentoRegion": "ICA",
+    "provincia": "Ica",
+    "distrito": "Ica"
+  },
+  {
+    "ubigeoDistInei": "110301",
+    "ubigeoDistReniec": "100301",
+    "ubigeoProvInei": "1103",
+    "ubigeoDeptInei": "11",
+    "departamentoRegion": "ICA",
+    "provincia": "Nasca",
+    "distrito": "Nasca"
+  },
+  {
+    "ubigeoDistInei": "110401",
+    "ubigeoDistReniec": "100401",
+    "ubigeoProvInei": "1104",
+    "ubigeoDeptInei": "11",
+    "departamentoRegion": "ICA",
+    "provincia": "Palpa",
+    "distrito": "Palpa"
+  },
+  {
+    "ubigeoDistInei": "110501",
+    "ubigeoDistReniec": "100501",
+    "ubigeoProvInei": "1105",
+    "ubigeoDeptInei": "11",
+    "departamentoRegion": "ICA",
+    "provincia": "Pisco",
+    "distrito": "Pisco"
+  },
+  {
+    "ubigeoDistInei": "120301",
+    "ubigeoDistReniec": "110301",
+    "ubigeoProvInei": "1203",
+    "ubigeoDeptInei": "12",
+    "departamentoRegion": "JUNÍN",
+    "provincia": "Chanchamayo",
+    "distrito": "Chanchamayo"
+  },
+  {
+    "ubigeoDistInei": "120307",
+    "ubigeoDistReniec": "110307",
+    "ubigeoProvInei": "1203",
+    "ubigeoDeptInei": "12",
+    "departamentoRegion": "JUNÍN",
+    "provincia": "Chanchamayo",
+    "distrito": "Sangani"
+  },
+  {
+    "ubigeoDistInei": "120901",
+    "ubigeoDistReniec": "110901",
+    "ubigeoProvInei": "1209",
+    "ubigeoDeptInei": "12",
+    "departamentoRegion": "JUNÍN",
+    "provincia": "Chupaca",
+    "distrito": "Chupaca"
+  },
+  {
+    "ubigeoDistInei": "120201",
+    "ubigeoDistReniec": "110201",
+    "ubigeoProvInei": "1202",
+    "ubigeoDeptInei": "12",
+    "departamentoRegion": "JUNÍN",
+    "provincia": "Concepción",
+    "distrito": "Concepción"
+  },
+  {
+    "ubigeoDistInei": "120107",
+    "ubigeoDistReniec": "110107",
+    "ubigeoProvInei": "1201",
+    "ubigeoDeptInei": "12",
+    "departamentoRegion": "JUNÍN",
+    "provincia": "Huancayo",
+    "distrito": "Chilca"
+  },
+  {
+    "ubigeoDistInei": "120114",
+    "ubigeoDistReniec": "110114",
+    "ubigeoProvInei": "1201",
+    "ubigeoDeptInei": "12",
+    "departamentoRegion": "JUNÍN",
+    "provincia": "Huancayo",
+    "distrito": "El Tambo"
+  },
+  {
+    "ubigeoDistInei": "120101",
+    "ubigeoDistReniec": "110101",
+    "ubigeoProvInei": "1201",
+    "ubigeoDeptInei": "12",
+    "departamentoRegion": "JUNÍN",
+    "provincia": "Huancayo",
+    "distrito": "Huancayo"
+  },
+  {
+    "ubigeoDistInei": "120401",
+    "ubigeoDistReniec": "110401",
+    "ubigeoProvInei": "1204",
+    "ubigeoDeptInei": "12",
+    "departamentoRegion": "JUNÍN",
+    "provincia": "Jauja",
+    "distrito": "Jauja"
+  },
+  {
+    "ubigeoDistInei": "120501",
+    "ubigeoDistReniec": "110501",
+    "ubigeoProvInei": "1205",
+    "ubigeoDeptInei": "12",
+    "departamentoRegion": "JUNÍN",
+    "provincia": "Junín",
+    "distrito": "Junín"
+  },
+  {
+    "ubigeoDistInei": "120601",
+    "ubigeoDistReniec": "110601",
+    "ubigeoProvInei": "1206",
+    "ubigeoDeptInei": "12",
+    "departamentoRegion": "JUNÍN",
+    "provincia": "Satipo",
+    "distrito": "Satipo"
+  },
+  {
+    "ubigeoDistInei": "120701",
+    "ubigeoDistReniec": "110701",
+    "ubigeoProvInei": "1207",
+    "ubigeoDeptInei": "12",
+    "departamentoRegion": "JUNÍN",
+    "provincia": "Tarma",
+    "distrito": "Tarma"
+  },
+  {
+    "ubigeoDistInei": "120801",
+    "ubigeoDistReniec": "110801",
+    "ubigeoProvInei": "1208",
+    "ubigeoDeptInei": "12",
+    "departamentoRegion": "JUNÍN",
+    "provincia": "Yauli",
+    "distrito": "La Oroya"
+  },
+  {
+    "ubigeoDistInei": "130201",
+    "ubigeoDistReniec": "120201",
+    "ubigeoProvInei": "1302",
+    "ubigeoDeptInei": "13",
+    "departamentoRegion": "LA LIBERTAD",
+    "provincia": "Ascope",
+    "distrito": "Ascope"
+  },
+  {
+    "ubigeoDistInei": "130301",
+    "ubigeoDistReniec": "120301",
+    "ubigeoProvInei": "1303",
+    "ubigeoDeptInei": "13",
+    "departamentoRegion": "LA LIBERTAD",
+    "provincia": "Bolívar",
+    "distrito": "Bolívar"
+  },
+  {
+    "ubigeoDistInei": "130401",
+    "ubigeoDistReniec": "120401",
+    "ubigeoProvInei": "1304",
+    "ubigeoDeptInei": "13",
+    "departamentoRegion": "LA LIBERTAD",
+    "provincia": "Chepén",
+    "distrito": "Chepén"
+  },
+  {
+    "ubigeoDistInei": "131101",
+    "ubigeoDistReniec": "121101",
+    "ubigeoProvInei": "1311",
+    "ubigeoDeptInei": "13",
+    "departamentoRegion": "LA LIBERTAD",
+    "provincia": "Gran Chimú",
+    "distrito": "Cascas"
+  },
+  {
+    "ubigeoDistInei": "130501",
+    "ubigeoDistReniec": "120501",
+    "ubigeoProvInei": "1305",
+    "ubigeoDeptInei": "13",
+    "departamentoRegion": "LA LIBERTAD",
+    "provincia": "Julcán",
+    "distrito": "Julcán"
+  },
+  {
+    "ubigeoDistInei": "130601",
+    "ubigeoDistReniec": "120601",
+    "ubigeoProvInei": "1306",
+    "ubigeoDeptInei": "13",
+    "departamentoRegion": "LA LIBERTAD",
+    "provincia": "Otuzco",
+    "distrito": "Otuzco"
+  },
+  {
+    "ubigeoDistInei": "130701",
+    "ubigeoDistReniec": "120701",
+    "ubigeoProvInei": "1307",
+    "ubigeoDeptInei": "13",
+    "departamentoRegion": "LA LIBERTAD",
+    "provincia": "Pacasmayo",
+    "distrito": "San Pedro de Lloc"
+  },
+  {
+    "ubigeoDistInei": "130801",
+    "ubigeoDistReniec": "120801",
+    "ubigeoProvInei": "1308",
+    "ubigeoDeptInei": "13",
+    "departamentoRegion": "LA LIBERTAD",
+    "provincia": "Pataz",
+    "distrito": "Tayabamba"
+  },
+  {
+    "ubigeoDistInei": "131001",
+    "ubigeoDistReniec": "121001",
+    "ubigeoProvInei": "1310",
+    "ubigeoDeptInei": "13",
+    "departamentoRegion": "LA LIBERTAD",
+    "provincia": "Santiago de Chuco",
+    "distrito": "Santiago de Chuco"
+  },
+  {
+    "ubigeoDistInei": "130901",
+    "ubigeoDistReniec": "120901",
+    "ubigeoProvInei": "1309",
+    "ubigeoDeptInei": "13",
+    "departamentoRegion": "LA LIBERTAD",
+    "provincia": "Sánchez Carrión",
+    "distrito": "Huamachuco"
+  },
+  {
+    "ubigeoDistInei": "130112",
+    "ubigeoDistReniec": "120112",
+    "ubigeoProvInei": "1301",
+    "ubigeoDeptInei": "13",
+    "departamentoRegion": "LA LIBERTAD",
+    "provincia": "Trujillo",
+    "distrito": "Alto Trujillo"
+  },
+  {
+    "ubigeoDistInei": "130102",
+    "ubigeoDistReniec": "120102",
+    "ubigeoProvInei": "1301",
+    "ubigeoDeptInei": "13",
+    "departamentoRegion": "LA LIBERTAD",
+    "provincia": "Trujillo",
+    "distrito": "El Porvenir"
+  },
+  {
+    "ubigeoDistInei": "130104",
+    "ubigeoDistReniec": "120104",
+    "ubigeoProvInei": "1301",
+    "ubigeoDeptInei": "13",
+    "departamentoRegion": "LA LIBERTAD",
+    "provincia": "Trujillo",
+    "distrito": "Huanchaco"
+  },
+  {
+    "ubigeoDistInei": "130105",
+    "ubigeoDistReniec": "120105",
+    "ubigeoProvInei": "1301",
+    "ubigeoDeptInei": "13",
+    "departamentoRegion": "LA LIBERTAD",
+    "provincia": "Trujillo",
+    "distrito": "La Esperanza"
+  },
+  {
+    "ubigeoDistInei": "130106",
+    "ubigeoDistReniec": "120106",
+    "ubigeoProvInei": "1301",
+    "ubigeoDeptInei": "13",
+    "departamentoRegion": "LA LIBERTAD",
+    "provincia": "Trujillo",
+    "distrito": "Laredo"
+  },
+  {
+    "ubigeoDistInei": "130107",
+    "ubigeoDistReniec": "120107",
+    "ubigeoProvInei": "1301",
+    "ubigeoDeptInei": "13",
+    "departamentoRegion": "LA LIBERTAD",
+    "provincia": "Trujillo",
+    "distrito": "Moche"
+  },
+  {
+    "ubigeoDistInei": "130101",
+    "ubigeoDistReniec": "120101",
+    "ubigeoProvInei": "1301",
+    "ubigeoDeptInei": "13",
+    "departamentoRegion": "LA LIBERTAD",
+    "provincia": "Trujillo",
+    "distrito": "Trujillo"
+  },
+  {
+    "ubigeoDistInei": "130111",
+    "ubigeoDistReniec": "120111",
+    "ubigeoProvInei": "1301",
+    "ubigeoDeptInei": "13",
+    "departamentoRegion": "LA LIBERTAD",
+    "provincia": "Trujillo",
+    "distrito": "Víctor Larco Herrera"
+  },
+  {
+    "ubigeoDistInei": "131201",
+    "ubigeoDistReniec": "121201",
+    "ubigeoProvInei": "1312",
+    "ubigeoDeptInei": "13",
+    "departamentoRegion": "LA LIBERTAD",
+    "provincia": "Virú",
+    "distrito": "Virú"
+  },
+  {
+    "ubigeoDistInei": "140101",
+    "ubigeoDistReniec": "130101",
+    "ubigeoProvInei": "1401",
+    "ubigeoDeptInei": "14",
+    "departamentoRegion": "LAMBAYEQUE",
+    "provincia": "Chiclayo",
+    "distrito": "Chiclayo"
+  },
+  {
+    "ubigeoDistInei": "140105",
+    "ubigeoDistReniec": "130105",
+    "ubigeoProvInei": "1401",
+    "ubigeoDeptInei": "14",
+    "departamentoRegion": "LAMBAYEQUE",
+    "provincia": "Chiclayo",
+    "distrito": "José Leonardo Ortiz"
+  },
+  {
+    "ubigeoDistInei": "140106",
+    "ubigeoDistReniec": "130106",
+    "ubigeoProvInei": "1401",
+    "ubigeoDeptInei": "14",
+    "departamentoRegion": "LAMBAYEQUE",
+    "provincia": "Chiclayo",
+    "distrito": "La Victoria"
+  },
+  {
+    "ubigeoDistInei": "140112",
+    "ubigeoDistReniec": "130112",
+    "ubigeoProvInei": "1401",
+    "ubigeoDeptInei": "14",
+    "departamentoRegion": "LAMBAYEQUE",
+    "provincia": "Chiclayo",
+    "distrito": "Pimentel"
+  },
+  {
+    "ubigeoDistInei": "140201",
+    "ubigeoDistReniec": "130201",
+    "ubigeoProvInei": "1402",
+    "ubigeoDeptInei": "14",
+    "departamentoRegion": "LAMBAYEQUE",
+    "provincia": "Ferreñafe",
+    "distrito": "Ferreñafe"
+  },
+  {
+    "ubigeoDistInei": "140301",
+    "ubigeoDistReniec": "130301",
+    "ubigeoProvInei": "1403",
+    "ubigeoDeptInei": "14",
+    "departamentoRegion": "LAMBAYEQUE",
+    "provincia": "Lambayeque",
+    "distrito": "Lambayeque"
+  },
+  {
+    "ubigeoDistInei": "150201",
+    "ubigeoDistReniec": "140201",
+    "ubigeoProvInei": "1502",
+    "ubigeoDeptInei": "15",
+    "departamentoRegion": "LIMA",
+    "provincia": "Barranca",
+    "distrito": "Barranca"
+  },
+  {
+    "ubigeoDistInei": "150301",
+    "ubigeoDistReniec": "140301",
+    "ubigeoProvInei": "1503",
+    "ubigeoDeptInei": "15",
+    "departamentoRegion": "LIMA",
+    "provincia": "Cajatambo",
+    "distrito": "Cajatambo"
+  },
+  {
+    "ubigeoDistInei": "150401",
+    "ubigeoDistReniec": "140401",
+    "ubigeoProvInei": "1504",
+    "ubigeoDeptInei": "15",
+    "departamentoRegion": "LIMA",
+    "provincia": "Canta",
+    "distrito": "Canta"
+  },
+  {
+    "ubigeoDistInei": "150501",
+    "ubigeoDistReniec": "140501",
+    "ubigeoProvInei": "1505",
+    "ubigeoDeptInei": "15",
+    "departamentoRegion": "LIMA",
+    "provincia": "Cañete",
+    "distrito": "San Vicente de Cañete"
+  },
+  {
+    "ubigeoDistInei": "150601",
+    "ubigeoDistReniec": "140601",
+    "ubigeoProvInei": "1506",
+    "ubigeoDeptInei": "15",
+    "departamentoRegion": "LIMA",
+    "provincia": "Huaral",
+    "distrito": "Huaral"
+  },
+  {
+    "ubigeoDistInei": "150701",
+    "ubigeoDistReniec": "140701",
+    "ubigeoProvInei": "1507",
+    "ubigeoDeptInei": "15",
+    "departamentoRegion": "LIMA",
+    "provincia": "Huarochirí",
+    "distrito": "Matucana"
+  },
+  {
+    "ubigeoDistInei": "150801",
+    "ubigeoDistReniec": "140801",
+    "ubigeoProvInei": "1508",
+    "ubigeoDeptInei": "15",
+    "departamentoRegion": "LIMA",
+    "provincia": "Huaura",
+    "distrito": "Huacho"
+  },
+  {
+    "ubigeoDistInei": "150102",
+    "ubigeoDistReniec": "140102",
+    "ubigeoProvInei": "1501",
+    "ubigeoDeptInei": "15",
+    "departamentoRegion": "LIMA",
+    "provincia": "Lima",
+    "distrito": "Ancón"
+  },
+  {
+    "ubigeoDistInei": "150103",
+    "ubigeoDistReniec": "140103",
+    "ubigeoProvInei": "1501",
+    "ubigeoDeptInei": "15",
+    "departamentoRegion": "LIMA",
+    "provincia": "Lima",
+    "distrito": "Ate"
+  },
+  {
+    "ubigeoDistInei": "150104",
+    "ubigeoDistReniec": "140104",
+    "ubigeoProvInei": "1501",
+    "ubigeoDeptInei": "15",
+    "departamentoRegion": "LIMA",
+    "provincia": "Lima",
+    "distrito": "Barranco"
+  },
+  {
+    "ubigeoDistInei": "150105",
+    "ubigeoDistReniec": "140105",
+    "ubigeoProvInei": "1501",
+    "ubigeoDeptInei": "15",
+    "departamentoRegion": "LIMA",
+    "provincia": "Lima",
+    "distrito": "Breña"
+  },
+  {
+    "ubigeoDistInei": "150106",
+    "ubigeoDistReniec": "140106",
+    "ubigeoProvInei": "1501",
+    "ubigeoDeptInei": "15",
+    "departamentoRegion": "LIMA",
+    "provincia": "Lima",
+    "distrito": "Carabayllo"
+  },
+  {
+    "ubigeoDistInei": "150107",
+    "ubigeoDistReniec": "140107",
+    "ubigeoProvInei": "1501",
+    "ubigeoDeptInei": "15",
+    "departamentoRegion": "LIMA",
+    "provincia": "Lima",
+    "distrito": "Chaclacayo"
+  },
+  {
+    "ubigeoDistInei": "150108",
+    "ubigeoDistReniec": "140108",
+    "ubigeoProvInei": "1501",
+    "ubigeoDeptInei": "15",
+    "departamentoRegion": "LIMA",
+    "provincia": "Lima",
+    "distrito": "Chorrillos"
+  },
+  {
+    "ubigeoDistInei": "150109",
+    "ubigeoDistReniec": "140109",
+    "ubigeoProvInei": "1501",
+    "ubigeoDeptInei": "15",
+    "departamentoRegion": "LIMA",
+    "provincia": "Lima",
+    "distrito": "Cieneguilla"
+  },
+  {
+    "ubigeoDistInei": "150110",
+    "ubigeoDistReniec": "140110",
+    "ubigeoProvInei": "1501",
+    "ubigeoDeptInei": "15",
+    "departamentoRegion": "LIMA",
+    "provincia": "Lima",
+    "distrito": "Comas"
+  },
+  {
+    "ubigeoDistInei": "150111",
+    "ubigeoDistReniec": "140111",
+    "ubigeoProvInei": "1501",
+    "ubigeoDeptInei": "15",
+    "departamentoRegion": "LIMA",
+    "provincia": "Lima",
+    "distrito": "El Agustino"
+  },
+  {
+    "ubigeoDistInei": "150112",
+    "ubigeoDistReniec": "140112",
+    "ubigeoProvInei": "1501",
+    "ubigeoDeptInei": "15",
+    "departamentoRegion": "LIMA",
+    "provincia": "Lima",
+    "distrito": "Independencia"
+  },
+  {
+    "ubigeoDistInei": "150113",
+    "ubigeoDistReniec": "140113",
+    "ubigeoProvInei": "1501",
+    "ubigeoDeptInei": "15",
+    "departamentoRegion": "LIMA",
+    "provincia": "Lima",
+    "distrito": "Jesús María"
+  },
+  {
+    "ubigeoDistInei": "150114",
+    "ubigeoDistReniec": "140114",
+    "ubigeoProvInei": "1501",
+    "ubigeoDeptInei": "15",
+    "departamentoRegion": "LIMA",
+    "provincia": "Lima",
+    "distrito": "La Molina"
+  },
+  {
+    "ubigeoDistInei": "150115",
+    "ubigeoDistReniec": "140115",
+    "ubigeoProvInei": "1501",
+    "ubigeoDeptInei": "15",
+    "departamentoRegion": "LIMA",
+    "provincia": "Lima",
+    "distrito": "La Victoria"
+  },
+  {
+    "ubigeoDistInei": "150101",
+    "ubigeoDistReniec": "140101",
+    "ubigeoProvInei": "1501",
+    "ubigeoDeptInei": "15",
+    "departamentoRegion": "LIMA",
+    "provincia": "Lima",
+    "distrito": "Lima"
+  },
+  {
+    "ubigeoDistInei": "150116",
+    "ubigeoDistReniec": "140116",
+    "ubigeoProvInei": "1501",
+    "ubigeoDeptInei": "15",
+    "departamentoRegion": "LIMA",
+    "provincia": "Lima",
+    "distrito": "Lince"
+  },
+  {
+    "ubigeoDistInei": "150117",
+    "ubigeoDistReniec": "140117",
+    "ubigeoProvInei": "1501",
+    "ubigeoDeptInei": "15",
+    "departamentoRegion": "LIMA",
+    "provincia": "Lima",
+    "distrito": "Los Olivos"
+  },
+  {
+    "ubigeoDistInei": "150118",
+    "ubigeoDistReniec": "140118",
+    "ubigeoProvInei": "1501",
+    "ubigeoDeptInei": "15",
+    "departamentoRegion": "LIMA",
+    "provincia": "Lima",
+    "distrito": "Lurigancho"
+  },
+  {
+    "ubigeoDistInei": "150119",
+    "ubigeoDistReniec": "140119",
+    "ubigeoProvInei": "1501",
+    "ubigeoDeptInei": "15",
+    "departamentoRegion": "LIMA",
+    "provincia": "Lima",
+    "distrito": "Lurín"
+  },
+  {
+    "ubigeoDistInei": "150120",
+    "ubigeoDistReniec": "140120",
+    "ubigeoProvInei": "1501",
+    "ubigeoDeptInei": "15",
+    "departamentoRegion": "LIMA",
+    "provincia": "Lima",
+    "distrito": "Magdalena del Mar"
+  },
+  {
+    "ubigeoDistInei": "150122",
+    "ubigeoDistReniec": "140122",
+    "ubigeoProvInei": "1501",
+    "ubigeoDeptInei": "15",
+    "departamentoRegion": "LIMA",
+    "provincia": "Lima",
+    "distrito": "Miraflores"
+  },
+  {
+    "ubigeoDistInei": "150123",
+    "ubigeoDistReniec": "140123",
+    "ubigeoProvInei": "1501",
+    "ubigeoDeptInei": "15",
+    "departamentoRegion": "LIMA",
+    "provincia": "Lima",
+    "distrito": "Pachacámac"
+  },
+  {
+    "ubigeoDistInei": "150124",
+    "ubigeoDistReniec": "140124",
+    "ubigeoProvInei": "1501",
+    "ubigeoDeptInei": "15",
+    "departamentoRegion": "LIMA",
+    "provincia": "Lima",
+    "distrito": "Pucusana"
+  },
+  {
+    "ubigeoDistInei": "150121",
+    "ubigeoDistReniec": "140121",
+    "ubigeoProvInei": "1501",
+    "ubigeoDeptInei": "15",
+    "departamentoRegion": "LIMA",
+    "provincia": "Lima",
+    "distrito": "Pueblo Libre"
+  },
+  {
+    "ubigeoDistInei": "150125",
+    "ubigeoDistReniec": "140125",
+    "ubigeoProvInei": "1501",
+    "ubigeoDeptInei": "15",
+    "departamentoRegion": "LIMA",
+    "provincia": "Lima",
+    "distrito": "Puente Piedra"
+  },
+  {
+    "ubigeoDistInei": "150126",
+    "ubigeoDistReniec": "140126",
+    "ubigeoProvInei": "1501",
+    "ubigeoDeptInei": "15",
+    "departamentoRegion": "LIMA",
+    "provincia": "Lima",
+    "distrito": "Punta Hermosa"
+  },
+  {
+    "ubigeoDistInei": "150127",
+    "ubigeoDistReniec": "140127",
+    "ubigeoProvInei": "1501",
+    "ubigeoDeptInei": "15",
+    "departamentoRegion": "LIMA",
+    "provincia": "Lima",
+    "distrito": "Punta Negra"
+  },
+  {
+    "ubigeoDistInei": "150128",
+    "ubigeoDistReniec": "140128",
+    "ubigeoProvInei": "1501",
+    "ubigeoDeptInei": "15",
+    "departamentoRegion": "LIMA",
+    "provincia": "Lima",
+    "distrito": "Rímac"
+  },
+  {
+    "ubigeoDistInei": "150129",
+    "ubigeoDistReniec": "140129",
+    "ubigeoProvInei": "1501",
+    "ubigeoDeptInei": "15",
+    "departamentoRegion": "LIMA",
+    "provincia": "Lima",
+    "distrito": "San Bartolo"
+  },
+  {
+    "ubigeoDistInei": "150130",
+    "ubigeoDistReniec": "140130",
+    "ubigeoProvInei": "1501",
+    "ubigeoDeptInei": "15",
+    "departamentoRegion": "LIMA",
+    "provincia": "Lima",
+    "distrito": "San Borja"
+  },
+  {
+    "ubigeoDistInei": "150131",
+    "ubigeoDistReniec": "140131",
+    "ubigeoProvInei": "1501",
+    "ubigeoDeptInei": "15",
+    "departamentoRegion": "LIMA",
+    "provincia": "Lima",
+    "distrito": "San Isidro"
+  },
+  {
+    "ubigeoDistInei": "150132",
+    "ubigeoDistReniec": "140132",
+    "ubigeoProvInei": "1501",
+    "ubigeoDeptInei": "15",
+    "departamentoRegion": "LIMA",
+    "provincia": "Lima",
+    "distrito": "San Juan de Lurigancho"
+  },
+  {
+    "ubigeoDistInei": "150133",
+    "ubigeoDistReniec": "140133",
+    "ubigeoProvInei": "1501",
+    "ubigeoDeptInei": "15",
+    "departamentoRegion": "LIMA",
+    "provincia": "Lima",
+    "distrito": "San Juan de Miraflores"
+  },
+  {
+    "ubigeoDistInei": "150134",
+    "ubigeoDistReniec": "140134",
+    "ubigeoProvInei": "1501",
+    "ubigeoDeptInei": "15",
+    "departamentoRegion": "LIMA",
+    "provincia": "Lima",
+    "distrito": "San Luis"
+  },
+  {
+    "ubigeoDistInei": "150135",
+    "ubigeoDistReniec": "140135",
+    "ubigeoProvInei": "1501",
+    "ubigeoDeptInei": "15",
+    "departamentoRegion": "LIMA",
+    "provincia": "Lima",
+    "distrito": "San Martín de Porres"
+  },
+  {
+    "ubigeoDistInei": "150136",
+    "ubigeoDistReniec": "140136",
+    "ubigeoProvInei": "1501",
+    "ubigeoDeptInei": "15",
+    "departamentoRegion": "LIMA",
+    "provincia": "Lima",
+    "distrito": "San Miguel"
+  },
+  {
+    "ubigeoDistInei": "150137",
+    "ubigeoDistReniec": "140137",
+    "ubigeoProvInei": "1501",
+    "ubigeoDeptInei": "15",
+    "departamentoRegion": "LIMA",
+    "provincia": "Lima",
+    "distrito": "Santa Anita"
+  },
+  {
+    "ubigeoDistInei": "150138",
+    "ubigeoDistReniec": "140138",
+    "ubigeoProvInei": "1501",
+    "ubigeoDeptInei": "15",
+    "departamentoRegion": "LIMA",
+    "provincia": "Lima",
+    "distrito": "Santa María del Mar"
+  },
+  {
+    "ubigeoDistInei": "150139",
+    "ubigeoDistReniec": "140139",
+    "ubigeoProvInei": "1501",
+    "ubigeoDeptInei": "15",
+    "departamentoRegion": "LIMA",
+    "provincia": "Lima",
+    "distrito": "Santa Rosa"
+  },
+  {
+    "ubigeoDistInei": "150140",
+    "ubigeoDistReniec": "140140",
+    "ubigeoProvInei": "1501",
+    "ubigeoDeptInei": "15",
+    "departamentoRegion": "LIMA",
+    "provincia": "Lima",
+    "distrito": "Santiago de Surco"
+  },
+  {
+    "ubigeoDistInei": "150141",
+    "ubigeoDistReniec": "140141",
+    "ubigeoProvInei": "1501",
+    "ubigeoDeptInei": "15",
+    "departamentoRegion": "LIMA",
+    "provincia": "Lima",
+    "distrito": "Surquillo"
+  },
+  {
+    "ubigeoDistInei": "150142",
+    "ubigeoDistReniec": "140142",
+    "ubigeoProvInei": "1501",
+    "ubigeoDeptInei": "15",
+    "departamentoRegion": "LIMA",
+    "provincia": "Lima",
+    "distrito": "Villa El Salvador"
+  },
+  {
+    "ubigeoDistInei": "150143",
+    "ubigeoDistReniec": "140143",
+    "ubigeoProvInei": "1501",
+    "ubigeoDeptInei": "15",
+    "departamentoRegion": "LIMA",
+    "provincia": "Lima",
+    "distrito": "Villa María del Triunfo"
+  },
+  {
+    "ubigeoDistInei": "150901",
+    "ubigeoDistReniec": "140901",
+    "ubigeoProvInei": "1509",
+    "ubigeoDeptInei": "15",
+    "departamentoRegion": "LIMA",
+    "provincia": "Oyón",
+    "distrito": "Oyón"
+  },
+  {
+    "ubigeoDistInei": "151001",
+    "ubigeoDistReniec": "141001",
+    "ubigeoProvInei": "1510",
+    "ubigeoDeptInei": "15",
+    "departamentoRegion": "LIMA",
+    "provincia": "Yauyos",
+    "distrito": "Yauyos"
+  },
+  {
+    "ubigeoDistInei": "160201",
+    "ubigeoDistReniec": "150201",
+    "ubigeoProvInei": "1602",
+    "ubigeoDeptInei": "16",
+    "departamentoRegion": "LORETO",
+    "provincia": "Alto Amazonas",
+    "distrito": "Yurimaguas"
+  },
+  {
+    "ubigeoDistInei": "160701",
+    "ubigeoDistReniec": "150701",
+    "ubigeoProvInei": "1607",
+    "ubigeoDeptInei": "16",
+    "departamentoRegion": "LORETO",
+    "provincia": "Datem del Marañón",
+    "distrito": "Barranca"
+  },
+  {
+    "ubigeoDistInei": "160301",
+    "ubigeoDistReniec": "150301",
+    "ubigeoProvInei": "1603",
+    "ubigeoDeptInei": "16",
+    "departamentoRegion": "LORETO",
+    "provincia": "Loreto",
+    "distrito": "Nauta"
+  },
+  {
+    "ubigeoDistInei": "160401",
+    "ubigeoDistReniec": "150401",
+    "ubigeoProvInei": "1604",
+    "ubigeoDeptInei": "16",
+    "departamentoRegion": "LORETO",
+    "provincia": "Mariscal Ramón Castilla",
+    "distrito": "Ramón Castilla"
+  },
+  {
+    "ubigeoDistInei": "160405",
+    "ubigeoDistReniec": "150405",
+    "ubigeoProvInei": "1604",
+    "ubigeoDeptInei": "16",
+    "departamentoRegion": "LORETO",
+    "provincia": "Mariscal Ramón Castilla",
+    "distrito": "Santa Rosa de Loreto"
+  },
+  {
+    "ubigeoDistInei": "160112",
+    "ubigeoDistReniec": "150112",
+    "ubigeoProvInei": "1601",
+    "ubigeoDeptInei": "16",
+    "departamentoRegion": "LORETO",
+    "provincia": "Maynas",
+    "distrito": "Belén"
+  },
+  {
+    "ubigeoDistInei": "160101",
+    "ubigeoDistReniec": "150101",
+    "ubigeoProvInei": "1601",
+    "ubigeoDeptInei": "16",
+    "departamentoRegion": "LORETO",
+    "provincia": "Maynas",
+    "distrito": "Iquitos"
+  },
+  {
+    "ubigeoDistInei": "160108",
+    "ubigeoDistReniec": "150108",
+    "ubigeoProvInei": "1601",
+    "ubigeoDeptInei": "16",
+    "departamentoRegion": "LORETO",
+    "provincia": "Maynas",
+    "distrito": "Punchana"
+  },
+  {
+    "ubigeoDistInei": "160113",
+    "ubigeoDistReniec": "150113",
+    "ubigeoProvInei": "1601",
+    "ubigeoDeptInei": "16",
+    "departamentoRegion": "LORETO",
+    "provincia": "Maynas",
+    "distrito": "San Juan Bautista"
+  },
+  {
+    "ubigeoDistInei": "160801",
+    "ubigeoDistReniec": "150801",
+    "ubigeoProvInei": "1608",
+    "ubigeoDeptInei": "16",
+    "departamentoRegion": "LORETO",
+    "provincia": "Putumayo",
+    "distrito": "Putumayo"
+  },
+  {
+    "ubigeoDistInei": "160501",
+    "ubigeoDistReniec": "150501",
+    "ubigeoProvInei": "1605",
+    "ubigeoDeptInei": "16",
+    "departamentoRegion": "LORETO",
+    "provincia": "Requena",
+    "distrito": "Requena"
+  },
+  {
+    "ubigeoDistInei": "160601",
+    "ubigeoDistReniec": "150601",
+    "ubigeoProvInei": "1606",
+    "ubigeoDeptInei": "16",
+    "departamentoRegion": "LORETO",
+    "provincia": "Ucayali",
+    "distrito": "Contamana"
+  },
+  {
+    "ubigeoDistInei": "170201",
+    "ubigeoDistReniec": "160201",
+    "ubigeoProvInei": "1702",
+    "ubigeoDeptInei": "17",
+    "departamentoRegion": "MADRE DE DIOS",
+    "provincia": "Manu",
+    "distrito": "Manu"
+  },
+  {
+    "ubigeoDistInei": "170301",
+    "ubigeoDistReniec": "160301",
+    "ubigeoProvInei": "1703",
+    "ubigeoDeptInei": "17",
+    "departamentoRegion": "MADRE DE DIOS",
+    "provincia": "Tahuamanu",
+    "distrito": "Iñapari"
+  },
+  {
+    "ubigeoDistInei": "170101",
+    "ubigeoDistReniec": "160101",
+    "ubigeoProvInei": "1701",
+    "ubigeoDeptInei": "17",
+    "departamentoRegion": "MADRE DE DIOS",
+    "provincia": "Tambopata",
+    "distrito": "Tambopata"
+  },
+  {
+    "ubigeoDistInei": "180201",
+    "ubigeoDistReniec": "170201",
+    "ubigeoProvInei": "1802",
+    "ubigeoDeptInei": "18",
+    "departamentoRegion": "MOQUEGUA",
+    "provincia": "General Sánchez Cerro",
+    "distrito": "Omate"
+  },
+  {
+    "ubigeoDistInei": "180301",
+    "ubigeoDistReniec": "170301",
+    "ubigeoProvInei": "1803",
+    "ubigeoDeptInei": "18",
+    "departamentoRegion": "MOQUEGUA",
+    "provincia": "Ilo",
+    "distrito": "Ilo"
+  },
+  {
+    "ubigeoDistInei": "180101",
+    "ubigeoDistReniec": "170101",
+    "ubigeoProvInei": "1801",
+    "ubigeoDeptInei": "18",
+    "departamentoRegion": "MOQUEGUA",
+    "provincia": "Mariscal Nieto",
+    "distrito": "Moquegua"
+  },
+  {
+    "ubigeoDistInei": "190201",
+    "ubigeoDistReniec": "180201",
+    "ubigeoProvInei": "1902",
+    "ubigeoDeptInei": "19",
+    "departamentoRegion": "PASCO",
+    "provincia": "Daniel Alcides Carrión",
+    "distrito": "Yanahuanca"
+  },
+  {
+    "ubigeoDistInei": "190301",
+    "ubigeoDistReniec": "180301",
+    "ubigeoProvInei": "1903",
+    "ubigeoDeptInei": "19",
+    "departamentoRegion": "PASCO",
+    "provincia": "Oxapampa",
+    "distrito": "Oxapampa"
+  },
+  {
+    "ubigeoDistInei": "190101",
+    "ubigeoDistReniec": "180101",
+    "ubigeoProvInei": "1901",
+    "ubigeoDeptInei": "19",
+    "departamentoRegion": "PASCO",
+    "provincia": "Pasco",
+    "distrito": "Chaupimarca"
+  },
+  {
+    "ubigeoDistInei": "200201",
+    "ubigeoDistReniec": "190201",
+    "ubigeoProvInei": "2002",
+    "ubigeoDeptInei": "20",
+    "departamentoRegion": "PIURA",
+    "provincia": "Ayabaca",
+    "distrito": "Ayabaca"
+  },
+  {
+    "ubigeoDistInei": "200301",
+    "ubigeoDistReniec": "190301",
+    "ubigeoProvInei": "2003",
+    "ubigeoDeptInei": "20",
+    "departamentoRegion": "PIURA",
+    "provincia": "Huancabamba",
+    "distrito": "Huancabamba"
+  },
+  {
+    "ubigeoDistInei": "200401",
+    "ubigeoDistReniec": "190401",
+    "ubigeoProvInei": "2004",
+    "ubigeoDeptInei": "20",
+    "departamentoRegion": "PIURA",
+    "provincia": "Morropón",
+    "distrito": "Chulucanas"
+  },
+  {
+    "ubigeoDistInei": "200501",
+    "ubigeoDistReniec": "190501",
+    "ubigeoProvInei": "2005",
+    "ubigeoDeptInei": "20",
+    "departamentoRegion": "PIURA",
+    "provincia": "Paita",
+    "distrito": "Paita"
+  },
+  {
+    "ubigeoDistInei": "200104",
+    "ubigeoDistReniec": "190104",
+    "ubigeoProvInei": "2001",
+    "ubigeoDeptInei": "20",
+    "departamentoRegion": "PIURA",
+    "provincia": "Piura",
+    "distrito": "Castilla"
+  },
+  {
+    "ubigeoDistInei": "200105",
+    "ubigeoDistReniec": "190105",
+    "ubigeoProvInei": "2001",
+    "ubigeoDeptInei": "20",
+    "departamentoRegion": "PIURA",
+    "provincia": "Piura",
+    "distrito": "Catacaos"
+  },
+  {
+    "ubigeoDistInei": "200101",
+    "ubigeoDistReniec": "190101",
+    "ubigeoProvInei": "2001",
+    "ubigeoDeptInei": "20",
+    "departamentoRegion": "PIURA",
+    "provincia": "Piura",
+    "distrito": "Piura"
+  },
+  {
+    "ubigeoDistInei": "200115",
+    "ubigeoDistReniec": "190115",
+    "ubigeoProvInei": "2001",
+    "ubigeoDeptInei": "20",
+    "departamentoRegion": "PIURA",
+    "provincia": "Piura",
+    "distrito": "Veintiséis de Octubre"
+  },
+  {
+    "ubigeoDistInei": "200801",
+    "ubigeoDistReniec": "190801",
+    "ubigeoProvInei": "2008",
+    "ubigeoDeptInei": "20",
+    "departamentoRegion": "PIURA",
+    "provincia": "Sechura",
+    "distrito": "Sechura"
+  },
+  {
+    "ubigeoDistInei": "200601",
+    "ubigeoDistReniec": "190601",
+    "ubigeoProvInei": "2006",
+    "ubigeoDeptInei": "20",
+    "departamentoRegion": "PIURA",
+    "provincia": "Sullana",
+    "distrito": "Sullana"
+  },
+  {
+    "ubigeoDistInei": "200701",
+    "ubigeoDistReniec": "190701",
+    "ubigeoProvInei": "2007",
+    "ubigeoDeptInei": "20",
+    "departamentoRegion": "PIURA",
+    "provincia": "Talara",
+    "distrito": "Pariñas"
+  },
+  {
+    "ubigeoDistInei": "210201",
+    "ubigeoDistReniec": "200201",
+    "ubigeoProvInei": "2102",
+    "ubigeoDeptInei": "21",
+    "departamentoRegion": "PUNO",
+    "provincia": "Azángaro",
+    "distrito": "Azángaro"
+  },
+  {
+    "ubigeoDistInei": "210301",
+    "ubigeoDistReniec": "200301",
+    "ubigeoProvInei": "2103",
+    "ubigeoDeptInei": "21",
+    "departamentoRegion": "PUNO",
+    "provincia": "Carabaya",
+    "distrito": "Macusani"
+  },
+  {
+    "ubigeoDistInei": "210401",
+    "ubigeoDistReniec": "200401",
+    "ubigeoProvInei": "2104",
+    "ubigeoDeptInei": "21",
+    "departamentoRegion": "PUNO",
+    "provincia": "Chucuito",
+    "distrito": "Juli"
+  },
+  {
+    "ubigeoDistInei": "210501",
+    "ubigeoDistReniec": "200501",
+    "ubigeoProvInei": "2105",
+    "ubigeoDeptInei": "21",
+    "departamentoRegion": "PUNO",
+    "provincia": "El Collao",
+    "distrito": "Ilave"
+  },
+  {
+    "ubigeoDistInei": "210601",
+    "ubigeoDistReniec": "200601",
+    "ubigeoProvInei": "2106",
+    "ubigeoDeptInei": "21",
+    "departamentoRegion": "PUNO",
+    "provincia": "Huancané",
+    "distrito": "Huancané"
+  },
+  {
+    "ubigeoDistInei": "210701",
+    "ubigeoDistReniec": "200701",
+    "ubigeoProvInei": "2107",
+    "ubigeoDeptInei": "21",
+    "departamentoRegion": "PUNO",
+    "provincia": "Lampa",
+    "distrito": "Lampa"
+  },
+  {
+    "ubigeoDistInei": "210801",
+    "ubigeoDistReniec": "200801",
+    "ubigeoProvInei": "2108",
+    "ubigeoDeptInei": "21",
+    "departamentoRegion": "PUNO",
+    "provincia": "Melgar",
+    "distrito": "Ayaviri"
+  },
+  {
+    "ubigeoDistInei": "210901",
+    "ubigeoDistReniec": "200901",
+    "ubigeoProvInei": "2109",
+    "ubigeoDeptInei": "21",
+    "departamentoRegion": "PUNO",
+    "provincia": "Moho",
+    "distrito": "Moho"
+  },
+  {
+    "ubigeoDistInei": "210101",
+    "ubigeoDistReniec": "200101",
+    "ubigeoProvInei": "2101",
+    "ubigeoDeptInei": "21",
+    "departamentoRegion": "PUNO",
+    "provincia": "Puno",
+    "distrito": "Puno"
+  },
+  {
+    "ubigeoDistInei": "211001",
+    "ubigeoDistReniec": "201001",
+    "ubigeoProvInei": "2110",
+    "ubigeoDeptInei": "21",
+    "departamentoRegion": "PUNO",
+    "provincia": "San Antonio de Putina",
+    "distrito": "Putina"
+  },
+  {
+    "ubigeoDistInei": "211101",
+    "ubigeoDistReniec": "201101",
+    "ubigeoProvInei": "2111",
+    "ubigeoDeptInei": "21",
+    "departamentoRegion": "PUNO",
+    "provincia": "San Román",
+    "distrito": "Juliaca"
+  },
+  {
+    "ubigeoDistInei": "211201",
+    "ubigeoDistReniec": "201201",
+    "ubigeoProvInei": "2112",
+    "ubigeoDeptInei": "21",
+    "departamentoRegion": "PUNO",
+    "provincia": "Sandia",
+    "distrito": "Sandia"
+  },
+  {
+    "ubigeoDistInei": "211301",
+    "ubigeoDistReniec": "201301",
+    "ubigeoProvInei": "2113",
+    "ubigeoDeptInei": "21",
+    "departamentoRegion": "PUNO",
+    "provincia": "Yunguyo",
+    "distrito": "Yunguyo"
+  },
+  {
+    "ubigeoDistInei": "220201",
+    "ubigeoDistReniec": "210201",
+    "ubigeoProvInei": "2202",
+    "ubigeoDeptInei": "22",
+    "departamentoRegion": "SAN MARTÍN",
+    "provincia": "Bellavista",
+    "distrito": "Bellavista"
+  },
+  {
+    "ubigeoDistInei": "220301",
+    "ubigeoDistReniec": "210301",
+    "ubigeoProvInei": "2203",
+    "ubigeoDeptInei": "22",
+    "departamentoRegion": "SAN MARTÍN",
+    "provincia": "El Dorado",
+    "distrito": "San José de Sisa"
+  },
+  {
+    "ubigeoDistInei": "220401",
+    "ubigeoDistReniec": "210401",
+    "ubigeoProvInei": "2204",
+    "ubigeoDeptInei": "22",
+    "departamentoRegion": "SAN MARTÍN",
+    "provincia": "Huallaga",
+    "distrito": "Saposoa"
+  },
+  {
+    "ubigeoDistInei": "220501",
+    "ubigeoDistReniec": "210501",
+    "ubigeoProvInei": "2205",
+    "ubigeoDeptInei": "22",
+    "departamentoRegion": "SAN MARTÍN",
+    "provincia": "Lamas",
+    "distrito": "Lamas"
+  },
+  {
+    "ubigeoDistInei": "220601",
+    "ubigeoDistReniec": "210601",
+    "ubigeoProvInei": "2206",
+    "ubigeoDeptInei": "22",
+    "departamentoRegion": "SAN MARTÍN",
+    "provincia": "Mariscal Cáceres",
+    "distrito": "Juanjuí"
+  },
+  {
+    "ubigeoDistInei": "220101",
+    "ubigeoDistReniec": "210101",
+    "ubigeoProvInei": "2201",
+    "ubigeoDeptInei": "22",
+    "departamentoRegion": "SAN MARTÍN",
+    "provincia": "Moyobamba",
+    "distrito": "Moyobamba"
+  },
+  {
+    "ubigeoDistInei": "220701",
+    "ubigeoDistReniec": "210701",
+    "ubigeoProvInei": "2207",
+    "ubigeoDeptInei": "22",
+    "departamentoRegion": "SAN MARTÍN",
+    "provincia": "Picota",
+    "distrito": "Picota"
+  },
+  {
+    "ubigeoDistInei": "220801",
+    "ubigeoDistReniec": "210801",
+    "ubigeoProvInei": "2208",
+    "ubigeoDeptInei": "22",
+    "departamentoRegion": "SAN MARTÍN",
+    "provincia": "Rioja",
+    "distrito": "Rioja"
+  },
+  {
+    "ubigeoDistInei": "220901",
+    "ubigeoDistReniec": "210901",
+    "ubigeoProvInei": "2209",
+    "ubigeoDeptInei": "22",
+    "departamentoRegion": "SAN MARTÍN",
+    "provincia": "San Martín",
+    "distrito": "Tarapoto"
+  },
+  {
+    "ubigeoDistInei": "221001",
+    "ubigeoDistReniec": "211001",
+    "ubigeoProvInei": "2210",
+    "ubigeoDeptInei": "22",
+    "departamentoRegion": "SAN MARTÍN",
+    "provincia": "Tocache",
+    "distrito": "Tocache"
+  },
+  {
+    "ubigeoDistInei": "230201",
+    "ubigeoDistReniec": "220201",
+    "ubigeoProvInei": "2302",
+    "ubigeoDeptInei": "23",
+    "departamentoRegion": "TACNA",
+    "provincia": "Candarave",
+    "distrito": "Candarave"
+  },
+  {
+    "ubigeoDistInei": "230301",
+    "ubigeoDistReniec": "220301",
+    "ubigeoProvInei": "2303",
+    "ubigeoDeptInei": "23",
+    "departamentoRegion": "TACNA",
+    "provincia": "Jorge Basadre",
+    "distrito": "Locumba"
+  },
+  {
+    "ubigeoDistInei": "230101",
+    "ubigeoDistReniec": "220101",
+    "ubigeoProvInei": "2301",
+    "ubigeoDeptInei": "23",
+    "departamentoRegion": "TACNA",
+    "provincia": "Tacna",
+    "distrito": "Tacna"
+  },
+  {
+    "ubigeoDistInei": "230401",
+    "ubigeoDistReniec": "220401",
+    "ubigeoProvInei": "2304",
+    "ubigeoDeptInei": "23",
+    "departamentoRegion": "TACNA",
+    "provincia": "Tarata",
+    "distrito": "Tarata"
+  },
+  {
+    "ubigeoDistInei": "240201",
+    "ubigeoDistReniec": "230201",
+    "ubigeoProvInei": "2402",
+    "ubigeoDeptInei": "24",
+    "departamentoRegion": "TUMBES",
+    "provincia": "Contralmirante Villar",
+    "distrito": "Zorritos"
+  },
+  {
+    "ubigeoDistInei": "240101",
+    "ubigeoDistReniec": "230101",
+    "ubigeoProvInei": "2401",
+    "ubigeoDeptInei": "24",
+    "departamentoRegion": "TUMBES",
+    "provincia": "Tumbes",
+    "distrito": "Tumbes"
+  },
+  {
+    "ubigeoDistInei": "240301",
+    "ubigeoDistReniec": "230301",
+    "ubigeoProvInei": "2403",
+    "ubigeoDeptInei": "24",
+    "departamentoRegion": "TUMBES",
+    "provincia": "Zarumilla",
+    "distrito": "Zarumilla"
+  },
+  {
+    "ubigeoDistInei": "250201",
+    "ubigeoDistReniec": "250201",
+    "ubigeoProvInei": "2502",
+    "ubigeoDeptInei": "25",
+    "departamentoRegion": "UCAYALI",
+    "provincia": "Atalaya",
+    "distrito": "Raymondi"
+  },
+  {
+    "ubigeoDistInei": "250101",
+    "ubigeoDistReniec": "250101",
+    "ubigeoProvInei": "2501",
+    "ubigeoDeptInei": "25",
+    "departamentoRegion": "UCAYALI",
+    "provincia": "Coronel Portillo",
+    "distrito": "Callería"
+  },
+  {
+    "ubigeoDistInei": "250301",
+    "ubigeoDistReniec": "250301",
+    "ubigeoProvInei": "2503",
+    "ubigeoDeptInei": "25",
+    "departamentoRegion": "UCAYALI",
+    "provincia": "Padre Abad",
+    "distrito": "Padre Abad"
+  },
+  {
+    "ubigeoDistInei": "250401",
+    "ubigeoDistReniec": "250401",
+    "ubigeoProvInei": "2504",
+    "ubigeoDeptInei": "25",
+    "departamentoRegion": "UCAYALI",
+    "provincia": "Purús",
+    "distrito": "Purús"
+  },
+  {
+    "ubigeoDistInei": "020201",
+    "ubigeoDistReniec": "020201",
+    "ubigeoProvInei": "0202",
+    "ubigeoDeptInei": "02",
+    "departamentoRegion": "ÁNCASH",
+    "provincia": "Aija",
+    "distrito": "Aija"
+  },
+  {
+    "ubigeoDistInei": "020301",
+    "ubigeoDistReniec": "020301",
+    "ubigeoProvInei": "0203",
+    "ubigeoDeptInei": "02",
+    "departamentoRegion": "ÁNCASH",
+    "provincia": "Antonio Raymondi",
+    "distrito": "Llamellín"
+  },
+  {
+    "ubigeoDistInei": "020401",
+    "ubigeoDistReniec": "020401",
+    "ubigeoProvInei": "0204",
+    "ubigeoDeptInei": "02",
+    "departamentoRegion": "ÁNCASH",
+    "provincia": "Asunción",
+    "distrito": "Chacas"
+  },
+  {
+    "ubigeoDistInei": "020501",
+    "ubigeoDistReniec": "020501",
+    "ubigeoProvInei": "0205",
+    "ubigeoDeptInei": "02",
+    "departamentoRegion": "ÁNCASH",
+    "provincia": "Bolognesi",
+    "distrito": "Chiquián"
+  },
+  {
+    "ubigeoDistInei": "020601",
+    "ubigeoDistReniec": "020601",
+    "ubigeoProvInei": "0206",
+    "ubigeoDeptInei": "02",
+    "departamentoRegion": "ÁNCASH",
+    "provincia": "Carhuaz",
+    "distrito": "Carhuaz"
+  },
+  {
+    "ubigeoDistInei": "020701",
+    "ubigeoDistReniec": "020701",
+    "ubigeoProvInei": "0207",
+    "ubigeoDeptInei": "02",
+    "departamentoRegion": "ÁNCASH",
+    "provincia": "Carlos Fermín Fitzcarrald",
+    "distrito": "San Luis"
+  },
+  {
+    "ubigeoDistInei": "020801",
+    "ubigeoDistReniec": "020801",
+    "ubigeoProvInei": "0208",
+    "ubigeoDeptInei": "02",
+    "departamentoRegion": "ÁNCASH",
+    "provincia": "Casma",
+    "distrito": "Casma"
+  },
+  {
+    "ubigeoDistInei": "020901",
+    "ubigeoDistReniec": "020901",
+    "ubigeoProvInei": "0209",
+    "ubigeoDeptInei": "02",
+    "departamentoRegion": "ÁNCASH",
+    "provincia": "Corongo",
+    "distrito": "Corongo"
+  },
+  {
+    "ubigeoDistInei": "020101",
+    "ubigeoDistReniec": "020101",
+    "ubigeoProvInei": "0201",
+    "ubigeoDeptInei": "02",
+    "departamentoRegion": "ÁNCASH",
+    "provincia": "Huaraz",
+    "distrito": "Huaraz"
+  },
+  {
+    "ubigeoDistInei": "021001",
+    "ubigeoDistReniec": "021001",
+    "ubigeoProvInei": "0210",
+    "ubigeoDeptInei": "02",
+    "departamentoRegion": "ÁNCASH",
+    "provincia": "Huari",
+    "distrito": "Huari"
+  },
+  {
+    "ubigeoDistInei": "021101",
+    "ubigeoDistReniec": "021101",
+    "ubigeoProvInei": "0211",
+    "ubigeoDeptInei": "02",
+    "departamentoRegion": "ÁNCASH",
+    "provincia": "Huarmey",
+    "distrito": "Huarmey"
+  },
+  {
+    "ubigeoDistInei": "021201",
+    "ubigeoDistReniec": "021201",
+    "ubigeoProvInei": "0212",
+    "ubigeoDeptInei": "02",
+    "departamentoRegion": "ÁNCASH",
+    "provincia": "Huaylas",
+    "distrito": "Caraz"
+  },
+  {
+    "ubigeoDistInei": "021301",
+    "ubigeoDistReniec": "021301",
+    "ubigeoProvInei": "0213",
+    "ubigeoDeptInei": "02",
+    "departamentoRegion": "ÁNCASH",
+    "provincia": "Mariscal Luzuriaga",
+    "distrito": "Piscobamba"
+  },
+  {
+    "ubigeoDistInei": "021401",
+    "ubigeoDistReniec": "021401",
+    "ubigeoProvInei": "0214",
+    "ubigeoDeptInei": "02",
+    "departamentoRegion": "ÁNCASH",
+    "provincia": "Ocros",
+    "distrito": "Ocros"
+  },
+  {
+    "ubigeoDistInei": "021501",
+    "ubigeoDistReniec": "021501",
+    "ubigeoProvInei": "0215",
+    "ubigeoDeptInei": "02",
+    "departamentoRegion": "ÁNCASH",
+    "provincia": "Pallasca",
+    "distrito": "Cabana"
+  },
+  {
+    "ubigeoDistInei": "021601",
+    "ubigeoDistReniec": "021601",
+    "ubigeoProvInei": "0216",
+    "ubigeoDeptInei": "02",
+    "departamentoRegion": "ÁNCASH",
+    "provincia": "Pomabamba",
+    "distrito": "Pomabamba"
+  },
+  {
+    "ubigeoDistInei": "021701",
+    "ubigeoDistReniec": "021701",
+    "ubigeoProvInei": "0217",
+    "ubigeoDeptInei": "02",
+    "departamentoRegion": "ÁNCASH",
+    "provincia": "Recuay",
+    "distrito": "Recuay"
+  },
+  {
+    "ubigeoDistInei": "021801",
+    "ubigeoDistReniec": "021801",
+    "ubigeoProvInei": "0218",
+    "ubigeoDeptInei": "02",
+    "departamentoRegion": "ÁNCASH",
+    "provincia": "Santa",
+    "distrito": "Chimbote"
+  },
+  {
+    "ubigeoDistInei": "021901",
+    "ubigeoDistReniec": "021901",
+    "ubigeoProvInei": "0219",
+    "ubigeoDeptInei": "02",
+    "departamentoRegion": "ÁNCASH",
+    "provincia": "Sihuas",
+    "distrito": "Sihuas"
+  },
+  {
+    "ubigeoDistInei": "022001",
+    "ubigeoDistReniec": "022001",
+    "ubigeoProvInei": "0220",
+    "ubigeoDeptInei": "02",
+    "departamentoRegion": "ÁNCASH",
+    "provincia": "Yungay",
+    "distrito": "Yungay"
+  }
+]

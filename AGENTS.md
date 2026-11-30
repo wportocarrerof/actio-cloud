@@ -54,3 +54,16 @@ Este archivo define las reglas operativas, arquitectónicas y de control de camb
   1. Ejecutar `pnpm typecheck`, `pnpm lint` y `pnpm build`.
   2. Ejecutar las pruebas unitarias de backend (`Vitest`) cuando estén configuradas en Etapa 3.
   3. Reportar claramente archivos modificados, pruebas ejecutadas y cualquier riesgo o decisión pendiente.
+
+## 6. Diseño UI/UX, Consistencia Visual y Responsividad
+
+- **Patrón maestro obligatorio (consistente con 1.1 Clientes y Sedes):**
+  1. **Vista de directorio (grilla):** Toda entidad principal presenta primero cabecera (`.page-intro` con botón primario de creación), resumen KPI (`.kpi-grid`), panel con barra de búsqueda y filtros (`.toolbar`), tabla semántica ordenable (`.data-table` en `.table-wrapper`) y paginación (`.table-footer`).
+  2. **Creación y edición separadas de la grilla:** Los formularios de nuevo registro o edición se muestran **siempre** en un modal nativo reutilizando `apps/web/src/components/ModalDialog.tsx` (`<dialog>` + `showModal()`) o en una página/vista dedicada. **Prohibido** incrustar formularios de creación/edición inline debajo de la grilla.
+  3. **Ficha de detalle para entidades hijas:** Cuando una entidad tiene subentidades (ej. Operaciones/Contactos de Clientes, Cuentas Bancarias de Proveedores), se gestionan al entrar en su ficha de detalle (`.detail-page` con `.breadcrumb-bar` y `.detail-header`), usando también `<ModalDialog>` para crear o editar cada registro hijo.
+- **Reutilización del sistema de diseño:** Antes de implementar o modificar cualquier pantalla en `apps/web`, inspeccionar `apps/web/src/index.css` y reutilizar los componentes compartidos (`ModalDialog`, `ConfirmDialog`, `UbigeoCascadeSelect`, `useFormValidationAria`) y las clases existentes. Nunca inventar clases CSS sin definirlas en `index.css`.
+- **Diseño responsivo en todos los dispositivos (Desktop, Tablet y Móvil desde 320 px):**
+  - Adaptar tablas con `@container` queries sobre `.table-wrapper` (en pantallas `< 680px`, presentar listas limpias o tarjetas apiladas con etiquetas `::before`, evitando que la página genere scroll horizontal o columnas ilegibles).
+  - Respetar objetivos táctiles cómodos en pantallas táctiles (`@media (pointer: coarse)` con mínimo `44px`), modales con scroll interno acotado a `100dvh` y formularios que colapsan a una columna en móvil.
+  - En todo formulario que registre dirección y ubicación geográfica, solicitar **primero la Dirección** y **luego la Ubicación obligatoria** (Departamento, Provincia y Distrito), etiquetada simplemente como `Ubicación *` sin jerga técnica (`Ubigeo fiscal`, `INEI`) ni marcas de opcional.
+  - Verificar visualmente cada submódulo nuevo en vistas Desktop y Móvil (ej. 1024px+, 440px, 360px) antes de darlo por cerrado.

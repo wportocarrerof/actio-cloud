@@ -26,14 +26,35 @@ describe('GET /api/health', () => {
     await app.close();
 
     expect(res.statusCode).toBe(200);
+    expect(res.headers['x-content-type-options']).toBe('nosniff');
     const body = res.json<HealthResponse>();
     expect(body.status).toBe('ok');
     expect(body.service).toBe('actio-api');
+    expect(body.environment).toBe('test');
     expect(body.database).toEqual({
       status: 'connected',
       name: 'actio_dev',
       latencyMs: 3.5,
     });
+  });
+
+  it('oculta nombre de BD y entorno en producción', async () => {
+    const spy = vi.spyOn(prismaLib, 'checkDatabaseConnection').mockResolvedValue({
+      status: 'connected',
+      latencyMs: 2.1,
+    });
+    vi.spyOn(prismaLib.rawPrisma, '$disconnect').mockResolvedValue();
+
+    const prodEnv: Env = { ...testEnv, NODE_ENV: 'production' };
+    const app = await buildApp({ env: prodEnv, logger: false });
+    const res = await app.inject({ method: 'GET', url: '/api/health' });
+    await app.close();
+
+    expect(res.statusCode).toBe(200);
+    expect(spy).toHaveBeenCalledWith(false);
+    const body = res.json<HealthResponse>();
+    expect(body.environment).toBeUndefined();
+    expect(body.database.name).toBeUndefined();
   });
 
   it('responde 503 degraded cuando PostgreSQL no está disponible', async () => {

@@ -4,14 +4,16 @@ import type { Env } from '../config/env.js';
 import { checkDatabaseConnection } from '../lib/prisma.js';
 
 export async function healthRoutes(app: FastifyInstance, options: { env: Env }): Promise<void> {
+  const isProd = options.env.NODE_ENV === 'production';
+
   app.get('/api/health', async (_request, reply): Promise<HealthResponse> => {
-    const database = await checkDatabaseConnection();
+    const database = await checkDatabaseConnection(!isProd);
     const isHealthy = database.status === 'connected';
 
     const payload: HealthResponse = {
       status: isHealthy ? 'ok' : 'degraded',
       service: 'actio-api',
-      environment: options.env.NODE_ENV,
+      ...(!isProd ? { environment: options.env.NODE_ENV } : {}),
       timestamp: new Date().toISOString(),
       database,
     };
