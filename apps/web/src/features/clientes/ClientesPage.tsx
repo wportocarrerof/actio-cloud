@@ -52,6 +52,28 @@ function writeRouteToLocation(clienteId: string | null, tab: DetailTab, replace 
   }
 }
 
+function buildClienteCascadeWarning(cliente: ClienteDto): string {
+  const ops = cliente.totalOperaciones;
+  const contacts = cliente.totalContactos;
+
+  if (ops > 0 && contacts > 0) {
+    const opsText = ops === 1 ? '1 operación/sede' : `${ops} operaciones/sedes`;
+    const contactsText = contacts === 1 ? '1 contacto' : `${contacts} contactos`;
+    return `Advertencia: Al eliminar este cliente también se eliminarán lógicamente ${opsText} y ${contactsText} asociados.`;
+  }
+  if (ops > 0) {
+    return ops === 1
+      ? 'Advertencia: Al eliminar este cliente también se eliminará lógicamente 1 operación/sede asociada.'
+      : `Advertencia: Al eliminar este cliente también se eliminarán lógicamente ${ops} operaciones/sedes asociadas.`;
+  }
+  if (contacts > 0) {
+    return contacts === 1
+      ? 'Advertencia: Al eliminar este cliente también se eliminará lógicamente 1 contacto asociado.'
+      : `Advertencia: Al eliminar este cliente también se eliminarán lógicamente ${contacts} contactos asociados.`;
+  }
+  return 'Advertencia: Al eliminar un cliente también se eliminan automáticamente sus operaciones/sedes y contactos asociados.';
+}
+
 export function ClientesPage() {
   const initialRoute = useMemo(() => readRouteFromLocation(), []);
 
@@ -268,11 +290,17 @@ export function ClientesPage() {
 
     try {
       if (deleteTarget.kind === 'cliente') {
+        const hadRelatedRecords =
+          deleteTarget.item.totalOperaciones > 0 || deleteTarget.item.totalContactos > 0;
         await api.deleteCliente(deleteTarget.item.idCliente);
         setDeleteTarget(null);
         listDirtyRef.current = true;
         backToList(true);
-        showToast('Cliente eliminado lógicamente.');
+        showToast(
+          hadRelatedRecords
+            ? 'Cliente, operaciones y contactos eliminados lógicamente.'
+            : 'Cliente eliminado lógicamente.',
+        );
       } else if (deleteTarget.kind === 'operacion') {
         await api.deleteOperacion(deleteTarget.item.idOperacion);
         setDeleteTarget(null);
@@ -302,22 +330,25 @@ export function ClientesPage() {
   };
 
   const deleteDialogContent = useMemo(() => {
-    if (!deleteTarget) return { title: '', message: '' };
+    if (!deleteTarget) return { title: '', message: '', warningMessage: null as string | null };
     if (deleteTarget.kind === 'cliente') {
       return {
         title: 'Eliminar cliente',
         message: `¿Confirma la eliminación lógica de "${deleteTarget.item.razonSocial}" (${deleteTarget.item.codigoPrefijo})? El registro quedará archivado con trazabilidad de auditoría.`,
+        warningMessage: buildClienteCascadeWarning(deleteTarget.item),
       };
     }
     if (deleteTarget.kind === 'operacion') {
       return {
         title: 'Eliminar operación / sede',
         message: `¿Confirma la eliminación lógica de la operación "${deleteTarget.item.nombreOperacion}" (${deleteTarget.item.ciudadSede})?`,
+        warningMessage: null,
       };
     }
     return {
       title: 'Eliminar contacto',
       message: `¿Confirma la eliminación lógica del contacto "${deleteTarget.item.nombre}"?`,
+      warningMessage: null,
     };
   }, [deleteTarget]);
 
@@ -426,6 +457,7 @@ export function ClientesPage() {
         open={deleteTarget !== null}
         title={deleteDialogContent.title}
         message={deleteDialogContent.message}
+        warningMessage={deleteDialogContent.warningMessage}
         busy={deleteBusy}
         errorMessage={deleteError}
         onCancel={() => {

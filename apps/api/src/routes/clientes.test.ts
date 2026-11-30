@@ -269,12 +269,23 @@ describe('Rutas Submódulo 1.1 — Clientes, Operaciones, Contactos y Ubigeos', 
     expect(badRes.statusCode).toBe(400);
   });
 
-  it('DELETE /api/clientes/:idCliente responde 409 si tiene operaciones activas', async () => {
+  it('DELETE /api/clientes/:idCliente responde 204 al eliminar lógicamente en cascada', async () => {
+    const spy = vi.spyOn(clientesService, 'deleteCliente').mockResolvedValue();
+    const app = await createTestApp();
+
+    const res = await app.inject({ method: 'DELETE', url: `/api/clientes/${CLIENTE_ID}` });
+    await app.close();
+
+    expect(res.statusCode).toBe(204);
+    expect(spy).toHaveBeenCalledWith(CLIENTE_ID, null);
+  });
+
+  it('DELETE /api/clientes/:idCliente responde 409 si sus operaciones tienen valorizaciones activas', async () => {
     vi.spyOn(clientesService, 'deleteCliente').mockRejectedValue(
       new AppError(
         409,
-        'CLIENTE_HAS_OPERACIONES',
-        'No se puede eliminar el cliente porque tiene operaciones/sedes registradas.',
+        'CLIENTE_HAS_VALORIZACIONES',
+        'No se puede eliminar el cliente porque una o más de sus operaciones tienen valorizaciones registradas.',
       ),
     );
     const app = await createTestApp();
@@ -283,7 +294,7 @@ describe('Rutas Submódulo 1.1 — Clientes, Operaciones, Contactos y Ubigeos', 
     await app.close();
 
     expect(res.statusCode).toBe(409);
-    expect(res.json<ApiErrorResponse>().code).toBe('CLIENTE_HAS_OPERACIONES');
+    expect(res.json<ApiErrorResponse>().code).toBe('CLIENTE_HAS_VALORIZACIONES');
   });
 
   it('POST /api/clientes/:idCliente/operaciones crea operación y valida día de corte', async () => {

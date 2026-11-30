@@ -459,30 +459,36 @@ export const clientesService = {
         throw new AppError(404, 'CLIENTE_NOT_FOUND', 'El cliente solicitado no existe.');
       }
 
-      const [operacionesCount, contactosCount] = await Promise.all([
-        tx.operacionCliente.count({ where: { idCliente, eliminadoEn: null } }),
-        tx.contactoCliente.count({ where: { idCliente, eliminadoEn: null } }),
-      ]);
+      const valorizacionesCount = await tx.valorizacion.count({
+        where: {
+          eliminadoEn: null,
+          operacion: { idCliente },
+        },
+      });
 
-      if (operacionesCount > 0) {
+      if (valorizacionesCount > 0) {
         throw new AppError(
           409,
-          'CLIENTE_HAS_OPERACIONES',
-          'No se puede eliminar el cliente porque tiene operaciones/sedes registradas. Elimínelas primero o desactive el cliente.',
+          'CLIENTE_HAS_VALORIZACIONES',
+          'No se puede eliminar el cliente porque una o más de sus operaciones tienen valorizaciones registradas. Puede desactivar el cliente en su lugar.',
         );
       }
 
-      if (contactosCount > 0) {
-        throw new AppError(
-          409,
-          'CLIENTE_HAS_CONTACTOS',
-          'No se puede eliminar el cliente porque tiene contactos registrados. Elimínelos primero o desactive el cliente.',
-        );
-      }
+      const softDeleteData = buildSoftDeleteData(actorId, true);
+
+      await tx.contactoCliente.updateMany({
+        where: { idCliente, eliminadoEn: null },
+        data: softDeleteData,
+      });
+
+      await tx.operacionCliente.updateMany({
+        where: { idCliente, eliminadoEn: null },
+        data: softDeleteData,
+      });
 
       await tx.cliente.update({
         where: { idCliente },
-        data: buildSoftDeleteData(actorId, true),
+        data: softDeleteData,
       });
     });
   },

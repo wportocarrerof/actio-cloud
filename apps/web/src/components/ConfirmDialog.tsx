@@ -1,10 +1,11 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useId, useRef } from 'react';
 import { ModalDialog } from './ModalDialog';
 
 interface ConfirmDialogProps {
   open: boolean;
   title: string;
   message: string;
+  warningMessage?: string | null;
   confirmLabel?: string;
   busy?: boolean;
   errorMessage?: string | null;
@@ -16,6 +17,7 @@ export function ConfirmDialog({
   open,
   title,
   message,
+  warningMessage = null,
   confirmLabel = 'Eliminar',
   busy = false,
   errorMessage = null,
@@ -23,6 +25,7 @@ export function ConfirmDialog({
   onConfirm,
 }: ConfirmDialogProps) {
   const cancelButtonRef = useRef<HTMLButtonElement>(null);
+  const warningId = useId();
 
   useEffect(() => {
     if (open) {
@@ -33,8 +36,13 @@ export function ConfirmDialog({
   return (
     <ModalDialog open={open} title={title} onClose={onCancel} size="sm">
       <p className="confirm-message">{message}</p>
+      {warningMessage ? (
+        <div id={warningId} className="alert alert--warning confirm-alert" role="note">
+          {warningMessage}
+        </div>
+      ) : null}
       {errorMessage ? (
-        <div className="alert alert--error" role="alert">
+        <div className="alert alert--error confirm-alert" role="alert">
           {errorMessage}
         </div>
       ) : null}
@@ -48,7 +56,13 @@ export function ConfirmDialog({
         >
           Cancelar
         </button>
-        <button type="button" className="btn btn--danger" onClick={onConfirm} disabled={busy}>
+        <button
+          type="button"
+          className="btn btn--danger"
+          aria-describedby={warningMessage ? warningId : undefined}
+          onClick={onConfirm}
+          disabled={busy}
+        >
           {busy ? 'Procesando...' : confirmLabel}
         </button>
       </div>
