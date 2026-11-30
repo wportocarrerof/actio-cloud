@@ -96,6 +96,16 @@ p {
   font-size: 0.875rem;
 }
 
+.text-danger {
+  color: var(--danger) !important;
+  font-weight: 600;
+}
+
+.text-warn {
+  color: var(--warn-text) !important;
+  font-weight: 600;
+}
+
 /* ============================================================================
    LAYOUT Y TOPBAR
    ============================================================================ */
@@ -513,6 +523,40 @@ button.nav-pill:hover:not(.nav-pill--active) {
   color: var(--text-soft);
 }
 
+.detail-subcards {
+  margin-top: 0.85rem;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+  gap: 0.7rem;
+}
+
+.detail-mini-box {
+  background: var(--surface-subtle);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  padding: 0.55rem 0.75rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+  font-size: 0.85rem;
+}
+
+.detail-mini-label {
+  font-size: 0.72rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--text-soft);
+}
+
+.detail-mini-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+}
+
 .detail-actions {
   display: flex;
   gap: 0.5rem;
@@ -720,14 +764,17 @@ th[aria-sort='descending'] .sort-indicator::after {
 }
 
 .data-table--clientes tbody tr:not(.empty-row),
-.data-table--proveedores tbody tr:not(.empty-row) {
+.data-table--proveedores tbody tr:not(.empty-row),
+.data-table--unidades tbody tr:not(.empty-row) {
   cursor: pointer;
 }
 
 .data-table--clientes tbody tr:not(.empty-row):hover td,
 .data-table--clientes tbody tr:not(.empty-row):hover th,
 .data-table--proveedores tbody tr:not(.empty-row):hover td,
-.data-table--proveedores tbody tr:not(.empty-row):hover th {
+.data-table--proveedores tbody tr:not(.empty-row):hover th,
+.data-table--unidades tbody tr:not(.empty-row):hover td,
+.data-table--unidades tbody tr:not(.empty-row):hover th {
   background: #f8fafc;
 }
 
@@ -840,6 +887,39 @@ th[aria-sort='descending'] .sort-indicator::after {
   --label-7: 'Acciones';
 }
 
+.data-table--unidades {
+  --label-2: 'Propiedad';
+  --label-3: 'Odómetro / Mant.';
+  --label-4: 'Estado operativo';
+  --label-5: 'Documentos';
+  --label-6: 'Acciones';
+}
+
+.data-table--documentos {
+  --label-2: 'N.º / Emisor';
+  --label-3: 'Fechas';
+  --label-4: 'Vigencia';
+  --label-5: 'Observaciones';
+  --label-6: 'Estado';
+  --label-7: 'Acciones';
+}
+
+.data-table--prov-servicios {
+  --label-2: 'Categoría';
+  --label-3: 'Costo referencial';
+  --label-4: 'Unidad';
+  --label-5: 'Observaciones';
+  --label-6: 'Estado';
+  --label-7: 'Acciones';
+}
+
+.data-table--prov-unidades {
+  --label-2: 'Vehículo';
+  --label-3: 'Odómetro';
+  --label-4: 'Estado operativo';
+  --label-5: 'Acciones';
+}
+
 @container (width < 680px) {
   .data-table,
   .data-table thead,
@@ -909,12 +989,14 @@ th[aria-sort='descending'] .sort-indicator::after {
 
   /* Móvil: en los directorios principales mostrar solo el título en lista limpia */
   .data-table--clientes tbody tr:not(.empty-row),
-  .data-table--proveedores tbody tr:not(.empty-row) {
+  .data-table--proveedores tbody tr:not(.empty-row),
+  .data-table--unidades tbody tr:not(.empty-row) {
     margin: 0.5rem 0.75rem;
   }
 
   .data-table--clientes tbody th,
-  .data-table--proveedores tbody th {
+  .data-table--proveedores tbody th,
+  .data-table--unidades tbody th {
     position: static;
     background: var(--surface);
     border-bottom: 0;
@@ -922,25 +1004,29 @@ th[aria-sort='descending'] .sort-indicator::after {
   }
 
   .data-table--clientes tbody td:not(.empty-cell),
-  .data-table--proveedores tbody td:not(.empty-cell) {
+  .data-table--proveedores tbody td:not(.empty-cell),
+  .data-table--unidades tbody td:not(.empty-cell) {
     display: none;
   }
 
   .data-table--clientes .prefix-badge,
   .data-table--clientes .client-name-block small,
   .data-table--proveedores .prefix-badge,
-  .data-table--proveedores .client-name-block small {
+  .data-table--proveedores .client-name-block small,
+  .data-table--unidades .client-name-block small {
     display: none;
   }
 
   .data-table--clientes .row-select-btn,
-  .data-table--proveedores .row-select-btn {
+  .data-table--proveedores .row-select-btn,
+  .data-table--unidades .row-select-btn {
     justify-content: space-between;
     gap: 0.75rem;
   }
 
   .data-table--clientes .row-select-btn::after,
-  .data-table--proveedores .row-select-btn::after {
+  .data-table--proveedores .row-select-btn::after,
+  .data-table--unidades .row-select-btn::after {
     content: '›';
     content: '›' / '';
     font-size: 1.25rem;
@@ -1150,6 +1236,151 @@ th[aria-sort='descending'] .sort-indicator::after {
   color: #047857;
 }
 
+.estado-unidad {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.18rem 0.55rem;
+  border-radius: 999px;
+  font-size: 0.75rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.estado-unidad--DISPONIBLE {
+  background: #dcfce7;
+  color: #166534;
+}
+
+.estado-unidad--EN_SERVICIO {
+  background: #dbeafe;
+  color: #1e40af;
+}
+
+.estado-unidad--EN_MANTENIMIENTO {
+  background: #fef3c7;
+  color: #92400e;
+}
+
+.origen-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.16rem 0.52rem;
+  border-radius: 5px;
+  font-size: 0.74rem;
+  font-weight: 600;
+  white-space: nowrap;
+  width: fit-content;
+}
+
+.origen-badge--propia {
+  background: #eff6ff;
+  border: 1px solid #bfdbfe;
+  color: #1d4ed8;
+}
+
+.origen-badge--proveedor {
+  background: #f1f5f9;
+  border: 1px solid #cbd5e1;
+  color: #334155;
+}
+
+.vigencia-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.16rem 0.5rem;
+  border-radius: 999px;
+  font-size: 0.74rem;
+  font-weight: 700;
+  white-space: nowrap;
+  width: fit-content;
+}
+
+.vigencia-badge--VIGENTE {
+  background: #dcfce7;
+  color: #166534;
+}
+
+.vigencia-badge--POR_VENCER {
+  background: #fef3c7;
+  color: #92400e;
+}
+
+.vigencia-badge--VENCIDO {
+  background: var(--danger-bg);
+  border: 1px solid var(--danger-border);
+  color: #991b1b;
+}
+
+.vigencia-badge--SIN_VENCIMIENTO {
+  background: #f1f5f9;
+  color: #475569;
+}
+
+.mant-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.14rem 0.48rem;
+  border-radius: 999px;
+  font-size: 0.72rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.mant-badge--OK {
+  background: #dcfce7;
+  color: #166534;
+}
+
+.mant-badge--PROXIMO {
+  background: #fef3c7;
+  color: #92400e;
+}
+
+.mant-badge--VENCIDO {
+  background: var(--danger-bg);
+  color: #991b1b;
+}
+
+.categoria-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.16rem 0.52rem;
+  border-radius: 999px;
+  font-size: 0.74rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.categoria-badge--FLOTA {
+  background: #dbeafe;
+  color: #1e40af;
+}
+
+.categoria-badge--PERSONAL {
+  background: #f3e8ff;
+  color: #6b21a8;
+}
+
+.categoria-badge--VIATICOS {
+  background: #ecfdf5;
+  color: #047857;
+}
+
+.categoria-badge--ADICIONAL {
+  background: #e0f2fe;
+  color: #075985;
+}
+
+.categoria-badge--CORRECTIVO {
+  background: #fef3c7;
+  color: #92400e;
+}
+
+.categoria-badge--GENERAL {
+  background: #f1f5f9;
+  color: #334155;
+}
+
 .principal-badge {
   display: inline-flex;
   align-items: center;
@@ -1326,6 +1557,12 @@ th[aria-sort='descending'] .sort-indicator::after {
   color: var(--ok-text);
 }
 
+.alert--warning {
+  background: var(--warn-bg);
+  border: 1px solid #fcd34d;
+  color: var(--warn-text);
+}
+
 /* ============================================================================
    MODAL <dialog> (modern-web-guidance: dialog + prevent-page-scroll-under-modal-dialog)
    ============================================================================ */
@@ -1392,8 +1629,12 @@ dialog::backdrop {
 }
 
 .confirm-message {
-  margin: 0 0 1.25rem;
+  margin: 0 0 1rem;
   color: var(--text-muted);
+}
+
+.confirm-alert {
+  margin-bottom: 0.9rem;
 }
 
 /* ============================================================================
@@ -1441,7 +1682,9 @@ input[type='text'],
 input[type='email'],
 input[type='tel'],
 input[type='number'],
+input[type='date'],
 input[type='search'],
+textarea,
 select {
   width: 100%;
   padding: 0.52rem 0.72rem;
@@ -1453,8 +1696,19 @@ select {
   background: var(--surface);
 }
 
+input[readonly] {
+  background: var(--surface-subtle);
+  color: var(--text-muted);
+}
+
+textarea {
+  resize: vertical;
+  min-height: 76px;
+}
+
 input:focus-visible,
 select:focus-visible,
+textarea:focus-visible,
 button:focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 1px;

@@ -57,11 +57,13 @@ export function ProveedoresListView({
   const metrics = useMemo(() => {
     const activos = proveedores.filter((p) => p.activo).length;
     const totalCuentas = proveedores.reduce((acc, p) => acc + p.totalCuentas, 0);
+    const totalServicios = proveedores.reduce((acc, p) => acc + p.totalServicios, 0);
     const totalUnidades = proveedores.reduce((acc, p) => acc + p.totalUnidades, 0);
     return {
       totalProveedores: proveedores.length,
       activos,
       totalCuentas,
+      totalServicios,
       totalUnidades,
     };
   }, [proveedores]);
@@ -159,9 +161,11 @@ export function ProveedoresListView({
           <span className="kpi-meta">Corriente, ahorros y detracción BN</span>
         </article>
         <article className="kpi-card">
-          <span className="kpi-label">Unidades asociadas</span>
-          <strong className="kpi-value">{metrics.totalUnidades}</strong>
-          <span className="kpi-meta">Flota de subarrendadores vinculada</span>
+          <span className="kpi-label">Servicios y flota</span>
+          <strong className="kpi-value">
+            {metrics.totalServicios} / {metrics.totalUnidades}
+          </strong>
+          <span className="kpi-meta">Servicios asignados / Unidades vinculadas</span>
         </article>
       </section>
 
@@ -329,8 +333,8 @@ export function ProveedoresListView({
                       </td>
                       <td>
                         <span className="metric-pill">
-                          {prov.totalUnidades}{' '}
-                          {prov.totalUnidades === 1 ? 'unidad' : 'unidades'}
+                          {prov.totalServicios} serv. · {prov.totalUnidades}{' '}
+                          {prov.totalUnidades === 1 ? 'unid.' : 'unids.'}
                         </span>
                       </td>
                       <td>

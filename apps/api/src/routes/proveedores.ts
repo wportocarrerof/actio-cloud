@@ -4,10 +4,12 @@ import { uuidSchema } from '../domain/clientes.js';
 import {
   createCuentaBancariaSchema,
   createProveedorSchema,
+  createProveedorServicioSchema,
   listProveedoresQuerySchema,
   proveedorDisponibilidadQuerySchema,
   updateCuentaBancariaSchema,
   updateProveedorSchema,
+  updateProveedorServicioSchema,
 } from '../domain/proveedores.js';
 import { resolveActorId } from '../lib/audit.js';
 import { proveedoresService } from '../services/proveedores.service.js';
@@ -96,6 +98,46 @@ export async function proveedoresRoutes(app: FastifyInstance, options: { env: En
       const idCuentaBancaria = uuidSchema.parse(request.params.idCuentaBancaria);
       const actorId = await resolveActorId(request, actorOptions);
       await proveedoresService.deleteCuentaBancaria(idCuentaBancaria, actorId);
+      return reply.code(204).send();
+    },
+  );
+
+  // Servicios que brinda un Proveedor (N:M proveedor_servicios)
+  app.get<{ Params: { idProveedor: string } }>(
+    '/api/proveedores/:idProveedor/servicios',
+    async (request) => {
+      const idProveedor = uuidSchema.parse(request.params.idProveedor);
+      return proveedoresService.listServiciosProveedor(idProveedor);
+    },
+  );
+
+  app.post<{ Params: { idProveedor: string } }>(
+    '/api/proveedores/:idProveedor/servicios',
+    async (request, reply) => {
+      const idProveedor = uuidSchema.parse(request.params.idProveedor);
+      const body = createProveedorServicioSchema.parse(request.body);
+      const actorId = await resolveActorId(request, actorOptions);
+      const created = await proveedoresService.createServicioProveedor(idProveedor, body, actorId);
+      return reply.code(201).send(created);
+    },
+  );
+
+  app.patch<{ Params: { idProveedorServicio: string } }>(
+    '/api/proveedor-servicios/:idProveedorServicio',
+    async (request) => {
+      const idProveedorServicio = uuidSchema.parse(request.params.idProveedorServicio);
+      const body = updateProveedorServicioSchema.parse(request.body);
+      const actorId = await resolveActorId(request, actorOptions);
+      return proveedoresService.updateServicioProveedor(idProveedorServicio, body, actorId);
+    },
+  );
+
+  app.delete<{ Params: { idProveedorServicio: string } }>(
+    '/api/proveedor-servicios/:idProveedorServicio',
+    async (request, reply) => {
+      const idProveedorServicio = uuidSchema.parse(request.params.idProveedorServicio);
+      const actorId = await resolveActorId(request, actorOptions);
+      await proveedoresService.deleteServicioProveedor(idProveedorServicio, actorId);
       return reply.code(204).send();
     },
   );

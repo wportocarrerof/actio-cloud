@@ -92,6 +92,47 @@ enum TipoConceptoEnum {
   @@map("tipo_concepto_enum")
 }
 
+enum CategoriaServicioEnum {
+  FLOTA
+  PERSONAL
+  VIATICOS
+  ADICIONAL
+  CORRECTIVO
+  GENERAL
+
+  @@map("categoria_servicio_enum")
+}
+
+enum UnidadMedidaEnum {
+  DIA
+  MES
+  KM
+  HORA
+  SERVICIO
+  UNIDAD
+
+  @@map("unidad_medida_enum")
+}
+
+enum VinculoUnidadEnum {
+  OBLIGATORIA
+  OPCIONAL
+  NO_APLICA
+
+  @@map("vinculo_unidad_enum")
+}
+
+enum TipoDocumentoUnidadEnum {
+  SOAT
+  REVISION_TECNICA
+  POLIZA
+  HOMOLOGACION
+  TARJETA_PROPIEDAD
+  OTRO
+
+  @@map("tipo_documento_unidad_enum")
+}
+
 // ============================================================================
 // 1. CATÁLOGO GEOGRÁFICO (sin auditoría ni soft delete)
 // ============================================================================
@@ -151,13 +192,19 @@ model Usuario {
   cuentasCreadas        CuentaBancariaProveedor[] @relation("CuentaBancariaCreadoPor")
   cuentasEditadas       CuentaBancariaProveedor[] @relation("CuentaBancariaActualizadoPor")
   cuentasEliminadas     CuentaBancariaProveedor[] @relation("CuentaBancariaEliminadoPor")
-  unidadesCreadas       Unidad[]                  @relation("UnidadCreadoPor")
-  unidadesEditadas      Unidad[]                  @relation("UnidadActualizadoPor")
-  unidadesEliminadas    Unidad[]                  @relation("UnidadEliminadoPor")
-  serviciosCreados      Servicio[]                @relation("ServicioCreadoPor")
-  serviciosEditados     Servicio[]                @relation("ServicioActualizadoPor")
-  serviciosEliminados   Servicio[]                @relation("ServicioEliminadoPor")
-  valCreadas            Valorizacion[]            @relation("ValorizacionCreadoPor")
+  unidadesCreadas         Unidad[]                  @relation("UnidadCreadoPor")
+  unidadesEditadas        Unidad[]                  @relation("UnidadActualizadoPor")
+  unidadesEliminadas      Unidad[]                  @relation("UnidadEliminadoPor")
+  unidadDocsCreados       UnidadDocumento[]         @relation("UnidadDocumentoCreadoPor")
+  unidadDocsEditados      UnidadDocumento[]         @relation("UnidadDocumentoActualizadoPor")
+  unidadDocsEliminados    UnidadDocumento[]         @relation("UnidadDocumentoEliminadoPor")
+  serviciosCreados        Servicio[]                @relation("ServicioCreadoPor")
+  serviciosEditados       Servicio[]                @relation("ServicioActualizadoPor")
+  serviciosEliminados     Servicio[]                @relation("ServicioEliminadoPor")
+  provServiciosCreados    ProveedorServicio[]       @relation("ProveedorServicioCreadoPor")
+  provServiciosEditados   ProveedorServicio[]       @relation("ProveedorServicioActualizadoPor")
+  provServiciosEliminados ProveedorServicio[]       @relation("ProveedorServicioEliminadoPor")
+  valCreadas              Valorizacion[]            @relation("ValorizacionCreadoPor")
   valEditadas           Valorizacion[]            @relation("ValorizacionActualizadoPor")
   valEliminadas         Valorizacion[]            @relation("ValorizacionEliminadoPor")
   valItemsCreados       ValorizacionItem[]        @relation("ValorizacionItemCreadoPor")
@@ -285,6 +332,7 @@ model Proveedor {
   eliminadoPor      Usuario?                  @relation("ProveedorEliminadoPor", fields: [idEliminadoPor], references: [idUsuario], onDelete: Restrict, onUpdate: NoAction)
   cuentasBancarias  CuentaBancariaProveedor[]
   unidades          Unidad[]
+  servicios         ProveedorServicio[]
   valorizacionItems ValorizacionItem[]
 
   @@index([docProveedor], map: "idx_proveedores_doc_proveedor")
@@ -332,7 +380,9 @@ model Unidad {
   tipoUnidad       String           @map("tipo_unidad") @db.VarChar(50)
   combustible      CombustibleEnum  @map("combustible")
   color            String?          @map("color") @db.VarChar(40)
+  anio             Int?             @map("anio") @db.SmallInt
   kilometraje      Int              @default(0) @map("kilometraje")
+  intervaloMantKm  Int              @default(5000) @map("intervalo_mant_km")
   estado           EstadoUnidadEnum @default(DISPONIBLE) @map("estado")
   fotosUrls        String[]         @default([]) @map("fotos_urls")
   activo           Boolean          @default(true) @map("activo")
@@ -347,6 +397,7 @@ model Unidad {
   creadoPor         Usuario?           @relation("UnidadCreadoPor", fields: [idCreadoPor], references: [idUsuario], onDelete: Restrict, onUpdate: NoAction)
   actualizadoPor    Usuario?           @relation("UnidadActualizadoPor", fields: [idActualizadoPor], references: [idUsuario], onDelete: Restrict, onUpdate: NoAction)
   eliminadoPor      Usuario?           @relation("UnidadEliminadoPor", fields: [idEliminadoPor], references: [idUsuario], onDelete: Restrict, onUpdate: NoAction)
+  documentos        UnidadDocumento[]
   valorizacionItems ValorizacionItem[]
 
   @@index([idProveedor], map: "idx_unidades_id_proveedor")
@@ -354,23 +405,86 @@ model Unidad {
   @@map("unidades")
 }
 
-model Servicio {
-  idServicio       String    @id @default(dbgenerated("gen_random_uuid()")) @map("id_servicio") @db.Uuid
-  nombreServicio   String    @map("nombre_servicio") @db.VarChar(120)
-  activo           Boolean   @default(true) @map("activo")
-  idCreadoPor      String?   @map("id_creado_por") @db.Uuid
-  creadoEn         DateTime  @default(now()) @map("creado_en") @db.Timestamptz
-  idActualizadoPor String?   @map("id_actualizado_por") @db.Uuid
-  actualizadoEn    DateTime  @default(now()) @updatedAt @map("actualizado_en") @db.Timestamptz
-  idEliminadoPor   String?   @map("id_eliminado_por") @db.Uuid
-  eliminadoEn      DateTime? @map("eliminado_en") @db.Timestamptz
+model UnidadDocumento {
+  idDocumentoUnidad String                  @id @default(dbgenerated("gen_random_uuid()")) @map("id_documento_unidad") @db.Uuid
+  idUnidad          String                  @map("id_unidad") @db.Uuid
+  tipoDocumento     TipoDocumentoUnidadEnum @map("tipo_documento")
+  numeroDocumento   String?                 @map("numero_documento") @db.VarChar(80)
+  entidadEmisora    String?                 @map("entidad_emisora") @db.VarChar(120)
+  fechaEmision      DateTime?               @map("fecha_emision") @db.Date
+  fechaVencimiento  DateTime?               @map("fecha_vencimiento") @db.Date
+  observaciones     String?                 @map("observaciones") @db.Text
+  activo            Boolean                 @default(true) @map("activo")
+  idCreadoPor       String?                 @map("id_creado_por") @db.Uuid
+  creadoEn          DateTime                @default(now()) @map("creado_en") @db.Timestamptz
+  idActualizadoPor  String?                 @map("id_actualizado_por") @db.Uuid
+  actualizadoEn     DateTime                @default(now()) @updatedAt @map("actualizado_en") @db.Timestamptz
+  idEliminadoPor    String?                 @map("id_eliminado_por") @db.Uuid
+  eliminadoEn       DateTime?               @map("eliminado_en") @db.Timestamptz
 
-  creadoPor         Usuario?           @relation("ServicioCreadoPor", fields: [idCreadoPor], references: [idUsuario], onDelete: Restrict, onUpdate: NoAction)
-  actualizadoPor    Usuario?           @relation("ServicioActualizadoPor", fields: [idActualizadoPor], references: [idUsuario], onDelete: Restrict, onUpdate: NoAction)
-  eliminadoPor      Usuario?           @relation("ServicioEliminadoPor", fields: [idEliminadoPor], references: [idUsuario], onDelete: Restrict, onUpdate: NoAction)
+  unidad         Unidad   @relation(fields: [idUnidad], references: [idUnidad], onDelete: Restrict, onUpdate: NoAction)
+  creadoPor      Usuario? @relation("UnidadDocumentoCreadoPor", fields: [idCreadoPor], references: [idUsuario], onDelete: Restrict, onUpdate: NoAction)
+  actualizadoPor Usuario? @relation("UnidadDocumentoActualizadoPor", fields: [idActualizadoPor], references: [idUsuario], onDelete: Restrict, onUpdate: NoAction)
+  eliminadoPor   Usuario? @relation("UnidadDocumentoEliminadoPor", fields: [idEliminadoPor], references: [idUsuario], onDelete: Restrict, onUpdate: NoAction)
+
+  @@index([idUnidad], map: "idx_unidad_documentos_id_unidad")
+  @@index([fechaVencimiento], map: "idx_unidad_documentos_fecha_vencimiento")
+  @@map("unidad_documentos")
+}
+
+model Servicio {
+  idServicio       String                @id @default(dbgenerated("gen_random_uuid()")) @map("id_servicio") @db.Uuid
+  codigo           String                @map("codigo") @db.VarChar(30)
+  nombreServicio   String                @map("nombre_servicio") @db.VarChar(120)
+  categoria        CategoriaServicioEnum @default(ADICIONAL) @map("categoria")
+  unidadMedida     UnidadMedidaEnum      @default(SERVICIO) @map("unidad_medida")
+  vinculoUnidad    VinculoUnidadEnum     @default(OPCIONAL) @map("vinculo_unidad")
+  requiereKm       Boolean               @default(false) @map("requiere_km")
+  aplicaModalidad  Boolean               @default(false) @map("aplica_modalidad")
+  esTercerizable   Boolean               @default(true) @map("es_tercerizable")
+  descripcion      String?               @map("descripcion") @db.Text
+  activo           Boolean               @default(true) @map("activo")
+  idCreadoPor      String?               @map("id_creado_por") @db.Uuid
+  creadoEn         DateTime              @default(now()) @map("creado_en") @db.Timestamptz
+  idActualizadoPor String?               @map("id_actualizado_por") @db.Uuid
+  actualizadoEn    DateTime              @default(now()) @updatedAt @map("actualizado_en") @db.Timestamptz
+  idEliminadoPor   String?               @map("id_eliminado_por") @db.Uuid
+  eliminadoEn      DateTime?             @map("eliminado_en") @db.Timestamptz
+
+  creadoPor         Usuario?            @relation("ServicioCreadoPor", fields: [idCreadoPor], references: [idUsuario], onDelete: Restrict, onUpdate: NoAction)
+  actualizadoPor    Usuario?            @relation("ServicioActualizadoPor", fields: [idActualizadoPor], references: [idUsuario], onDelete: Restrict, onUpdate: NoAction)
+  eliminadoPor      Usuario?            @relation("ServicioEliminadoPor", fields: [idEliminadoPor], references: [idUsuario], onDelete: Restrict, onUpdate: NoAction)
+  proveedores       ProveedorServicio[]
   valorizacionItems ValorizacionItem[]
 
   @@map("servicios")
+}
+
+model ProveedorServicio {
+  idProveedorServicio String            @id @default(dbgenerated("gen_random_uuid()")) @map("id_proveedor_servicio") @db.Uuid
+  idProveedor         String            @map("id_proveedor") @db.Uuid
+  idServicio          String            @map("id_servicio") @db.Uuid
+  moneda              MonedaEnum?       @map("moneda")
+  costoReferencial    Decimal?          @map("costo_referencial") @db.Decimal(12, 4)
+  unidadMedida        UnidadMedidaEnum? @map("unidad_medida")
+  observaciones       String?           @map("observaciones") @db.Text
+  activo              Boolean           @default(true) @map("activo")
+  idCreadoPor         String?           @map("id_creado_por") @db.Uuid
+  creadoEn            DateTime          @default(now()) @map("creado_en") @db.Timestamptz
+  idActualizadoPor    String?           @map("id_actualizado_por") @db.Uuid
+  actualizadoEn       DateTime          @default(now()) @updatedAt @map("actualizado_en") @db.Timestamptz
+  idEliminadoPor      String?           @map("id_eliminado_por") @db.Uuid
+  eliminadoEn         DateTime?         @map("eliminado_en") @db.Timestamptz
+
+  proveedor      Proveedor @relation(fields: [idProveedor], references: [idProveedor], onDelete: Restrict, onUpdate: NoAction)
+  servicio       Servicio  @relation(fields: [idServicio], references: [idServicio], onDelete: Restrict, onUpdate: NoAction)
+  creadoPor      Usuario?  @relation("ProveedorServicioCreadoPor", fields: [idCreadoPor], references: [idUsuario], onDelete: Restrict, onUpdate: NoAction)
+  actualizadoPor Usuario?  @relation("ProveedorServicioActualizadoPor", fields: [idActualizadoPor], references: [idUsuario], onDelete: Restrict, onUpdate: NoAction)
+  eliminadoPor   Usuario?  @relation("ProveedorServicioEliminadoPor", fields: [idEliminadoPor], references: [idUsuario], onDelete: Restrict, onUpdate: NoAction)
+
+  @@index([idProveedor], map: "idx_proveedor_servicios_id_proveedor")
+  @@index([idServicio], map: "idx_proveedor_servicios_id_servicio")
+  @@map("proveedor_servicios")
 }
 
 // ============================================================================

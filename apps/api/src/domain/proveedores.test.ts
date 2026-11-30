@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   createCuentaBancariaSchema,
   createProveedorSchema,
+  createProveedorServicioSchema,
   listProveedoresQuerySchema,
 } from './proveedores.js';
 
@@ -61,5 +62,22 @@ describe('domain/proveedores — validaciones Zod', () => {
     expect(parsed.limit).toBe(50);
     expect(parsed.offset).toBe(0);
     expect(parsed.activo).toBeUndefined();
+  });
+
+  it('exige moneda cuando se especifica costoReferencial en proveedor_servicios', () => {
+    const sinMoneda = createProveedorServicioSchema.safeParse({
+      idServicio: '11111111-1111-4111-8111-111111111111',
+      costoReferencial: 95.5,
+    });
+    expect(sinMoneda.success).toBe(false);
+
+    const conMoneda = createProveedorServicioSchema.parse({
+      idServicio: '11111111-1111-4111-8111-111111111111',
+      moneda: 'USD',
+      costoReferencial: '95.50',
+      unidadMedida: 'DIA',
+    });
+    expect(conMoneda.moneda).toBe('USD');
+    expect(conMoneda.costoReferencial).toBe(95.5);
   });
 });

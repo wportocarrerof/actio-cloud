@@ -6,8 +6,10 @@ import { loadEnv, type Env } from './config/env.js';
 import { registerErrorHandler } from './lib/errors.js';
 import { rawPrisma } from './lib/prisma.js';
 import { clientesRoutes } from './routes/clientes.js';
+import { flotaRoutes } from './routes/flota.js';
 import { healthRoutes } from './routes/health.js';
 import { proveedoresRoutes } from './routes/proveedores.js';
+import { serviciosRoutes } from './routes/servicios.js';
 import { ubigeosRoutes } from './routes/ubigeos.js';
 
 export interface BuildAppOptions {
@@ -66,6 +68,8 @@ export async function buildApp(options: BuildAppOptions = {}): Promise<FastifyIn
   await app.register(ubigeosRoutes);
   await app.register(clientesRoutes, { env });
   await app.register(proveedoresRoutes, { env });
+  await app.register(flotaRoutes, { env });
+  await app.register(serviciosRoutes);
 
   app.addHook('onClose', async () => {
     await rawPrisma.$disconnect();

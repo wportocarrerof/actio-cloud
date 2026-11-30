@@ -174,10 +174,13 @@ export interface ProveedorDto {
   ubigeo: UbigeoDto | null;
   totalCuentas: number;
   totalUnidades: number;
+  totalServicios: number;
 }
 
 export interface ProveedorDetalleDto extends ProveedorDto {
   cuentasBancarias: CuentaBancariaProveedorDto[];
+  servicios: ProveedorServicioDto[];
+  unidades: UnidadResumenDto[];
 }
 
 export interface CreateProveedorInput {
@@ -205,3 +208,268 @@ export interface CreateCuentaBancariaInput {
 }
 
 export type UpdateCuentaBancariaInput = Partial<CreateCuentaBancariaInput>;
+
+// ============================================================================
+// Submódulo 1.3 — Flota, Documentos Vehiculares, Servicios y Puente N:M
+// ============================================================================
+
+export const COMBUSTIBLES = [
+  'GASOLINA',
+  'DIESEL',
+  'GNV',
+  'GLP',
+  'HIBRIDO',
+  'ELECTRICO',
+] as const;
+export type Combustible = (typeof COMBUSTIBLES)[number];
+
+export const COMBUSTIBLE_LABELS: Record<Combustible, string> = {
+  GASOLINA: 'Gasolina',
+  DIESEL: 'Diésel',
+  GNV: 'GNV',
+  GLP: 'GLP',
+  HIBRIDO: 'Híbrido',
+  ELECTRICO: 'Eléctrico',
+};
+
+export const ESTADOS_UNIDAD = ['DISPONIBLE', 'EN_SERVICIO', 'EN_MANTENIMIENTO'] as const;
+export type EstadoUnidad = (typeof ESTADOS_UNIDAD)[number];
+
+export const ESTADO_UNIDAD_LABELS: Record<EstadoUnidad, string> = {
+  DISPONIBLE: 'Disponible',
+  EN_SERVICIO: 'En Servicio',
+  EN_MANTENIMIENTO: 'En Mantenimiento',
+};
+
+export const TIPOS_UNIDAD_SUGERIDOS = [
+  'Camioneta Pickup',
+  'SUV',
+  'Minibús / Bus',
+  'Van',
+  'Furgón',
+  'Sedán',
+  'Camión',
+] as const;
+
+export const TIPOS_DOCUMENTO_UNIDAD = [
+  'SOAT',
+  'REVISION_TECNICA',
+  'POLIZA',
+  'HOMOLOGACION',
+  'TARJETA_PROPIEDAD',
+  'OTRO',
+] as const;
+export type TipoDocumentoUnidad = (typeof TIPOS_DOCUMENTO_UNIDAD)[number];
+
+export const TIPO_DOCUMENTO_UNIDAD_LABELS: Record<TipoDocumentoUnidad, string> = {
+  SOAT: 'SOAT',
+  REVISION_TECNICA: 'Revisión Técnica',
+  POLIZA: 'Póliza de Seguro',
+  HOMOLOGACION: 'Homologación',
+  TARJETA_PROPIEDAD: 'Tarjeta de Propiedad',
+  OTRO: 'Otro',
+};
+
+export const ESTADOS_VIGENCIA_DOCUMENTO = [
+  'VIGENTE',
+  'POR_VENCER',
+  'VENCIDO',
+  'SIN_VENCIMIENTO',
+] as const;
+export type EstadoVigenciaDocumento = (typeof ESTADOS_VIGENCIA_DOCUMENTO)[number];
+
+export const ESTADO_VIGENCIA_LABELS: Record<EstadoVigenciaDocumento, string> = {
+  VIGENTE: 'Vigente',
+  POR_VENCER: 'Por vencer',
+  VENCIDO: 'Vencido',
+  SIN_VENCIMIENTO: 'Sin vencimiento',
+};
+
+export const ALERTAS_MANTENIMIENTO = ['OK', 'PROXIMO', 'VENCIDO'] as const;
+export type AlertaMantenimiento = (typeof ALERTAS_MANTENIMIENTO)[number];
+
+export const CATEGORIAS_SERVICIO = [
+  'FLOTA',
+  'PERSONAL',
+  'VIATICOS',
+  'ADICIONAL',
+  'CORRECTIVO',
+  'GENERAL',
+] as const;
+export type CategoriaServicio = (typeof CATEGORIAS_SERVICIO)[number];
+
+export const CATEGORIA_SERVICIO_LABELS: Record<CategoriaServicio, string> = {
+  FLOTA: 'Flota / Alquiler',
+  PERSONAL: 'Personal / Conductor',
+  VIATICOS: 'Viáticos',
+  ADICIONAL: 'Adicional Operativo',
+  CORRECTIVO: 'Correctivo / Taller',
+  GENERAL: 'Servicios Generales',
+};
+
+export const UNIDADES_MEDIDA = ['DIA', 'MES', 'KM', 'HORA', 'SERVICIO', 'UNIDAD'] as const;
+export type UnidadMedida = (typeof UNIDADES_MEDIDA)[number];
+
+export const UNIDAD_MEDIDA_LABELS: Record<UnidadMedida, string> = {
+  DIA: 'Día',
+  MES: 'Mes',
+  KM: 'Kilómetro',
+  HORA: 'Hora',
+  SERVICIO: 'Servicio',
+  UNIDAD: 'Unidad',
+};
+
+export const VINCULOS_UNIDAD = ['OBLIGATORIA', 'OPCIONAL', 'NO_APLICA'] as const;
+export type VinculoUnidad = (typeof VINCULOS_UNIDAD)[number];
+
+export const VINCULO_UNIDAD_LABELS: Record<VinculoUnidad, string> = {
+  OBLIGATORIA: 'Unidad obligatoria',
+  OPCIONAL: 'Unidad opcional',
+  NO_APLICA: 'No aplica unidad',
+};
+
+export interface UnidadDisponibilidadDto {
+  placaDisponible: boolean;
+}
+
+export interface UnidadResumenProveedorDto {
+  idProveedor: string;
+  nomProveedor: string;
+  docProveedor: string;
+  activo: boolean;
+}
+
+export interface UnidadDocumentoDto {
+  idDocumentoUnidad: string;
+  idUnidad: string;
+  tipoDocumento: TipoDocumentoUnidad;
+  numeroDocumento: string | null;
+  entidadEmisora: string | null;
+  fechaEmision: string | null;
+  fechaVencimiento: string | null;
+  observaciones: string | null;
+  activo: boolean;
+  estadoVigencia: EstadoVigenciaDocumento;
+  diasParaVencer: number | null;
+  creadoEn: string;
+  actualizadoEn: string;
+}
+
+export interface UnidadDto {
+  idUnidad: string;
+  idProveedor: string | null;
+  proveedor: UnidadResumenProveedorDto | null;
+  esPropia: boolean;
+  placa: string;
+  marca: string;
+  modelo: string;
+  tipoUnidad: string;
+  combustible: Combustible;
+  color: string | null;
+  anio: number | null;
+  kilometraje: number;
+  intervaloMantKm: number;
+  kmProximoMantenimiento: number;
+  kmRestantesMantenimiento: number;
+  alertaMantenimiento: AlertaMantenimiento;
+  estado: EstadoUnidad;
+  fotosUrls: string[];
+  activo: boolean;
+  totalDocumentos: number;
+  documentosPorVencer: number;
+  documentosVencidos: number;
+  creadoEn: string;
+  actualizadoEn: string;
+}
+
+export interface UnidadDetalleDto extends UnidadDto {
+  documentos: UnidadDocumentoDto[];
+}
+
+export interface UnidadResumenDto {
+  idUnidad: string;
+  placa: string;
+  marca: string;
+  modelo: string;
+  tipoUnidad: string;
+  anio: number | null;
+  estado: EstadoUnidad;
+  kilometraje: number;
+  activo: boolean;
+}
+
+export interface CreateUnidadInput {
+  idProveedor?: string | null;
+  placa: string;
+  marca: string;
+  modelo: string;
+  tipoUnidad: string;
+  combustible: Combustible;
+  color?: string | null;
+  anio?: number | null;
+  kilometraje?: number;
+  intervaloMantKm?: number;
+  estado?: EstadoUnidad;
+  fotosUrls?: string[];
+  activo?: boolean;
+}
+
+export type UpdateUnidadInput = Partial<CreateUnidadInput>;
+
+export interface CreateUnidadDocumentoInput {
+  tipoDocumento: TipoDocumentoUnidad;
+  numeroDocumento?: string | null;
+  entidadEmisora?: string | null;
+  fechaEmision?: string | null;
+  fechaVencimiento?: string | null;
+  observaciones?: string | null;
+  activo?: boolean;
+}
+
+export type UpdateUnidadDocumentoInput = Partial<CreateUnidadDocumentoInput>;
+
+export interface ServicioDto {
+  idServicio: string;
+  codigo: string;
+  nombreServicio: string;
+  categoria: CategoriaServicio;
+  unidadMedida: UnidadMedida;
+  vinculoUnidad: VinculoUnidad;
+  requiereKm: boolean;
+  aplicaModalidad: boolean;
+  esTercerizable: boolean;
+  descripcion: string | null;
+  activo: boolean;
+}
+
+export interface ProveedorServicioDto {
+  idProveedorServicio: string;
+  idProveedor: string;
+  idServicio: string;
+  servicio: ServicioDto;
+  moneda: 'PEN' | 'USD' | null;
+  costoReferencial: string | null;
+  unidadMedida: UnidadMedida | null;
+  unidadMedidaEfectiva: UnidadMedida;
+  observaciones: string | null;
+  activo: boolean;
+  creadoEn: string;
+  actualizadoEn: string;
+}
+
+export interface CreateProveedorServicioInput {
+  idServicio: string;
+  moneda?: 'PEN' | 'USD' | null;
+  costoReferencial?: number | string | null;
+  unidadMedida?: UnidadMedida | null;
+  observaciones?: string | null;
+  activo?: boolean;
+}
+
+export interface UpdateProveedorServicioInput {
+  moneda?: 'PEN' | 'USD' | null;
+  costoReferencial?: number | string | null;
+  unidadMedida?: UnidadMedida | null;
+  observaciones?: string | null;
+  activo?: boolean;
+}

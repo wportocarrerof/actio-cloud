@@ -1,4 +1,4 @@
-import { MONEDAS, TIPOS_CUENTA_BANCARIA } from '@actio/shared';
+import { MONEDAS, TIPOS_CUENTA_BANCARIA, UNIDADES_MEDIDA } from '@actio/shared';
 import { z } from 'zod';
 import { normalizeRucDni, RUC_DNI_REGEX, UBIGEO_INEI_REGEX } from './clientes.js';
 
@@ -154,3 +154,92 @@ export type CreateProveedorParsed = z.infer<typeof createProveedorSchema>;
 export type UpdateProveedorParsed = z.infer<typeof updateProveedorSchema>;
 export type CreateCuentaBancariaParsed = z.infer<typeof createCuentaBancariaSchema>;
 export type UpdateCuentaBancariaParsed = z.infer<typeof updateCuentaBancariaSchema>;
+
+const optionalNullableCosto = z.preprocess(
+  (val) => {
+    if (val === undefined) return undefined;
+    if (val === null || val === '') return null;
+    if (typeof val === 'string') return Number(val.trim());
+    return val;
+  },
+  z
+    .number({ invalid_type_error: 'El costo referencial debe ser numérico.' })
+    .finite('El costo referencial debe ser un número válido.')
+    .min(0, 'El costo referencial no puede ser negativo.')
+    .max(99999999, 'El costo referencial excede el máximo permitido.')
+    .refine(
+      (n) => Math.round(n * 10000) === n * 10000,
+      'El costo referencial admite como máximo 4 decimales.',
+    )
+    .nullable()
+    .optional(),
+);
+
+const optionalNullableMoneda = z.preprocess(
+  (val) => {
+    if (val === undefined) return undefined;
+    if (val === null || val === '') return null;
+    return val;
+  },
+  z.enum(MONEDAS).nullable().optional(),
+);
+
+const optionalNullableUnidadMedida = z.preprocess(
+  (val) => {
+    if (val === undefined) return undefined;
+    if (val === null || val === '') return null;
+    return val;
+  },
+  z.enum(UNIDADES_MEDIDA).nullable().optional(),
+);
+
+export const createProveedorServicioSchema = z
+  .object({
+    idServicio: z.string().uuid('Debe seleccionar un servicio válido.'),
+    moneda: optionalNullableMoneda,
+    costoReferencial: optionalNullableCosto,
+    unidadMedida: optionalNullableUnidadMedida,
+    observaciones: optionalNullableText(500),
+    activo: z.boolean().optional().default(true),
+  })
+  .superRefine((data, ctx) => {
+    if (
+      data.costoReferencial !== undefined &&
+      data.costoReferencial !== null &&
+      !data.moneda
+    ) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ['moneda'],
+        message: 'Debe seleccionar la moneda cuando ingresa un costo referencial.',
+      });
+    }
+  });
+
+export const updateProveedorServicioSchema = z
+  .object({
+    moneda: optionalNullableMoneda,
+    costoReferencial: optionalNullableCosto,
+    unidadMedida: optionalNullableUnidadMedida,
+    observaciones: optionalNullableText(500),
+    activo: z.boolean().optional(),
+  })
+  .refine((obj) => Object.keys(obj).length > 0, {
+    message: 'Debe enviar al menos un campo para actualizar.',
+  })
+  .superRefine((data, ctx) => {
+    if (
+      data.costoReferencial !== undefined &&
+      data.costoReferencial !== null &&
+      data.moneda === null
+    ) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ['moneda'],
+        message: 'Debe seleccionar la moneda cuando ingresa un costo referencial.',
+      });
+    }
+  });
+
+export type CreateProveedorServicioParsed = z.infer<typeof createProveedorServicioSchema>;
+export type UpdateProveedorServicioParsed = z.infer<typeof updateProveedorServicioSchema>;

@@ -75,6 +75,27 @@ function mapPrismaError(error: Prisma.PrismaClientKnownRequestError): AppError |
         'Ya existe una cuenta bancaria activa con ese número para este proveedor.',
       );
     }
+    if (target.includes('placa')) {
+      return new AppError(
+        409,
+        'DUPLICATE_PLACA',
+        'Ya existe una unidad activa registrada con esa placa.',
+      );
+    }
+    if (target.includes('proveedor_servicios')) {
+      return new AppError(
+        409,
+        'DUPLICATE_PROVEEDOR_SERVICIO',
+        'Este servicio ya se encuentra asignado al proveedor.',
+      );
+    }
+    if (target.includes('servicios')) {
+      return new AppError(
+        409,
+        'DUPLICATE_SERVICIO',
+        'Ya existe un servicio activo con ese código o nombre.',
+      );
+    }
 
     return new AppError(409, 'UNIQUE_VIOLATION', 'Ya existe un registro activo con esos datos.');
   }

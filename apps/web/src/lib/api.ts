@@ -1,28 +1,43 @@
 import type {
   ApiErrorResponse,
+  CategoriaServicio,
   ClienteDetalleDto,
   ClienteDisponibilidadDto,
   ClienteDto,
+  Combustible,
   ContactoClienteDto,
   CreateClienteInput,
   CreateContactoInput,
   CreateCuentaBancariaInput,
   CreateOperacionInput,
   CreateProveedorInput,
+  CreateProveedorServicioInput,
+  CreateUnidadDocumentoInput,
+  CreateUnidadInput,
   CuentaBancariaProveedorDto,
+  EstadoUnidad,
   HealthResponse,
   OperacionClienteDto,
   ProveedorDetalleDto,
   ProveedorDisponibilidadDto,
   ProveedorDto,
+  ProveedorServicioDto,
+  ServicioDto,
   UbigeoDepartamentoDto,
   UbigeoDto,
   UbigeoProvinciaDto,
+  UnidadDetalleDto,
+  UnidadDisponibilidadDto,
+  UnidadDocumentoDto,
+  UnidadDto,
   UpdateClienteInput,
   UpdateContactoInput,
   UpdateCuentaBancariaInput,
   UpdateOperacionInput,
   UpdateProveedorInput,
+  UpdateProveedorServicioInput,
+  UpdateUnidadDocumentoInput,
+  UpdateUnidadInput,
 } from '@actio/shared';
 
 export class ApiClientError extends Error {
@@ -271,6 +286,140 @@ export const api = {
 
   deleteCuentaBancaria(idCuentaBancaria: string): Promise<void> {
     return requestJson<void>(`/api/cuentas-bancarias/${idCuentaBancaria}`, {
+      method: 'DELETE',
+    });
+  },
+
+  // Servicios y puente N:M Proveedor-Servicios
+  listServicios(
+    filters: {
+      activo?: 'all' | 'true' | 'false';
+      esTercerizable?: 'all' | 'true' | 'false';
+      categoria?: 'all' | CategoriaServicio;
+    } = {},
+    signal?: AbortSignal,
+  ): Promise<ServicioDto[]> {
+    const params = new URLSearchParams();
+    if (filters.activo && filters.activo !== 'true') params.set('activo', filters.activo);
+    if (filters.esTercerizable && filters.esTercerizable !== 'all') {
+      params.set('esTercerizable', filters.esTercerizable);
+    }
+    if (filters.categoria && filters.categoria !== 'all') {
+      params.set('categoria', filters.categoria);
+    }
+    const qs = params.toString();
+    return requestJson<ServicioDto[]>(`/api/servicios${qs ? `?${qs}` : ''}`, { signal });
+  },
+
+  createProveedorServicio(
+    idProveedor: string,
+    input: CreateProveedorServicioInput,
+  ): Promise<ProveedorServicioDto> {
+    return requestJson<ProveedorServicioDto>(`/api/proveedores/${idProveedor}/servicios`, {
+      method: 'POST',
+      body: JSON.stringify(input),
+    });
+  },
+
+  updateProveedorServicio(
+    idProveedorServicio: string,
+    input: UpdateProveedorServicioInput,
+  ): Promise<ProveedorServicioDto> {
+    return requestJson<ProveedorServicioDto>(`/api/proveedor-servicios/${idProveedorServicio}`, {
+      method: 'PATCH',
+      body: JSON.stringify(input),
+    });
+  },
+
+  deleteProveedorServicio(idProveedorServicio: string): Promise<void> {
+    return requestJson<void>(`/api/proveedor-servicios/${idProveedorServicio}`, {
+      method: 'DELETE',
+    });
+  },
+
+  // Submódulo 1.3 — Flota, Unidades y Documentos Vehiculares
+  checkUnidadDisponibilidad(
+    params: { placa: string; excludeId?: string },
+    signal?: AbortSignal,
+  ): Promise<UnidadDisponibilidadDto> {
+    const qs = new URLSearchParams({ placa: params.placa });
+    if (params.excludeId) qs.set('excludeId', params.excludeId);
+    return requestJson<UnidadDisponibilidadDto>(
+      `/api/unidades/disponibilidad?${qs.toString()}`,
+      { signal },
+    );
+  },
+
+  listUnidades(
+    filters: {
+      q?: string;
+      origen?: 'all' | 'propia' | 'proveedor';
+      idProveedor?: string;
+      estado?: 'all' | EstadoUnidad;
+      combustible?: 'all' | Combustible;
+      activo?: 'all' | 'true' | 'false';
+    } = {},
+    signal?: AbortSignal,
+  ): Promise<UnidadDto[]> {
+    const params = new URLSearchParams();
+    if (filters.q?.trim()) params.set('q', filters.q.trim());
+    if (filters.origen && filters.origen !== 'all') params.set('origen', filters.origen);
+    if (filters.idProveedor) params.set('idProveedor', filters.idProveedor);
+    if (filters.estado && filters.estado !== 'all') params.set('estado', filters.estado);
+    if (filters.combustible && filters.combustible !== 'all') {
+      params.set('combustible', filters.combustible);
+    }
+    if (filters.activo && filters.activo !== 'all') params.set('activo', filters.activo);
+    const qs = params.toString();
+    return requestJson<UnidadDto[]>(`/api/unidades${qs ? `?${qs}` : ''}`, { signal });
+  },
+
+  getUnidadDetalle(idUnidad: string, signal?: AbortSignal): Promise<UnidadDetalleDto> {
+    return requestJson<UnidadDetalleDto>(`/api/unidades/${idUnidad}`, { signal });
+  },
+
+  createUnidad(input: CreateUnidadInput): Promise<UnidadDto> {
+    return requestJson<UnidadDto>('/api/unidades', {
+      method: 'POST',
+      body: JSON.stringify(input),
+    });
+  },
+
+  updateUnidad(idUnidad: string, input: UpdateUnidadInput): Promise<UnidadDto> {
+    return requestJson<UnidadDto>(`/api/unidades/${idUnidad}`, {
+      method: 'PATCH',
+      body: JSON.stringify(input),
+    });
+  },
+
+  deleteUnidad(idUnidad: string): Promise<void> {
+    return requestJson<void>(`/api/unidades/${idUnidad}`, {
+      method: 'DELETE',
+    });
+  },
+
+  createUnidadDocumento(
+    idUnidad: string,
+    input: CreateUnidadDocumentoInput,
+  ): Promise<UnidadDocumentoDto> {
+    return requestJson<UnidadDocumentoDto>(`/api/unidades/${idUnidad}/documentos`, {
+      method: 'POST',
+      body: JSON.stringify(input),
+    });
+  },
+
+  updateUnidadDocumento(
+    idDocumentoUnidad: string,
+    input: UpdateUnidadDocumentoInput,
+  ): Promise<UnidadDocumentoDto> {
+    return requestJson<UnidadDocumentoDto>(`/api/unidad-documentos/${idDocumentoUnidad}`, {
+      method: 'PATCH',
+      body: JSON.stringify(input),
+    });
+  },
+
+  deleteUnidadDocumento(idDocumentoUnidad: string): Promise<void> {
+    return requestJson<void>(`/api/unidad-documentos/${idDocumentoUnidad}`, {
       method: 'DELETE',
     });
   },

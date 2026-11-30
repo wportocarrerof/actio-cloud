@@ -4,6 +4,7 @@ import type {
   ProveedorDetalleDto,
   ProveedorDisponibilidadDto,
   ProveedorDto,
+  ProveedorServicioDto,
 } from '@actio/shared';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { buildApp } from '../app.js';
@@ -22,6 +23,8 @@ const testEnv: Env = {
 
 const PROVEEDOR_ID = '44444444-4444-4444-8444-444444444444';
 const CUENTA_ID = '55555555-5555-4555-8555-555555555555';
+const PROV_SERVICIO_ID = '99999999-9999-4999-8999-999999999999';
+const SERVICIO_ID = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
 
 const mockProveedor: ProveedorDto = {
   idProveedor: PROVEEDOR_ID,
@@ -38,6 +41,34 @@ const mockProveedor: ProveedorDto = {
   ubigeo: null,
   totalCuentas: 1,
   totalUnidades: 2,
+  totalServicios: 1,
+};
+
+const mockProveedorServicio: ProveedorServicioDto = {
+  idProveedorServicio: PROV_SERVICIO_ID,
+  idProveedor: PROVEEDOR_ID,
+  idServicio: SERVICIO_ID,
+  servicio: {
+    idServicio: SERVICIO_ID,
+    codigo: 'ALQ-REG',
+    nombreServicio: 'Alquiler Unidad Regular',
+    categoria: 'FLOTA',
+    unidadMedida: 'MES',
+    vinculoUnidad: 'OBLIGATORIA',
+    requiereKm: true,
+    aplicaModalidad: true,
+    esTercerizable: true,
+    descripcion: null,
+    activo: true,
+  },
+  moneda: 'USD',
+  costoReferencial: '95.00',
+  unidadMedida: 'DIA',
+  unidadMedidaEfectiva: 'DIA',
+  observaciones: null,
+  activo: true,
+  creadoEn: '2026-11-29T12:00:00.000Z',
+  actualizadoEn: '2026-11-29T12:00:00.000Z',
 };
 
 const mockCuenta: CuentaBancariaProveedorDto = {
@@ -116,10 +147,12 @@ describe('Rutas Submódulo 1.2 — Proveedores y Cuentas Bancarias', () => {
     expect(res.json<ProveedorDto>().docProveedor).toBe('20558123456');
   });
 
-  it('GET /api/proveedores/:idProveedor retorna detalle con cuentas bancarias', async () => {
+  it('GET /api/proveedores/:idProveedor retorna detalle con cuentas bancarias, servicios y unidades', async () => {
     const detalle: ProveedorDetalleDto = {
       ...mockProveedor,
       cuentasBancarias: [mockCuenta],
+      servicios: [mockProveedorServicio],
+      unidades: [],
     };
     vi.spyOn(proveedoresService, 'getProveedorDetalle').mockResolvedValue(detalle);
     const app = await createTestApp();
@@ -129,6 +162,7 @@ describe('Rutas Submódulo 1.2 — Proveedores y Cuentas Bancarias', () => {
 
     expect(res.statusCode).toBe(200);
     expect(res.json<ProveedorDetalleDto>().cuentasBancarias).toHaveLength(1);
+    expect(res.json<ProveedorDetalleDto>().servicios).toHaveLength(1);
   });
 
   it('DELETE /api/proveedores/:idProveedor responde 409 si tiene cuentas o unidades', async () => {
@@ -179,5 +213,56 @@ describe('Rutas Submódulo 1.2 — Proveedores y Cuentas Bancarias', () => {
 
     expect(res.statusCode).toBe(204);
     expect(spy).toHaveBeenCalledWith(CUENTA_ID, null);
+  });
+
+  it('POST /api/proveedores/:idProveedor/servicios asigna servicio y responde 201', async () => {
+    vi.spyOn(proveedoresService, 'createServicioProveedor').mockResolvedValue(mockProveedorServicio);
+    const app = await createTestApp();
+
+    const res = await app.inject({
+      method: 'POST',
+      url: `/api/proveedores/${PROVEEDOR_ID}/servicios`,
+      payload: {
+        idServicio: SERVICIO_ID,
+        moneda: 'USD',
+        costoReferencial: 95,
+        unidadMedida: 'DIA',
+      },
+    });
+    await app.close();
+
+    expect(res.statusCode).toBe(201);
+    expect(res.json<ProveedorServicioDto>().servicio.codigo).toBe('ALQ-REG');
+  });
+
+  it('POST /api/proveedores/:idProveedor/servicios rechaza costo sin moneda con 400', async () => {
+    const app = await createTestApp();
+
+    const res = await app.inject({
+      method: 'POST',
+      url: `/api/proveedores/${PROVEEDOR_ID}/servicios`,
+      payload: {
+        idServicio: SERVICIO_ID,
+        costoReferencial: 120,
+      },
+    });
+    await app.close();
+
+    expect(res.statusCode).toBe(400);
+    expect(res.json<ApiErrorResponse>().code).toBe('VALIDATION_ERROR');
+  });
+
+  it('DELETE /api/proveedor-servicios/:idProveedorServicio responde 204', async () => {
+    const spy = vi.spyOn(proveedoresService, 'deleteServicioProveedor').mockResolvedValue();
+    const app = await createTestApp();
+
+    const res = await app.inject({
+      method: 'DELETE',
+      url: `/api/proveedor-servicios/${PROV_SERVICIO_ID}`,
+    });
+    await app.close();
+
+    expect(res.statusCode).toBe(204);
+    expect(spy).toHaveBeenCalledWith(PROV_SERVICIO_ID, null);
   });
 });

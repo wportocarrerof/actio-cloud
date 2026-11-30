@@ -1,6 +1,7 @@
 import type { HealthResponse } from '@actio/shared';
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { ClientesPage } from './features/clientes/ClientesPage';
+import { FlotaPage } from './features/flota/FlotaPage';
 import { ProveedoresPage } from './features/proveedores/ProveedoresPage';
 import { api } from './lib/api';
 
@@ -9,11 +10,14 @@ type HealthState =
   | { status: 'ok'; data: HealthResponse }
   | { status: 'error' };
 
-type Submodulo = 'clientes' | 'proveedores';
+type Submodulo = 'clientes' | 'proveedores' | 'flota';
 
 function readSubmoduloFromLocation(): Submodulo {
   const params = new URLSearchParams(window.location.search);
-  return params.get('modulo') === 'proveedores' ? 'proveedores' : 'clientes';
+  const modulo = params.get('modulo');
+  if (modulo === 'proveedores') return 'proveedores';
+  if (modulo === 'flota') return 'flota';
+  return 'clientes';
 }
 
 export function App() {
@@ -28,16 +32,42 @@ export function App() {
     return () => window.removeEventListener('popstate', onPopState);
   }, []);
 
-  const switchSubmodulo = (next: Submodulo) => {
-    if (next === submodulo) return;
+  const switchSubmodulo = useCallback(
+    (next: Submodulo) => {
+      if (next === submodulo) return;
+      const url = new URL(window.location.href);
+      url.searchParams.set('modulo', next);
+      url.searchParams.delete('cliente');
+      url.searchParams.delete('proveedor');
+      url.searchParams.delete('unidad');
+      url.searchParams.delete('tab');
+      window.history.pushState(null, '', `${url.pathname}${url.search}${url.hash}`);
+      setSubmodulo(next);
+    },
+    [submodulo],
+  );
+
+  const openUnidadInFlota = useCallback((idUnidad: string) => {
     const url = new URL(window.location.href);
-    url.searchParams.set('modulo', next);
+    url.searchParams.set('modulo', 'flota');
+    url.searchParams.set('unidad', idUnidad);
     url.searchParams.delete('cliente');
     url.searchParams.delete('proveedor');
     url.searchParams.delete('tab');
     window.history.pushState(null, '', `${url.pathname}${url.search}${url.hash}`);
-    setSubmodulo(next);
-  };
+    setSubmodulo('flota');
+  }, []);
+
+  const openProveedorInMaestros = useCallback((idProveedor: string) => {
+    const url = new URL(window.location.href);
+    url.searchParams.set('modulo', 'proveedores');
+    url.searchParams.set('proveedor', idProveedor);
+    url.searchParams.delete('cliente');
+    url.searchParams.delete('unidad');
+    url.searchParams.delete('tab');
+    window.history.pushState(null, '', `${url.pathname}${url.search}${url.hash}`);
+    setSubmodulo('proveedores');
+  }, []);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -82,11 +112,16 @@ export function App() {
             >
               1.2 Proveedores
             </button>
-            <span className="nav-pill nav-pill--disabled" aria-disabled="true">
+            <button
+              type="button"
+              className={`nav-pill ${submodulo === 'flota' ? 'nav-pill--active' : ''}`}
+              aria-current={submodulo === 'flota' ? 'page' : undefined}
+              onClick={() => switchSubmodulo('flota')}
+            >
               1.3 Flota y Unidades
-            </span>
+            </button>
             <span className="nav-pill nav-pill--disabled" aria-disabled="true">
-              1.4 Tarifarios
+              1.4 Servicios y Tarifarios
             </span>
           </nav>
 
@@ -110,7 +145,13 @@ export function App() {
       </header>
 
       <main className="app-main">
-        {submodulo === 'proveedores' ? <ProveedoresPage /> : <ClientesPage />}
+        {submodulo === 'proveedores' ? (
+          <ProveedoresPage onOpenUnidad={openUnidadInFlota} />
+        ) : submodulo === 'flota' ? (
+          <FlotaPage onOpenProveedor={openProveedorInMaestros} />
+        ) : (
+          <ClientesPage />
+        )}
       </main>
     </div>
   );

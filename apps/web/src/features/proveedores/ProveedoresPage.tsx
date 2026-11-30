@@ -1,37 +1,59 @@
 import type {
   CreateCuentaBancariaInput,
   CreateProveedorInput,
+  CreateProveedorServicioInput,
   CuentaBancariaProveedorDto,
   ProveedorDetalleDto,
   ProveedorDto,
+  ProveedorServicioDto,
+  ServicioDto,
   UpdateCuentaBancariaInput,
   UpdateProveedorInput,
+  UpdateProveedorServicioInput,
 } from '@actio/shared';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ConfirmDialog } from '../../components/ConfirmDialog';
 import { ApiClientError, api } from '../../lib/api';
 import { CuentaBancariaFormDialog } from './CuentaBancariaFormDialog';
-import { ProveedorDetailView } from './ProveedorDetailView';
+import { ProveedorDetailView, type ProveedorTab } from './ProveedorDetailView';
 import { ProveedorFormDialog } from './ProveedorFormDialog';
+import { ProveedorServicioFormDialog } from './ProveedorServicioFormDialog';
 import { ProveedoresListView, type EstadoFiltro } from './ProveedoresListView';
 
 type DeleteTarget =
   | { kind: 'proveedor'; item: ProveedorDto }
-  | { kind: 'cuenta'; item: CuentaBancariaProveedorDto };
+  | { kind: 'cuenta'; item: CuentaBancariaProveedorDto }
+  | { kind: 'servicio'; item: ProveedorServicioDto };
 
-function readProveedorFromLocation(): string | null {
-  const params = new URLSearchParams(window.location.search);
-  const id = params.get('proveedor');
-  return id && id.trim() ? id.trim() : null;
+interface ProveedoresPageProps {
+  onOpenUnidad?: (idUnidad: string) => void;
 }
 
-function writeProveedorToLocation(idProveedor: string | null, replace = false) {
+function readLocationState(): { proveedorId: string | null; tab: ProveedorTab } {
+  const params = new URLSearchParams(window.location.search);
+  const id = params.get('proveedor');
+  const rawTab = params.get('tab');
+  const tab: ProveedorTab =
+    rawTab === 'flota' ? 'flota' : rawTab === 'cuentas' ? 'cuentas' : 'servicios';
+  return {
+    proveedorId: id && id.trim() ? id.trim() : null,
+    tab,
+  };
+}
+
+function writeLocationState(
+  idProveedor: string | null,
+  tab: ProveedorTab,
+  replace = false,
+) {
   const url = new URL(window.location.href);
   url.searchParams.set('modulo', 'proveedores');
   if (idProveedor) {
     url.searchParams.set('proveedor', idProveedor);
+    url.searchParams.set('tab', tab);
   } else {
     url.searchParams.delete('proveedor');
+    url.searchParams.delete('tab');
   }
   const nextUrl = `${url.pathname}${url.search}${url.hash}`;
   if (replace) {
@@ -41,11 +63,15 @@ function writeProveedorToLocation(idProveedor: string | null, replace = false) {
   }
 }
 
-export function ProveedoresPage() {
-  const initialProveedorId = useMemo(() => readProveedorFromLocation(), []);
+export function ProveedoresPage({ onOpenUnidad }: ProveedoresPageProps) {
+  const initialState = useMemo(() => readLocationState(), []);
 
   const [proveedores, setProveedores] = useState<ProveedorDto[]>([]);
-  const [activeProveedorId, setActiveProveedorId] = useState<string | null>(initialProveedorId);
+  const [catalogoServicios, setCatalogoServicios] = useState<ServicioDto[]>([]);
+  const [activeProveedorId, setActiveProveedorId] = useState<string | null>(
+    initialState.proveedorId,
+  );
+  const [activeTab, setActiveTab] = useState<ProveedorTab>(initialState.tab);
   const [detalle, setDetalle] = useState<ProveedorDetalleDto | null>(null);
 
   const [search, setSearch] = useState('');
@@ -62,6 +88,9 @@ export function ProveedoresPage() {
   const [cuentaModalOpen, setCuentaModalOpen] = useState(false);
   const [editingCuenta, setEditingCuenta] = useState<CuentaBancariaProveedorDto | null>(null);
 
+  const [servicioModalOpen, setServicioModalOpen] = useState(false);
+  const [editingServicio, setEditingServicio] = useState<ProveedorServicioDto | null>(null);
+
   const [deleteTarget, setDeleteTarget] = useState<DeleteTarget | null>(null);
   const [deleteBusy, setDeleteBusy] = useState(false);
   const [deleteError, setDeleteError] = useState<string | null>(null);
@@ -76,6 +105,17 @@ export function ProveedoresPage() {
     const timer = window.setTimeout(() => setToast(null), 3500);
     return () => window.clearTimeout(timer);
   }, [toast]);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    api
+      .listServicios({ activo: 'true', esTercerizable: 'true' }, controller.signal)
+      .then((rows) => setCatalogoServicios(rows))
+      .catch((error: unknown) => {
+        if (error instanceof DOMException && error.name === 'AbortError') return;
+      });
+    return () => controller.abort();
+  }, []);
 
   const loadProveedores = useCallback(
     async (signal?: AbortSignal) => {
@@ -103,10 +143,11 @@ export function ProveedoresPage() {
 
   useEffect(() => {
     const onPopState = () => {
-      const nextId = readProveedorFromLocation();
-      setActiveProveedorId(nextId);
+      const next = readLocationState();
+      setActiveProveedorId(next.proveedorId);
+      setActiveTab(next.tab);
       setPageError(null);
-      if (!nextId && listDirtyRef.current) {
+      if (!next.proveedorId && listDirtyRef.current) {
         void loadProveedores();
       }
     };
@@ -114,19 +155,33 @@ export function ProveedoresPage() {
     return () => window.removeEventListener('popstate', onPopState);
   }, [loadProveedores]);
 
-  const openProveedorDetail = useCallback((idProveedor: string) => {
-    setActiveProveedorId(idProveedor);
-    setPageError(null);
-    writeProveedorToLocation(idProveedor, false);
-    window.scrollTo({ top: 0, behavior: 'instant' });
-  }, []);
+  const openProveedorDetail = useCallback(
+    (idProveedor: string, tab: ProveedorTab = 'servicios') => {
+      setActiveProveedorId(idProveedor);
+      setActiveTab(tab);
+      setPageError(null);
+      writeLocationState(idProveedor, tab, false);
+      window.scrollTo({ top: 0, behavior: 'instant' });
+    },
+    [],
+  );
+
+  const handleTabChange = useCallback(
+    (tab: ProveedorTab) => {
+      setActiveTab(tab);
+      if (activeProveedorId) {
+        writeLocationState(activeProveedorId, tab, true);
+      }
+    },
+    [activeProveedorId],
+  );
 
   const backToList = useCallback(
     (replace = false) => {
       setActiveProveedorId(null);
       setDetalle(null);
       setPageError(null);
-      writeProveedorToLocation(null, replace);
+      writeLocationState(null, 'servicios', replace);
       window.scrollTo({ top: 0, behavior: 'instant' });
       if (listDirtyRef.current) {
         void loadProveedores();
@@ -219,6 +274,24 @@ export function ProveedoresPage() {
     await loadDetalle(detalle.idProveedor);
   };
 
+  const handleSaveServicio = async (
+    data: CreateProveedorServicioInput | UpdateProveedorServicioInput,
+  ) => {
+    if (!detalle) return;
+    if (editingServicio) {
+      await api.updateProveedorServicio(
+        editingServicio.idProveedorServicio,
+        data as UpdateProveedorServicioInput,
+      );
+      showToast('Servicio del proveedor actualizado.');
+    } else {
+      await api.createProveedorServicio(detalle.idProveedor, data as CreateProveedorServicioInput);
+      showToast('Servicio asignado al proveedor.');
+    }
+    listDirtyRef.current = true;
+    await loadDetalle(detalle.idProveedor);
+  };
+
   const handleConfirmDelete = async () => {
     if (!deleteTarget) return;
     setDeleteBusy(true);
@@ -231,7 +304,7 @@ export function ProveedoresPage() {
         listDirtyRef.current = true;
         backToList(true);
         showToast('Proveedor eliminado lógicamente.');
-      } else {
+      } else if (deleteTarget.kind === 'cuenta') {
         await api.deleteCuentaBancaria(deleteTarget.item.idCuentaBancaria);
         setDeleteTarget(null);
         if (detalle) {
@@ -239,6 +312,14 @@ export function ProveedoresPage() {
           await loadDetalle(detalle.idProveedor);
         }
         showToast('Cuenta bancaria eliminada lógicamente.');
+      } else {
+        await api.deleteProveedorServicio(deleteTarget.item.idProveedorServicio);
+        setDeleteTarget(null);
+        if (detalle) {
+          listDirtyRef.current = true;
+          await loadDetalle(detalle.idProveedor);
+        }
+        showToast('Servicio retirado del portafolio del proveedor.');
       }
     } catch (error) {
       if (error instanceof ApiClientError) {
@@ -259,11 +340,22 @@ export function ProveedoresPage() {
         message: `¿Confirma la eliminación lógica de "${deleteTarget.item.nomProveedor}" (${deleteTarget.item.docProveedor})?`,
       };
     }
+    if (deleteTarget.kind === 'cuenta') {
+      return {
+        title: 'Eliminar cuenta bancaria',
+        message: `¿Confirma la eliminación lógica de la cuenta "${deleteTarget.item.numeroCuenta}" (${deleteTarget.item.banco})?`,
+      };
+    }
     return {
-      title: 'Eliminar cuenta bancaria',
-      message: `¿Confirma la eliminación lógica de la cuenta "${deleteTarget.item.numeroCuenta}" (${deleteTarget.item.banco})?`,
+      title: 'Quitar servicio del proveedor',
+      message: `¿Confirma retirar "${deleteTarget.item.servicio.nombreServicio}" del portafolio de este proveedor?`,
     };
   }, [deleteTarget]);
+
+  const assignedServicioIds = useMemo(
+    () => (detalle ? detalle.servicios.map((s) => s.idServicio) : []),
+    [detalle],
+  );
 
   return (
     <div className="page-stack">
@@ -284,6 +376,8 @@ export function ProveedoresPage() {
           key={activeProveedorId}
           detalle={detalle}
           loading={loadingDetail}
+          activeTab={activeTab}
+          onTabChange={handleTabChange}
           onBack={() => backToList(false)}
           onEditProveedor={(prov) => {
             setEditingProveedor(prov);
@@ -306,6 +400,19 @@ export function ProveedoresPage() {
             setDeleteError(null);
             setDeleteTarget({ kind: 'cuenta', item: cta });
           }}
+          onNewServicio={() => {
+            setEditingServicio(null);
+            setServicioModalOpen(true);
+          }}
+          onEditServicio={(ps) => {
+            setEditingServicio(ps);
+            setServicioModalOpen(true);
+          }}
+          onDeleteServicio={(ps) => {
+            setDeleteError(null);
+            setDeleteTarget({ kind: 'servicio', item: ps });
+          }}
+          onOpenUnidad={onOpenUnidad}
         />
       ) : (
         <ProveedoresListView
@@ -340,6 +447,16 @@ export function ProveedoresPage() {
         cuenta={editingCuenta}
         onClose={() => setCuentaModalOpen(false)}
         onSubmit={handleSaveCuenta}
+      />
+
+      <ProveedorServicioFormDialog
+        open={servicioModalOpen}
+        proveedorNombre={detalle?.nomProveedor ?? ''}
+        catalogoServicios={catalogoServicios}
+        assignedServicioIds={assignedServicioIds}
+        proveedorServicio={editingServicio}
+        onClose={() => setServicioModalOpen(false)}
+        onSubmit={handleSaveServicio}
       />
 
       <ConfirmDialog

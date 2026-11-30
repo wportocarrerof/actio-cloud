@@ -19,9 +19,11 @@ describe('prisma — auditoría y soft delete', () => {
     expect(SOFT_DELETE_MODELS.has('Cliente')).toBe(true);
     expect(SOFT_DELETE_MODELS.has('Proveedor')).toBe(true);
     expect(SOFT_DELETE_MODELS.has('CuentaBancariaProveedor')).toBe(true);
+    expect(SOFT_DELETE_MODELS.has('ProveedorServicio')).toBe(true);
     expect(SOFT_DELETE_MODELS.has('Unidad')).toBe(true);
+    expect(SOFT_DELETE_MODELS.has('UnidadDocumento')).toBe(true);
     expect(SOFT_DELETE_MODELS.has('Valorizacion')).toBe(true);
-    expect(SOFT_DELETE_MODELS.size).toBe(10);
+    expect(SOFT_DELETE_MODELS.size).toBe(12);
   });
 
   it('construye payload de borrado lógico con actor y marca activo=false', () => {
@@ -55,17 +57,20 @@ describe('prisma — auditoría y soft delete', () => {
     }
   });
 
-  it('mantiene ON DELETE RESTRICT en cuentas_bancarias_proveedor y valorizacion_items', async () => {
+  it('mantiene ON DELETE RESTRICT en cuentas_bancarias_proveedor, proveedor_servicios, unidad_documentos y valorizacion_items', async () => {
     const rows = await rawPrisma.$queryRaw<Array<{ conname: string; confdeltype: string }>>`
       SELECT conname, confdeltype::text AS confdeltype
       FROM pg_constraint
       WHERE conname IN (
         'cuentas_bancarias_proveedor_id_proveedor_fkey',
+        'proveedor_servicios_id_proveedor_fkey',
+        'proveedor_servicios_id_servicio_fkey',
+        'unidad_documentos_id_unidad_fkey',
         'valorizacion_items_id_valorizacion_fkey'
       )
     `;
 
-    expect(rows).toHaveLength(2);
+    expect(rows).toHaveLength(5);
     for (const row of rows) {
       expect(row.confdeltype, `${row.conname} debe usar RESTRICT ('r')`).toBe('r');
     }
@@ -81,9 +86,11 @@ describe('prisma — auditoría y soft delete', () => {
   });
 
   it('filtra registros eliminados lógicamente también en findUnique', async () => {
+    const stamp = Date.now();
     const created = await rawPrisma.servicio.create({
       data: {
-        nombreServicio: `TEST_SOFT_DELETE_${Date.now()}`,
+        codigo: `TEST_SD_${stamp}`,
+        nombreServicio: `TEST_SOFT_DELETE_${stamp}`,
         eliminadoEn: new Date(),
         activo: false,
       },
