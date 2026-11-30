@@ -257,8 +257,8 @@ export function ProveedorDetailView({
                 <div className="tabpanel-inner">
                   <div className="subpanel-bar">
                     <p className="panel-subtitle">
-                      Portafolio de servicios tercerizados que brinda este proveedor y su tarifa
-                      referencial de compra.
+                      Portafolio de servicios tercerizados que brinda este proveedor y su precio
+                      unitario de compra.
                     </p>
                     <button
                       type="button"
@@ -283,7 +283,7 @@ export function ProveedorDetailView({
                         <tr>
                           <th scope="col">Servicio</th>
                           <th scope="col">Categoría</th>
-                          <th scope="col">Costo referencial</th>
+                          <th scope="col">Precio unitario</th>
                           <th scope="col">Unidad</th>
                           <th scope="col">Observaciones</th>
                           <th scope="col">Estado</th>
@@ -301,10 +301,7 @@ export function ProveedorDetailView({
                           detalle.servicios.map((ps) => (
                             <tr key={ps.idProveedorServicio}>
                               <th scope="row">
-                                <div className="contact-lines">
-                                  <strong>{ps.servicio.nombreServicio}</strong>
-                                  <span className="cell-sub mono">{ps.servicio.codigo}</span>
-                                </div>
+                                <strong>{ps.servicio.nombreServicio}</strong>
                               </th>
                               <td>
                                 <span

@@ -22,8 +22,11 @@ describe('prisma — auditoría y soft delete', () => {
     expect(SOFT_DELETE_MODELS.has('ProveedorServicio')).toBe(true);
     expect(SOFT_DELETE_MODELS.has('Unidad')).toBe(true);
     expect(SOFT_DELETE_MODELS.has('UnidadDocumento')).toBe(true);
+    expect(SOFT_DELETE_MODELS.has('Servicio')).toBe(true);
+    expect(SOFT_DELETE_MODELS.has('TarifarioServicio')).toBe(true);
+    expect(SOFT_DELETE_MODELS.has('TarifarioCorrectivo')).toBe(true);
     expect(SOFT_DELETE_MODELS.has('Valorizacion')).toBe(true);
-    expect(SOFT_DELETE_MODELS.size).toBe(12);
+    expect(SOFT_DELETE_MODELS.size).toBe(14);
   });
 
   it('construye payload de borrado lógico con actor y marca activo=false', () => {
@@ -66,11 +69,13 @@ describe('prisma — auditoría y soft delete', () => {
         'proveedor_servicios_id_proveedor_fkey',
         'proveedor_servicios_id_servicio_fkey',
         'unidad_documentos_id_unidad_fkey',
-        'valorizacion_items_id_valorizacion_fkey'
+        'tarifario_servicios_id_servicio_fkey',
+        'valorizacion_items_id_valorizacion_fkey',
+        'valorizacion_items_id_tarifa_servicio_fkey'
       )
     `;
 
-    expect(rows).toHaveLength(5);
+    expect(rows).toHaveLength(7);
     for (const row of rows) {
       expect(row.confdeltype, `${row.conname} debe usar RESTRICT ('r')`).toBe('r');
     }

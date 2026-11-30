@@ -3,10 +3,13 @@ import { readFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
+  CategoriaCorrectivoEnum,
   CategoriaServicioEnum,
   CombustibleEnum,
   EstadoUnidadEnum,
   EstadoValorizacionEnum,
+  ModalidadOperativaEnum,
+  ModalidadServicioEnum,
   MonedaEnum,
   PrismaClient,
   RolUsuarioEnum,
@@ -15,6 +18,7 @@ import {
   TipoCuentaBancariaEnum,
   TipoDocumentoUnidadEnum,
   TipoValorizacionEnum,
+  UnidadCobroTarifaEnum,
   UnidadMedidaEnum,
   VinculoUnidadEnum,
 } from '@prisma/client';
@@ -739,6 +743,152 @@ async function main(): Promise<void> {
       await prisma.unidadDocumento.create({
         data: {
           ...doc,
+          idCreadoPor: adminId,
+          idActualizadoPor: adminId,
+        },
+      });
+    }
+  }
+
+  // 6.5. Tarifarios comerciales de servicios e implementos/correctivos
+  const tarifarioServiciosSeed = [
+    {
+      codigo: 'TAR-REG-PKP-AQP',
+      idServicio: serviciosPorCodigo.get('ALQ-REG') ?? null,
+      tipoUnidad: 'Camioneta Pickup',
+      modalidadServicio: ModalidadServicioEnum.REGULAR,
+      modalidadOperativa: ModalidadOperativaEnum.MAQUINA_SECA,
+      unidadCobro: UnidadCobroTarifaEnum.MENSUAL,
+      ciudadRuta: 'Arequipa Metropolitana',
+      kmIncluido: 4500,
+      moneda: MonedaEnum.USD,
+      tarifaBase: '2200.00',
+      tarifaKmAdicional: '0.4500',
+      vigenteDesde: new Date('2026-01-01'),
+      vigenteHasta: null,
+      observaciones: 'Tarifa base mensual 4x4 sin conductor para operaciones mineras y logísticas.',
+    },
+    {
+      codigo: 'TAR-REG-MIN-LIM',
+      idServicio: serviciosPorCodigo.get('TRANS-PERS') ?? null,
+      tipoUnidad: 'Minibús / Bus',
+      modalidadServicio: ModalidadServicioEnum.REGULAR,
+      modalidadOperativa: ModalidadOperativaEnum.TODO_COSTO,
+      unidadCobro: UnidadCobroTarifaEnum.MENSUAL,
+      ciudadRuta: 'Lima / Callao (Aeropuerto)',
+      kmIncluido: 5000,
+      moneda: MonedaEnum.USD,
+      tarifaBase: '3450.00',
+      tarifaKmAdicional: '0.6500',
+      vigenteDesde: new Date('2026-01-01'),
+      vigenteHasta: null,
+      observaciones: 'Incluye conductor habilitado, combustible y peajes urbanos.',
+    },
+    {
+      codigo: 'TAR-SPOT-VAN-AQP',
+      idServicio: serviciosPorCodigo.get('ALQ-SPOT') ?? null,
+      tipoUnidad: 'Van',
+      modalidadServicio: ModalidadServicioEnum.SPOT,
+      modalidadOperativa: ModalidadOperativaEnum.TODO_COSTO,
+      unidadCobro: UnidadCobroTarifaEnum.DIARIO,
+      ciudadRuta: 'Arequipa - Matarani / Mollendo',
+      kmIncluido: 250,
+      moneda: MonedaEnum.PEN,
+      tarifaBase: '620.00',
+      tarifaKmAdicional: '2.2000',
+      vigenteDesde: new Date('2026-01-01'),
+      vigenteHasta: new Date('2026-12-31'),
+      observaciones: 'Servicio puntual diario con traslado de personal técnico.',
+    },
+    {
+      codigo: 'TAR-SPOT-SUV-CUS',
+      idServicio: serviciosPorCodigo.get('ALQ-SPOT') ?? null,
+      tipoUnidad: 'SUV',
+      modalidadServicio: ModalidadServicioEnum.SPOT,
+      modalidadOperativa: ModalidadOperativaEnum.MAQUINA_SECA,
+      unidadCobro: UnidadCobroTarifaEnum.RUTA,
+      ciudadRuta: 'Arequipa - Cusco (Ida y Vuelta)',
+      kmIncluido: 1100,
+      moneda: MonedaEnum.PEN,
+      tarifaBase: '1850.00',
+      tarifaKmAdicional: '1.8000',
+      vigenteDesde: new Date('2026-03-01'),
+      vigenteHasta: null,
+      observaciones: 'Tarifa cerrada por ruta interprovincial.',
+    },
+  ];
+
+  for (const tar of tarifarioServiciosSeed) {
+    const existing = await prisma.tarifarioServicio.findFirst({
+      where: { codigo: tar.codigo, eliminadoEn: null },
+    });
+    if (!existing) {
+      await prisma.tarifarioServicio.create({
+        data: {
+          ...tar,
+          idCreadoPor: adminId,
+          idActualizadoPor: adminId,
+        },
+      });
+    }
+  }
+
+  const tarifarioCorrectivosSeed = [
+    {
+      codigo: 'IMP-BOT-01',
+      categoria: CategoriaCorrectivoEnum.IMPLEMENTO,
+      descripcion: 'Botiquín de primeros auxilios normado MTC',
+      monedaCosto: MonedaEnum.PEN,
+      costoReferencial: '65.00',
+      margenMarkupPct: '125.00',
+      observaciones: 'Reposición por pérdida o vencimiento de insumos.',
+    },
+    {
+      codigo: 'IMP-EXT-06',
+      categoria: CategoriaCorrectivoEnum.IMPLEMENTO,
+      descripcion: 'Extintor PQS 6 kg con soporte y certificado vigente',
+      monedaCosto: MonedaEnum.PEN,
+      costoReferencial: '110.00',
+      margenMarkupPct: '125.00',
+      observaciones: 'Incluye recarga o reposición completa según acta.',
+    },
+    {
+      codigo: 'IMP-FAR-PIR',
+      categoria: CategoriaCorrectivoEnum.IMPLEMENTO,
+      descripcion: 'Faro pirata LED magnético / neblinero de techo',
+      monedaCosto: MonedaEnum.PEN,
+      costoReferencial: '140.00',
+      margenMarkupPct: '125.00',
+      observaciones: 'Requerido para operaciones mineras y nocturnas.',
+    },
+    {
+      codigo: 'REP-PAR-4X4',
+      categoria: CategoriaCorrectivoEnum.REPARACION,
+      descripcion: 'Planchado y pintura de paño / parachoques',
+      monedaCosto: MonedaEnum.USD,
+      costoReferencial: '180.00',
+      margenMarkupPct: '125.00',
+      observaciones: 'Costo referencial por paño según cotización de taller homologado.',
+    },
+    {
+      codigo: 'ADI-CON-SEG',
+      categoria: CategoriaCorrectivoEnum.ADICIONAL,
+      descripcion: 'Kit de 2 conos de seguridad reflectivos 28" + tacos',
+      monedaCosto: MonedaEnum.PEN,
+      costoReferencial: '95.00',
+      margenMarkupPct: '125.00',
+      observaciones: 'Implementos de seguridad vial estándar.',
+    },
+  ];
+
+  for (const corr of tarifarioCorrectivosSeed) {
+    const existing = await prisma.tarifarioCorrectivo.findFirst({
+      where: { codigo: corr.codigo, eliminadoEn: null },
+    });
+    if (!existing) {
+      await prisma.tarifarioCorrectivo.create({
+        data: {
+          ...corr,
           idCreadoPor: adminId,
           idActualizadoPor: adminId,
         },

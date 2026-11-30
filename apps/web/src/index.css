@@ -419,6 +419,12 @@ button.nav-pill:hover:not(.nav-pill--active) {
   background: var(--surface-subtle);
 }
 
+.toolbar--inline {
+  margin-bottom: 0.9rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+}
+
 .search-field {
   flex: 1 1 260px;
 }
@@ -679,7 +685,7 @@ button.nav-pill:hover:not(.nav-pill--active) {
   font-size: 0.76rem;
   text-transform: uppercase;
   letter-spacing: 0.04em;
-  padding: 0.65rem 0.9rem;
+  padding: 0.6rem 0.85rem;
   border-bottom: 1px solid var(--border);
   white-space: nowrap;
 }
@@ -694,7 +700,7 @@ button.nav-pill:hover:not(.nav-pill--active) {
   border: 0;
   width: 100%;
   min-block-size: 38px;
-  padding: 0.65rem 0.9rem;
+  padding: 0.6rem 0.85rem;
   font: inherit;
   color: inherit;
   text-transform: inherit;
@@ -750,7 +756,7 @@ th[aria-sort='descending'] .sort-indicator::after {
 
 .data-table tbody th,
 .data-table tbody td {
-  padding: 0.75rem 0.9rem;
+  padding: 0.52rem 0.85rem;
   border-bottom: 1px solid var(--border);
   vertical-align: middle;
   text-align: left;
@@ -906,7 +912,7 @@ th[aria-sort='descending'] .sort-indicator::after {
 
 .data-table--prov-servicios {
   --label-2: 'Categoría';
-  --label-3: 'Costo referencial';
+  --label-3: 'Precio unitario';
   --label-4: 'Unidad';
   --label-5: 'Observaciones';
   --label-6: 'Estado';
@@ -918,6 +924,51 @@ th[aria-sort='descending'] .sort-indicator::after {
   --label-3: 'Odómetro';
   --label-4: 'Estado operativo';
   --label-5: 'Acciones';
+}
+
+.data-table--servicios {
+  --label-2: 'Categoría';
+  --label-3: 'Unidad / Reglas';
+  --label-4: 'Vínculos';
+  --label-5: 'Estado';
+  --label-6: 'Acciones';
+}
+
+.data-table--tarifario-servicios {
+  --label-2: 'Unidad y ruta';
+  --label-3: 'Modalidad';
+  --label-4: 'Tarifa y KM';
+  --label-5: 'Vigencia';
+  --label-6: 'Estado';
+  --label-7: 'Acciones';
+}
+
+.data-table--tarifario-correctivos {
+  --label-2: 'Categoría';
+  --label-3: 'Costo ref.';
+  --label-4: 'Markup';
+  --label-5: 'Precio venta ref.';
+  --label-6: 'Estado';
+  --label-7: 'Acciones';
+}
+
+@container (680px <= width < 1060px) {
+  .data-table thead th {
+    padding: 0.6rem 0.65rem;
+  }
+
+  .data-table .sort-btn {
+    padding: 0.6rem 0.65rem;
+  }
+
+  .data-table tbody th,
+  .data-table tbody td {
+    padding: 0.65rem 0.65rem;
+  }
+
+  .data-table--servicios .client-name-block small {
+    max-width: 24ch;
+  }
 }
 
 @container (width < 680px) {
@@ -935,7 +986,7 @@ th[aria-sort='descending'] .sort-indicator::after {
   }
 
   .data-table tbody tr:not(.empty-row) {
-    margin: 0.75rem;
+    margin: 0.45rem 0.5rem;
     border: 1px solid var(--border);
     border-radius: var(--radius-md);
     overflow: hidden;
@@ -947,14 +998,58 @@ th[aria-sort='descending'] .sort-indicator::after {
     z-index: 1;
     background: var(--surface-subtle);
     border-bottom: 1px solid var(--border);
+    padding: 0.42rem 0.75rem;
+    font-size: 0.88rem;
+    line-height: 1.3;
   }
 
   .data-table tbody td:not(.empty-cell) {
     display: flex;
     justify-content: space-between;
     align-items: center;
-    gap: 0.75rem;
+    gap: 0.5rem;
+    padding: 0.24rem 0.75rem;
+    font-size: 0.82rem;
+    line-height: 1.25;
     border-bottom: 1px solid var(--border);
+  }
+
+  .data-table tbody td:not(.empty-cell):has(.row-actions) {
+    padding-block: 0.2rem;
+    flex-wrap: wrap;
+  }
+
+  .data-table tbody td:not(.empty-cell) .row-actions {
+    justify-content: flex-end;
+    margin-inline-start: auto;
+  }
+
+  .data-table tbody td:not(.empty-cell) .contact-lines {
+    text-align: right;
+    align-items: flex-end;
+    min-width: 0;
+  }
+
+  .data-table tbody td:not(.empty-cell) .req-list {
+    justify-content: flex-end;
+  }
+
+  .data-table tbody td:not(.empty-cell)
+    :is(
+      .status-pill,
+      .categoria-badge,
+      .scope-badge,
+      .moneda-badge,
+      .tipo-badge,
+      .vigencia-badge,
+      .mant-badge,
+      .origen-badge,
+      .corte-badge,
+      .req-badge
+    ) {
+    padding-block: 0.1rem;
+    font-size: 0.72rem;
+    line-height: 1.2;
   }
 
   .data-table tbody td:last-child {
@@ -963,7 +1058,7 @@ th[aria-sort='descending'] .sort-indicator::after {
 
   .data-table tbody td:not(.empty-cell)::before {
     font-weight: 600;
-    font-size: 0.78rem;
+    font-size: 0.76rem;
     color: var(--text-soft);
     flex-shrink: 0;
   }
@@ -991,7 +1086,7 @@ th[aria-sort='descending'] .sort-indicator::after {
   .data-table--clientes tbody tr:not(.empty-row),
   .data-table--proveedores tbody tr:not(.empty-row),
   .data-table--unidades tbody tr:not(.empty-row) {
-    margin: 0.5rem 0.75rem;
+    margin: 0.35rem 0.5rem;
   }
 
   .data-table--clientes tbody th,
@@ -1000,7 +1095,7 @@ th[aria-sort='descending'] .sort-indicator::after {
     position: static;
     background: var(--surface);
     border-bottom: 0;
-    padding: 0.8rem 0.9rem;
+    padding: 0.45rem 0.75rem;
   }
 
   .data-table--clientes tbody td:not(.empty-cell),
@@ -1531,6 +1626,7 @@ th[aria-sort='descending'] .sort-indicator::after {
 
 .row-actions {
   display: flex;
+  flex-wrap: wrap;
   gap: 0.25rem;
 }
 
@@ -1664,11 +1760,36 @@ dialog::backdrop {
   flex-direction: column;
 }
 
-.field label {
+.field label,
+.field-label {
   font-size: 0.85rem;
   font-weight: 600;
   color: var(--text);
   margin-bottom: 0.15rem;
+}
+
+.field-static {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  padding: 0.25rem 0 0.1rem;
+}
+
+.field-static__row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.field-static__title {
+  font-size: 0.98rem;
+  font-weight: 600;
+  color: var(--text);
+}
+
+.field-static .field-hint {
+  margin-bottom: 0;
 }
 
 .field-hint {

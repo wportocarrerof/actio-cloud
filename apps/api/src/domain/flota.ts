@@ -322,6 +322,7 @@ export const updateUnidadDocumentoSchema = baseUnidadDocumentoSchema
   });
 
 export const listServiciosQuerySchema = z.object({
+  q: z.string().trim().max(120).optional(),
   activo: z
     .enum(['true', 'false', 'all'])
     .optional()

@@ -82,6 +82,20 @@ function mapPrismaError(error: Prisma.PrismaClientKnownRequestError): AppError |
         'Ya existe una unidad activa registrada con esa placa.',
       );
     }
+    if (target.includes('tarifario_servicios')) {
+      return new AppError(
+        409,
+        'DUPLICATE_TARIFARIO_SERVICIO',
+        'Ya existe una tarifa de servicio activa con ese código.',
+      );
+    }
+    if (target.includes('tarifario_correctivos')) {
+      return new AppError(
+        409,
+        'DUPLICATE_TARIFARIO_CORRECTIVO',
+        'Ya existe un ítem correctivo/implemento activo con ese código.',
+      );
+    }
     if (target.includes('proveedor_servicios')) {
       return new AppError(
         409,

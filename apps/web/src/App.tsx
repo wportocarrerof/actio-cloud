@@ -3,6 +3,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { ClientesPage } from './features/clientes/ClientesPage';
 import { FlotaPage } from './features/flota/FlotaPage';
 import { ProveedoresPage } from './features/proveedores/ProveedoresPage';
+import { ServiciosTarifariosPage } from './features/servicios-tarifarios/ServiciosTarifariosPage';
 import { api } from './lib/api';
 
 type HealthState =
@@ -10,13 +11,14 @@ type HealthState =
   | { status: 'ok'; data: HealthResponse }
   | { status: 'error' };
 
-type Submodulo = 'clientes' | 'proveedores' | 'flota';
+type Submodulo = 'clientes' | 'proveedores' | 'flota' | 'tarifarios';
 
 function readSubmoduloFromLocation(): Submodulo {
   const params = new URLSearchParams(window.location.search);
   const modulo = params.get('modulo');
   if (modulo === 'proveedores') return 'proveedores';
   if (modulo === 'flota') return 'flota';
+  if (modulo === 'tarifarios') return 'tarifarios';
   return 'clientes';
 }
 
@@ -120,9 +122,14 @@ export function App() {
             >
               1.3 Flota y Unidades
             </button>
-            <span className="nav-pill nav-pill--disabled" aria-disabled="true">
+            <button
+              type="button"
+              className={`nav-pill ${submodulo === 'tarifarios' ? 'nav-pill--active' : ''}`}
+              aria-current={submodulo === 'tarifarios' ? 'page' : undefined}
+              onClick={() => switchSubmodulo('tarifarios')}
+            >
               1.4 Servicios y Tarifarios
-            </span>
+            </button>
           </nav>
 
           <div className="health-badge" aria-live="polite">
@@ -149,6 +156,8 @@ export function App() {
           <ProveedoresPage onOpenUnidad={openUnidadInFlota} />
         ) : submodulo === 'flota' ? (
           <FlotaPage onOpenProveedor={openProveedorInMaestros} />
+        ) : submodulo === 'tarifarios' ? (
+          <ServiciosTarifariosPage />
         ) : (
           <ClientesPage />
         )}

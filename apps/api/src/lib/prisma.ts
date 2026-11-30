@@ -16,6 +16,8 @@ export const SOFT_DELETE_MODELS = new Set<string>([
   'Unidad',
   'UnidadDocumento',
   'Servicio',
+  'TarifarioServicio',
+  'TarifarioCorrectivo',
   'Valorizacion',
   'ValorizacionItem',
 ]);
@@ -46,6 +48,8 @@ export const REQUIRED_PARTIAL_UNIQUE_INDEXES = [
   'uq_unidades_placa_activo',
   'uq_servicios_codigo_activo',
   'uq_servicios_nombre_servicio_activo',
+  'uq_tarifario_servicios_codigo_activo',
+  'uq_tarifario_correctivos_codigo_activo',
   'uq_valorizaciones_codigo_valorizacion_activo',
 ] as const;
 

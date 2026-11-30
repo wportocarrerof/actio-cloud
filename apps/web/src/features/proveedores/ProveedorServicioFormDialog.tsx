@@ -83,6 +83,7 @@ export function ProveedorServicioFormDialog({
       setUnidadMedida(proveedorServicio.unidadMedida ?? '');
       setObservaciones(proveedorServicio.observaciones ?? '');
       setActivo(proveedorServicio.activo);
+      requestAnimationFrame(() => monedaSelectRef.current?.focus());
     } else {
       setIdServicio('');
       setMoneda('');
@@ -90,15 +91,15 @@ export function ProveedorServicioFormDialog({
       setUnidadMedida('');
       setObservaciones('');
       setActivo(true);
+      requestAnimationFrame(() => firstSelectRef.current?.focus());
     }
-    requestAnimationFrame(() => firstSelectRef.current?.focus());
   }, [open, proveedorServicio]);
 
   useEffect(() => {
     if (!open || !monedaSelectRef.current) return;
     if (costoReferencial.trim() !== '' && !moneda) {
       monedaSelectRef.current.setCustomValidity(
-        'Seleccione la moneda cuando ingresa un costo referencial.',
+        'Seleccione la moneda cuando ingresa un precio unitario.',
       );
     } else {
       monedaSelectRef.current.setCustomValidity('');
@@ -163,53 +164,68 @@ export function ProveedorServicioFormDialog({
         ) : null}
 
         <div className="field">
-          <label htmlFor={`${idPrefix}-srv`}>Servicio del catálogo *</label>
-          <span id={`${idPrefix}-srv-hint`} className="field-hint">
-            Catálogo único de conceptos tercerizables.
-          </span>
           {proveedorServicio ? (
-            <input
-              id={`${idPrefix}-srv`}
-              type="text"
-              readOnly
-              value={`${proveedorServicio.servicio.codigo} · ${proveedorServicio.servicio.nombreServicio}`}
-            />
+            <>
+              <span className="field-label">Servicio del catálogo</span>
+              <div className="field-static">
+                <div className="field-static__row">
+                  <strong className="field-static__title">
+                    {proveedorServicio.servicio.nombreServicio}
+                  </strong>
+                  <span
+                    className={`categoria-badge categoria-badge--${proveedorServicio.servicio.categoria}`}
+                  >
+                    {CATEGORIA_SERVICIO_LABELS[proveedorServicio.servicio.categoria]}
+                  </span>
+                </div>
+                <span className="field-hint">
+                  El servicio asignado no se puede cambiar. Si corresponde a otro servicio, quítelo
+                  y asigne uno nuevo.
+                </span>
+              </div>
+            </>
           ) : (
-            <select
-              ref={firstSelectRef}
-              id={`${idPrefix}-srv`}
-              name="idServicio"
-              required
-              value={idServicio}
-              onChange={(e) => setIdServicio(e.target.value)}
-              aria-describedby={`${idPrefix}-srv-hint`}
-              data-error={`${idPrefix}-srv-err`}
-            >
-              <option value="" disabled>
-                Seleccione un servicio...
-              </option>
-              {availableByCategory.map((group) => (
-                <optgroup key={group.categoria} label={group.label}>
-                  {group.items.map((srv) => (
-                    <option key={srv.idServicio} value={srv.idServicio}>
-                      {srv.codigo} · {srv.nombreServicio} ({UNIDAD_MEDIDA_LABELS[srv.unidadMedida]})
-                    </option>
-                  ))}
-                </optgroup>
-              ))}
-            </select>
+            <>
+              <label htmlFor={`${idPrefix}-srv`}>Servicio del catálogo *</label>
+              <span id={`${idPrefix}-srv-hint`} className="field-hint">
+                Catálogo único de conceptos tercerizables.
+              </span>
+              <select
+                ref={firstSelectRef}
+                id={`${idPrefix}-srv`}
+                name="idServicio"
+                required
+                value={idServicio}
+                onChange={(e) => setIdServicio(e.target.value)}
+                aria-describedby={`${idPrefix}-srv-hint`}
+                data-error={`${idPrefix}-srv-err`}
+              >
+                <option value="" disabled>
+                  Seleccione un servicio...
+                </option>
+                {availableByCategory.map((group) => (
+                  <optgroup key={group.categoria} label={group.label}>
+                    {group.items.map((srv) => (
+                      <option key={srv.idServicio} value={srv.idServicio}>
+                        {srv.nombreServicio} ({UNIDAD_MEDIDA_LABELS[srv.unidadMedida]})
+                      </option>
+                    ))}
+                  </optgroup>
+                ))}
+              </select>
+              <div id={`${idPrefix}-srv-err`} className="error-msg">
+                <span role="img" aria-label="Error">
+                  ⚠
+                </span>{' '}
+                Debe seleccionar un servicio del catálogo.
+              </div>
+            </>
           )}
-          <div id={`${idPrefix}-srv-err`} className="error-msg">
-            <span role="img" aria-label="Error">
-              ⚠
-            </span>{' '}
-            Debe seleccionar un servicio del catálogo.
-          </div>
         </div>
 
         <div className="form-row-2">
           <div className="field">
-            <label htmlFor={`${idPrefix}-moneda`}>Moneda referencial</label>
+            <label htmlFor={`${idPrefix}-moneda`}>Moneda</label>
             <select
               ref={monedaSelectRef}
               id={`${idPrefix}-moneda`}
@@ -229,12 +245,12 @@ export function ProveedorServicioFormDialog({
               <span role="img" aria-label="Error">
                 ⚠
               </span>{' '}
-              Seleccione una moneda (PEN o USD) para el costo referencial.
+              Seleccione una moneda (PEN o USD) para el precio unitario.
             </div>
           </div>
 
           <div className="field">
-            <label htmlFor={`${idPrefix}-costo`}>Costo de compra referencial</label>
+            <label htmlFor={`${idPrefix}-costo`}>Precio unitario</label>
             <input
               id={`${idPrefix}-costo`}
               name="costoReferencial"
@@ -244,13 +260,13 @@ export function ProveedorServicioFormDialog({
               value={costoReferencial}
               onChange={(e) => setCostoReferencial(e.target.value)}
               data-error={`${idPrefix}-costo-err`}
-              placeholder="95.00"
+              placeholder="Ej. 95.00"
             />
             <div id={`${idPrefix}-costo-err`} className="error-msg">
               <span role="img" aria-label="Error">
                 ⚠
               </span>{' '}
-              Ingrese un monto válido mayor o igual a 0.
+              Ingrese un precio válido mayor o igual a 0.
             </div>
           </div>
         </div>

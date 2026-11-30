@@ -1,5 +1,6 @@
 import type {
   ApiErrorResponse,
+  CategoriaCorrectivo,
   CategoriaServicio,
   ClienteDetalleDto,
   ClienteDisponibilidadDto,
@@ -12,17 +13,27 @@ import type {
   CreateOperacionInput,
   CreateProveedorInput,
   CreateProveedorServicioInput,
+  CreateServicioInput,
+  CreateTarifarioCorrectivoInput,
+  CreateTarifarioServicioInput,
   CreateUnidadDocumentoInput,
   CreateUnidadInput,
   CuentaBancariaProveedorDto,
   EstadoUnidad,
   HealthResponse,
+  ModalidadOperativa,
+  ModalidadServicio,
+  Moneda,
   OperacionClienteDto,
   ProveedorDetalleDto,
   ProveedorDisponibilidadDto,
   ProveedorDto,
   ProveedorServicioDto,
+  ServicioDisponibilidadDto,
   ServicioDto,
+  TarifarioCorrectivoDto,
+  TarifarioDisponibilidadDto,
+  TarifarioServicioDto,
   UbigeoDepartamentoDto,
   UbigeoDto,
   UbigeoProvinciaDto,
@@ -36,6 +47,9 @@ import type {
   UpdateOperacionInput,
   UpdateProveedorInput,
   UpdateProveedorServicioInput,
+  UpdateServicioInput,
+  UpdateTarifarioCorrectivoInput,
+  UpdateTarifarioServicioInput,
   UpdateUnidadDocumentoInput,
   UpdateUnidadInput,
 } from '@actio/shared';
@@ -293,6 +307,7 @@ export const api = {
   // Servicios y puente N:M Proveedor-Servicios
   listServicios(
     filters: {
+      q?: string;
       activo?: 'all' | 'true' | 'false';
       esTercerizable?: 'all' | 'true' | 'false';
       categoria?: 'all' | CategoriaServicio;
@@ -300,6 +315,7 @@ export const api = {
     signal?: AbortSignal,
   ): Promise<ServicioDto[]> {
     const params = new URLSearchParams();
+    if (filters.q?.trim()) params.set('q', filters.q.trim());
     if (filters.activo && filters.activo !== 'true') params.set('activo', filters.activo);
     if (filters.esTercerizable && filters.esTercerizable !== 'all') {
       params.set('esTercerizable', filters.esTercerizable);
@@ -309,6 +325,40 @@ export const api = {
     }
     const qs = params.toString();
     return requestJson<ServicioDto[]>(`/api/servicios${qs ? `?${qs}` : ''}`, { signal });
+  },
+
+  checkServicioDisponibilidad(
+    params: { codigo?: string; nombreServicio?: string; excludeId?: string },
+    signal?: AbortSignal,
+  ): Promise<ServicioDisponibilidadDto> {
+    const qs = new URLSearchParams();
+    if (params.codigo) qs.set('codigo', params.codigo);
+    if (params.nombreServicio) qs.set('nombreServicio', params.nombreServicio);
+    if (params.excludeId) qs.set('excludeId', params.excludeId);
+    return requestJson<ServicioDisponibilidadDto>(
+      `/api/servicios/disponibilidad?${qs.toString()}`,
+      { signal },
+    );
+  },
+
+  createServicio(input: CreateServicioInput): Promise<ServicioDto> {
+    return requestJson<ServicioDto>('/api/servicios', {
+      method: 'POST',
+      body: JSON.stringify(input),
+    });
+  },
+
+  updateServicio(idServicio: string, input: UpdateServicioInput): Promise<ServicioDto> {
+    return requestJson<ServicioDto>(`/api/servicios/${idServicio}`, {
+      method: 'PATCH',
+      body: JSON.stringify(input),
+    });
+  },
+
+  deleteServicio(idServicio: string): Promise<void> {
+    return requestJson<void>(`/api/servicios/${idServicio}`, {
+      method: 'DELETE',
+    });
   },
 
   createProveedorServicio(
@@ -420,6 +470,139 @@ export const api = {
 
   deleteUnidadDocumento(idDocumentoUnidad: string): Promise<void> {
     return requestJson<void>(`/api/unidad-documentos/${idDocumentoUnidad}`, {
+      method: 'DELETE',
+    });
+  },
+
+  // Submódulo 1.4 — Tarifarios Comerciales
+  checkTarifarioServicioDisponibilidad(
+    params: { codigo: string; excludeId?: string },
+    signal?: AbortSignal,
+  ): Promise<TarifarioDisponibilidadDto> {
+    const qs = new URLSearchParams({ codigo: params.codigo });
+    if (params.excludeId) qs.set('excludeId', params.excludeId);
+    return requestJson<TarifarioDisponibilidadDto>(
+      `/api/tarifarios/servicios/disponibilidad?${qs.toString()}`,
+      { signal },
+    );
+  },
+
+  listTarifarioServicios(
+    filters: {
+      q?: string;
+      modalidadServicio?: 'all' | ModalidadServicio;
+      modalidadOperativa?: 'all' | ModalidadOperativa;
+      moneda?: 'all' | Moneda;
+      activo?: 'all' | 'true' | 'false';
+    } = {},
+    signal?: AbortSignal,
+  ): Promise<TarifarioServicioDto[]> {
+    const params = new URLSearchParams();
+    if (filters.q?.trim()) params.set('q', filters.q.trim());
+    if (filters.modalidadServicio && filters.modalidadServicio !== 'all') {
+      params.set('modalidadServicio', filters.modalidadServicio);
+    }
+    if (filters.modalidadOperativa && filters.modalidadOperativa !== 'all') {
+      params.set('modalidadOperativa', filters.modalidadOperativa);
+    }
+    if (filters.moneda && filters.moneda !== 'all') {
+      params.set('moneda', filters.moneda);
+    }
+    if (filters.activo && filters.activo !== 'all') {
+      params.set('activo', filters.activo);
+    }
+    const qs = params.toString();
+    return requestJson<TarifarioServicioDto[]>(`/api/tarifarios/servicios${qs ? `?${qs}` : ''}`, {
+      signal,
+    });
+  },
+
+  createTarifarioServicio(input: CreateTarifarioServicioInput): Promise<TarifarioServicioDto> {
+    return requestJson<TarifarioServicioDto>('/api/tarifarios/servicios', {
+      method: 'POST',
+      body: JSON.stringify(input),
+    });
+  },
+
+  updateTarifarioServicio(
+    idTarifaServicio: string,
+    input: UpdateTarifarioServicioInput,
+  ): Promise<TarifarioServicioDto> {
+    return requestJson<TarifarioServicioDto>(`/api/tarifarios/servicios/${idTarifaServicio}`, {
+      method: 'PATCH',
+      body: JSON.stringify(input),
+    });
+  },
+
+  deleteTarifarioServicio(idTarifaServicio: string): Promise<void> {
+    return requestJson<void>(`/api/tarifarios/servicios/${idTarifaServicio}`, {
+      method: 'DELETE',
+    });
+  },
+
+  checkTarifarioCorrectivoDisponibilidad(
+    params: { codigo: string; excludeId?: string },
+    signal?: AbortSignal,
+  ): Promise<TarifarioDisponibilidadDto> {
+    const qs = new URLSearchParams({ codigo: params.codigo });
+    if (params.excludeId) qs.set('excludeId', params.excludeId);
+    return requestJson<TarifarioDisponibilidadDto>(
+      `/api/tarifarios/correctivos/disponibilidad?${qs.toString()}`,
+      { signal },
+    );
+  },
+
+  listTarifarioCorrectivos(
+    filters: {
+      q?: string;
+      categoria?: 'all' | CategoriaCorrectivo;
+      monedaCosto?: 'all' | Moneda;
+      activo?: 'all' | 'true' | 'false';
+    } = {},
+    signal?: AbortSignal,
+  ): Promise<TarifarioCorrectivoDto[]> {
+    const params = new URLSearchParams();
+    if (filters.q?.trim()) params.set('q', filters.q.trim());
+    if (filters.categoria && filters.categoria !== 'all') {
+      params.set('categoria', filters.categoria);
+    }
+    if (filters.monedaCosto && filters.monedaCosto !== 'all') {
+      params.set('monedaCosto', filters.monedaCosto);
+    }
+    if (filters.activo && filters.activo !== 'all') {
+      params.set('activo', filters.activo);
+    }
+    const qs = params.toString();
+    return requestJson<TarifarioCorrectivoDto[]>(
+      `/api/tarifarios/correctivos${qs ? `?${qs}` : ''}`,
+      { signal },
+    );
+  },
+
+  createTarifarioCorrectivo(
+    input: CreateTarifarioCorrectivoInput,
+  ): Promise<TarifarioCorrectivoDto> {
+    return requestJson<TarifarioCorrectivoDto>('/api/tarifarios/correctivos', {
+      method: 'POST',
+      body: JSON.stringify(input),
+    });
+  },
+
+  updateTarifarioCorrectivo(
+    idTarifaCorrectivo: string,
+    input: UpdateTarifarioCorrectivoInput,
+  ): Promise<TarifarioCorrectivoDto> {
+    return requestJson<TarifarioCorrectivoDto>(
+      `/api/tarifarios/correctivos/${idTarifaCorrectivo}`,
+      {
+        method: 'PATCH',
+        body: JSON.stringify(input),
+      },
+    );
+  },
+
+  deleteTarifarioCorrectivo(idTarifaCorrectivo: string): Promise<void> {
+    return requestJson<void>(`/api/tarifarios/correctivos/${idTarifaCorrectivo}`, {
       method: 'DELETE',
     });
   },

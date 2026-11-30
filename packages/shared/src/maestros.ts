@@ -440,6 +440,10 @@ export interface ServicioDto {
   esTercerizable: boolean;
   descripcion: string | null;
   activo: boolean;
+  totalProveedores?: number;
+  totalTarifas?: number;
+  creadoEn?: string;
+  actualizadoEn?: string;
 }
 
 export interface ProveedorServicioDto {
@@ -473,3 +477,151 @@ export interface UpdateProveedorServicioInput {
   observaciones?: string | null;
   activo?: boolean;
 }
+
+// ============================================================================
+// Submódulo 1.4 — Catálogo Maestro de Servicios y Tarifarios Comerciales
+// ============================================================================
+
+export const MODALIDADES_SERVICIO = ['REGULAR', 'SPOT'] as const;
+export type ModalidadServicio = (typeof MODALIDADES_SERVICIO)[number];
+
+export const MODALIDAD_SERVICIO_LABELS: Record<ModalidadServicio, string> = {
+  REGULAR: 'Regular',
+  SPOT: 'Spot',
+};
+
+export const MODALIDADES_OPERATIVA = ['MAQUINA_SECA', 'TODO_COSTO'] as const;
+export type ModalidadOperativa = (typeof MODALIDADES_OPERATIVA)[number];
+
+export const MODALIDAD_OPERATIVA_LABELS: Record<ModalidadOperativa, string> = {
+  MAQUINA_SECA: 'Máquina Seca',
+  TODO_COSTO: 'Todo Costo',
+};
+
+export const UNIDADES_COBRO_TARIFA = ['MENSUAL', 'DIARIO', 'RUTA'] as const;
+export type UnidadCobroTarifa = (typeof UNIDADES_COBRO_TARIFA)[number];
+
+export const UNIDAD_COBRO_TARIFA_LABELS: Record<UnidadCobroTarifa, string> = {
+  MENSUAL: 'Mensual',
+  DIARIO: 'Diario',
+  RUTA: 'Por ruta',
+};
+
+export const ESTADOS_VIGENCIA_TARIFA = ['VIGENTE', 'PROGRAMADA', 'VENCIDA'] as const;
+export type EstadoVigenciaTarifa = (typeof ESTADOS_VIGENCIA_TARIFA)[number];
+
+export const ESTADO_VIGENCIA_TARIFA_LABELS: Record<EstadoVigenciaTarifa, string> = {
+  VIGENTE: 'Vigente',
+  PROGRAMADA: 'Programada',
+  VENCIDA: 'Vencida',
+};
+
+export const CATEGORIAS_CORRECTIVO = ['IMPLEMENTO', 'REPARACION', 'ADICIONAL'] as const;
+export type CategoriaCorrectivo = (typeof CATEGORIAS_CORRECTIVO)[number];
+
+export const CATEGORIA_CORRECTIVO_LABELS: Record<CategoriaCorrectivo, string> = {
+  IMPLEMENTO: 'Implemento',
+  REPARACION: 'Reparación',
+  ADICIONAL: 'Adicional',
+};
+
+export interface ServicioDisponibilidadDto {
+  codigoDisponible: boolean;
+  nombreDisponible: boolean;
+}
+
+export interface CreateServicioInput {
+  codigo: string;
+  nombreServicio: string;
+  categoria?: CategoriaServicio;
+  unidadMedida?: UnidadMedida;
+  vinculoUnidad?: VinculoUnidad;
+  requiereKm?: boolean;
+  aplicaModalidad?: boolean;
+  esTercerizable?: boolean;
+  descripcion?: string | null;
+  activo?: boolean;
+}
+
+export type UpdateServicioInput = Partial<CreateServicioInput>;
+
+export interface TarifarioDisponibilidadDto {
+  codigoDisponible: boolean;
+}
+
+export interface TarifarioServicioResumenServicioDto {
+  idServicio: string;
+  codigo: string;
+  nombreServicio: string;
+}
+
+export interface TarifarioServicioDto {
+  idTarifaServicio: string;
+  codigo: string;
+  idServicio: string | null;
+  servicio: TarifarioServicioResumenServicioDto | null;
+  tipoUnidad: string;
+  modalidadServicio: ModalidadServicio;
+  modalidadOperativa: ModalidadOperativa;
+  unidadCobro: UnidadCobroTarifa;
+  ciudadRuta: string;
+  kmIncluido: number | null;
+  moneda: 'PEN' | 'USD';
+  tarifaBase: string;
+  tarifaKmAdicional: string | null;
+  vigenteDesde: string;
+  vigenteHasta: string | null;
+  observaciones: string | null;
+  activo: boolean;
+  estadoVigencia: EstadoVigenciaTarifa;
+  creadoEn: string;
+  actualizadoEn: string;
+}
+
+export interface CreateTarifarioServicioInput {
+  codigo: string;
+  idServicio?: string | null;
+  tipoUnidad: string;
+  modalidadServicio: ModalidadServicio;
+  modalidadOperativa: ModalidadOperativa;
+  unidadCobro: UnidadCobroTarifa;
+  ciudadRuta: string;
+  kmIncluido?: number | null;
+  moneda: 'PEN' | 'USD';
+  tarifaBase: number | string;
+  tarifaKmAdicional?: number | string | null;
+  vigenteDesde: string;
+  vigenteHasta?: string | null;
+  observaciones?: string | null;
+  activo?: boolean;
+}
+
+export type UpdateTarifarioServicioInput = Partial<CreateTarifarioServicioInput>;
+
+export interface TarifarioCorrectivoDto {
+  idTarifaCorrectivo: string;
+  codigo: string;
+  categoria: CategoriaCorrectivo;
+  descripcion: string;
+  monedaCosto: 'PEN' | 'USD';
+  costoReferencial: string;
+  margenMarkupPct: string;
+  precioReferencialVenta: string;
+  observaciones: string | null;
+  activo: boolean;
+  creadoEn: string;
+  actualizadoEn: string;
+}
+
+export interface CreateTarifarioCorrectivoInput {
+  codigo: string;
+  categoria: CategoriaCorrectivo;
+  descripcion: string;
+  monedaCosto: 'PEN' | 'USD';
+  costoReferencial: number | string;
+  margenMarkupPct: number | string;
+  observaciones?: string | null;
+  activo?: boolean;
+}
+
+export type UpdateTarifarioCorrectivoInput = Partial<CreateTarifarioCorrectivoInput>;

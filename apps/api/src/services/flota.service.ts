@@ -37,6 +37,12 @@ export function mapServicio(s: {
   esTercerizable: boolean;
   descripcion: string | null;
   activo: boolean;
+  creadoEn?: Date;
+  actualizadoEn?: Date;
+  _count?: {
+    proveedores?: number;
+    tarifarios?: number;
+  };
 }): ServicioDto {
   return {
     idServicio: s.idServicio,
@@ -50,6 +56,14 @@ export function mapServicio(s: {
     esTercerizable: s.esTercerizable,
     descripcion: s.descripcion,
     activo: s.activo,
+    ...(s._count !== undefined
+      ? {
+          totalProveedores: s._count.proveedores ?? 0,
+          totalTarifas: s._count.tarifarios ?? 0,
+        }
+      : {}),
+    ...(s.creadoEn ? { creadoEn: s.creadoEn.toISOString() } : {}),
+    ...(s.actualizadoEn ? { actualizadoEn: s.actualizadoEn.toISOString() } : {}),
   };
 }
 
@@ -573,11 +587,20 @@ export const flotaService = {
   },
 
   async listServicios(filters: {
+    q?: string;
     activo?: boolean;
     esTercerizable?: boolean;
     categoria?: CategoriaServicio;
   }): Promise<ServicioDto[]> {
     const where: Prisma.ServicioWhereInput = {};
+    if (filters.q) {
+      const qEscaped = escapeLikeQuery(filters.q);
+      where.OR = [
+        { codigo: { contains: qEscaped, mode: 'insensitive' } },
+        { nombreServicio: { contains: qEscaped, mode: 'insensitive' } },
+        { descripcion: { contains: qEscaped, mode: 'insensitive' } },
+      ];
+    }
     if (filters.activo !== undefined) {
       where.activo = filters.activo;
     }
@@ -590,6 +613,14 @@ export const flotaService = {
 
     const rows = await prisma.servicio.findMany({
       where,
+      include: {
+        _count: {
+          select: {
+            proveedores: { where: { eliminadoEn: null } },
+            tarifarios: { where: { eliminadoEn: null } },
+          },
+        },
+      },
       orderBy: [{ categoria: 'asc' }, { nombreServicio: 'asc' }],
     });
 
