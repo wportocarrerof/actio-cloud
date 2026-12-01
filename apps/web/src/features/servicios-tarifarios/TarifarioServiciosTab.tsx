@@ -12,6 +12,7 @@ import {
   type TarifarioServicioDto,
 } from '@actio/shared';
 import { useId, useMemo, useState } from 'react';
+import { formatDateDisplay } from '../../lib/dates';
 
 type SortColumn = 'codigo' | 'unidad' | 'tarifa' | 'vigencia' | 'activo';
 type SortDirection = 'ascending' | 'descending';
@@ -353,7 +354,8 @@ export function TarifarioServiciosTab({
                         {ESTADO_VIGENCIA_TARIFA_LABELS[t.estadoVigencia]}
                       </span>
                       <span className="cell-sub mono">
-                        {t.vigenteDesde} {t.vigenteHasta ? `→ ${t.vigenteHasta}` : '→ Indef.'}
+                        {formatDateDisplay(t.vigenteDesde)}{' '}
+                        {t.vigenteHasta ? `→ ${formatDateDisplay(t.vigenteHasta)}` : '→ Indef.'}
                       </span>
                     </div>
                   </td>

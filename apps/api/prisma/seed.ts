@@ -3,9 +3,11 @@ import { readFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
+  CanalOrigenCotizacionEnum,
   CategoriaCorrectivoEnum,
   CategoriaServicioEnum,
   CombustibleEnum,
+  EstadoCotizacionEnum,
   EstadoUnidadEnum,
   EstadoValorizacionEnum,
   ModalidadOperativaEnum,
@@ -99,6 +101,33 @@ async function main(): Promise<void> {
   }
 
   const adminId = usuariosMap.get(RolUsuarioEnum.ADMINISTRACION) ?? null;
+
+  // 2.5 Configuración de la Empresa Emisora (idempotente — registro único activo)
+  const existingEmpresa = await prisma.empresaConfiguracion.findFirst({
+    where: { eliminadoEn: null },
+  });
+  if (!existingEmpresa) {
+    await prisma.empresaConfiguracion.create({
+      data: {
+        ruc: '20609398974',
+        razonSocial: 'ACTIO PERÚ C&M E.I.R.L.',
+        nombreComercial: 'ACTIO PERÚ',
+        coberturaTexto: 'Arequipa, Lima y operaciones a nivel nacional',
+        correoFacturacion: 'informes@actioperu.com',
+        telefono: '(+51) 993 403 610',
+        sitioWeb: 'https://actioperu.com/',
+        direccion: 'Juan Manuel Polar 513 M.M.',
+        ubigeoDistInei: '040109', // Arequipa / Arequipa / Mariano Melgar
+        codigoPostal: '04002',
+        cuentaDetraccionBn: null,
+        condicionesCotizacion:
+          'Incluye monitoreo GPS, SOAT vigente, póliza de seguro y mantenimiento preventivo cada 5,000 km. No incluye correctivos, siniestros ni desgastes prematuros imputables a la operación.',
+        pieDocumento: 'Área Comercial — Documento emitido desde Actio Cloud',
+        idCreadoPor: adminId,
+        idActualizadoPor: adminId,
+      },
+    });
+  }
 
   // 3. Servicios maestros (catálogo único con reglas de comportamiento)
   const catalogoServicios = [
@@ -332,7 +361,7 @@ async function main(): Promise<void> {
     direccion: 'Av. Ejército 710, Arequipa',
   });
 
-  await upsertCliente({
+  const clienteSpot = await upsertCliente({
     rucDni: '20609876543',
     codigoPrefijo: 'SPOT',
     ubigeoDistInei: '040126',
@@ -392,7 +421,7 @@ async function main(): Promise<void> {
     requiereFirmaVal: false,
   });
 
-  await upsertOperacion({
+  const opSdlaSur = await upsertOperacion({
     idCliente: clienteSdla.idCliente,
     ubigeoDistInei: '040101',
     nombreOperacion: 'OPERACION SUR',
@@ -818,19 +847,21 @@ async function main(): Promise<void> {
     },
   ];
 
+  const tarifariosPorCodigo = new Map<string, string>();
   for (const tar of tarifarioServiciosSeed) {
     const existing = await prisma.tarifarioServicio.findFirst({
       where: { codigo: tar.codigo, eliminadoEn: null },
     });
-    if (!existing) {
-      await prisma.tarifarioServicio.create({
+    const record =
+      existing ??
+      (await prisma.tarifarioServicio.create({
         data: {
           ...tar,
           idCreadoPor: adminId,
           idActualizadoPor: adminId,
         },
-      });
-    }
+      }));
+    tarifariosPorCodigo.set(tar.codigo, record.idTarifaServicio);
   }
 
   const tarifarioCorrectivosSeed = [
@@ -896,6 +927,188 @@ async function main(): Promise<void> {
     }
   }
 
+  // 6.8. Cotizaciones Comerciales semilla (Módulo 2 — Planes Regulares y Spot, PEN y USD)
+  const comercialId = usuariosMap.get(RolUsuarioEnum.COMERCIAL) ?? adminId;
+
+  const cotizacionG4sCode = '2026-G4S-COT-0001';
+  let cotG4s = await prisma.cotizacion.findFirst({
+    where: { codigoCotizacion: cotizacionG4sCode, eliminadoEn: null },
+  });
+  if (!cotG4s) {
+    cotG4s = await prisma.cotizacion.create({
+      data: {
+        codigoCotizacion: cotizacionG4sCode,
+        idCliente: clienteG4s.idCliente,
+        idOperacion: opG4sTalma.idOperacion,
+        atencionNombre: 'Coordinación Operaciones G4S — Talma Lima',
+        canalOrigen: CanalOrigenCotizacionEnum.CORREO,
+        modalidadServicio: ModalidadServicioEnum.REGULAR,
+        modalidadOperativa: ModalidadOperativaEnum.MAQUINA_SECA,
+        moneda: MonedaEnum.USD,
+        estado: EstadoCotizacionEnum.APROBADA,
+        fechaEmision: new Date('2026-10-15'),
+        fechaVigencia: new Date('2026-10-30'),
+        fechaAprobacion: new Date('2026-10-20'),
+        periodoServicio: 'NOVIEMBRE 2026 A ABRIL 2027 — SEDE TALMA LIMA',
+        condicionesPago:
+          'Emisión de OC al iniciar el servicio. Plazo de aprobación de valorización: 48 h. Crédito 30 días. Precios no incluyen IGV.',
+        diasCredito: 30,
+        subtotalEstimado: '4400.00',
+        igvEstimado: '792.00',
+        totalEstimado: '5192.00',
+        observaciones: 'Acuerdo marco para 2 camionetas Pickup 4x4 homologadas para aeropuerto.',
+        idCreadoPor: comercialId,
+        idActualizadoPor: comercialId,
+        items: {
+          create: [
+            {
+              orden: 1,
+              idTarifaServicio: tarifariosPorCodigo.get('TAR-REG-PKP-AQP') ?? null,
+              idServicio: serviciosPorCodigo.get('ALQ-REG') ?? null,
+              idProveedorAsignado: provFlota.idProveedor,
+              tipoUnidad: 'Camioneta Pickup',
+              descripcion: 'Alquiler mensual Toyota Hilux 4x4 — Máquina Seca (4,500 km libres)',
+              cantidadUnidades: 2,
+              cantidadPeriodos: '1.00',
+              unidadCobro: UnidadCobroTarifaEnum.MENSUAL,
+              tarifaPactada: '2200.00',
+              kmLibreIncluido: 4500,
+              tarifaKmExcedente: '0.4500',
+              tarifaProveedorPactada: '1750.00',
+              rutaOSede: 'Lima / Callao — Talma',
+              subtotalLinea: '4400.00',
+              idCreadoPor: comercialId,
+              idActualizadoPor: comercialId,
+            },
+          ],
+        },
+      },
+    });
+  }
+
+  const cotizacionSdlaCode = '2026-SDLA-COT-0001';
+  const existingCotSdla = await prisma.cotizacion.findFirst({
+    where: { codigoCotizacion: cotizacionSdlaCode, eliminadoEn: null },
+  });
+  if (!existingCotSdla) {
+    await prisma.cotizacion.create({
+      data: {
+        codigoCotizacion: cotizacionSdlaCode,
+        idCliente: clienteSdla.idCliente,
+        idOperacion: opSdlaSur.idOperacion,
+        atencionNombre: 'Srta. Fiorella Peña — Adm. Senior de Contratos',
+        canalOrigen: CanalOrigenCotizacionEnum.WHATSAPP,
+        modalidadServicio: ModalidadServicioEnum.REGULAR,
+        modalidadOperativa: ModalidadOperativaEnum.TODO_COSTO,
+        moneda: MonedaEnum.PEN,
+        estado: EstadoCotizacionEnum.ENVIADA,
+        fechaEmision: new Date('2026-11-20'),
+        fechaVigencia: new Date('2026-12-15'),
+        periodoServicio: 'DICIEMBRE 2026 A MAYO 2027 — OPERACIÓN SUR AREQUIPA',
+        condicionesPago:
+          'Emisión de OS al iniciar. Aprobación de valorización en 48 h culminado el mes. Crédito 30 días rígido. Tarifa en PEN no incluye IGV.',
+        diasCredito: 30,
+        subtotalEstimado: '17260.00',
+        igvEstimado: '3106.80',
+        totalEstimado: '20366.80',
+        observaciones: 'Incluye unidad 4x4 full equipo más paquete de conductor relevo y viáticos.',
+        idCreadoPor: comercialId,
+        idActualizadoPor: comercialId,
+        items: {
+          create: [
+            {
+              orden: 1,
+              idServicio: serviciosPorCodigo.get('ALQ-REG') ?? null,
+              idProveedorAsignado: provFlota.idProveedor,
+              tipoUnidad: 'Camioneta Pickup',
+              descripcion: 'Alquiler de Unidad Toyota Hilux 4x4 2026 — 5,000 km mensuales',
+              cantidadUnidades: 1,
+              cantidadPeriodos: '1.00',
+              unidadCobro: UnidadCobroTarifaEnum.MENSUAL,
+              tarifaPactada: '7200.00',
+              kmLibreIncluido: 5000,
+              tarifaKmExcedente: '1.2000',
+              tarifaProveedorPactada: '5600.00',
+              rutaOSede: 'Arequipa — Operación Sur',
+              subtotalLinea: '7200.00',
+              idCreadoPor: comercialId,
+              idActualizadoPor: comercialId,
+            },
+            {
+              orden: 2,
+              idServicio: serviciosPorCodigo.get('TRANS-PERS') ?? null,
+              tipoUnidad: 'Camioneta Pickup',
+              descripcion: 'Conductor relevo + hospedaje + alimentación + combustible (hasta 3,000 km)',
+              cantidadUnidades: 1,
+              cantidadPeriodos: '1.00',
+              unidadCobro: UnidadCobroTarifaEnum.MENSUAL,
+              tarifaPactada: '10060.00',
+              kmLibreIncluido: 3000,
+              tarifaKmExcedente: '1.2000',
+              tarifaProveedorPactada: '7900.00',
+              rutaOSede: 'Arequipa — Operación Sur',
+              subtotalLinea: '10060.00',
+              idCreadoPor: comercialId,
+              idActualizadoPor: comercialId,
+            },
+          ],
+        },
+      },
+    });
+  }
+
+  const cotizacionSpotCode = '2026-SPOT-COT-0001';
+  const existingCotSpot = await prisma.cotizacion.findFirst({
+    where: { codigoCotizacion: cotizacionSpotCode, eliminadoEn: null },
+  });
+  if (!existingCotSpot) {
+    await prisma.cotizacion.create({
+      data: {
+        codigoCotizacion: cotizacionSpotCode,
+        idCliente: clienteSpot.idCliente,
+        atencionNombre: 'Ing. Carlos Paredes — Solicitud Portal Web',
+        canalOrigen: CanalOrigenCotizacionEnum.WEB,
+        modalidadServicio: ModalidadServicioEnum.SPOT,
+        modalidadOperativa: ModalidadOperativaEnum.TODO_COSTO,
+        moneda: MonedaEnum.PEN,
+        estado: EstadoCotizacionEnum.BORRADOR,
+        fechaEmision: new Date('2026-11-29'),
+        fechaVigencia: new Date('2026-12-06'),
+        periodoServicio: 'DEL 02 AL 04 DE DICIEMBRE 2026 (3 DÍAS) — RUTA MATARANI',
+        condicionesPago: 'Pago 50% adelanto para reserva de unidad y 50% contra conformidad.',
+        diasCredito: 0,
+        subtotalEstimado: '1860.00',
+        igvEstimado: '334.80',
+        totalEstimado: '2194.80',
+        observaciones: 'Solicitud ingresada por formulario web para visita técnica en puerto.',
+        idCreadoPor: comercialId,
+        idActualizadoPor: comercialId,
+        items: {
+          create: [
+            {
+              orden: 1,
+              idTarifaServicio: tarifariosPorCodigo.get('TAR-SPOT-VAN-AQP') ?? null,
+              idServicio: serviciosPorCodigo.get('ALQ-SPOT') ?? null,
+              tipoUnidad: 'Van',
+              descripcion: 'Servicio Spot Van con conductor — Ruta Arequipa / Matarani (3 días)',
+              cantidadUnidades: 1,
+              cantidadPeriodos: '3.00',
+              unidadCobro: UnidadCobroTarifaEnum.DIARIO,
+              tarifaPactada: '620.00',
+              kmLibreIncluido: 250,
+              tarifaKmExcedente: '2.2000',
+              tarifaProveedorPactada: '450.00',
+              rutaOSede: 'Arequipa - Matarani / Mollendo',
+              subtotalLinea: '1860.00',
+              idCreadoPor: comercialId,
+              idActualizadoPor: comercialId,
+            },
+          ],
+        },
+      },
+    });
+  }
+
   // 7. Valorización de ejemplo (USD, IGV 18%, con ítem cobrable y unidad retén asumida por Actio)
   const codigoDemo = '2026-VAL01-G4S';
   const existingVal = await prisma.valorizacion.findFirst({
@@ -910,6 +1123,7 @@ async function main(): Promise<void> {
       data: {
         codigoValorizacion: codigoDemo,
         idOperacion: opG4sTalma.idOperacion,
+        idCotizacion: cotG4s.idCotizacion,
         periodoInicio: new Date('2026-10-29'),
         periodoFin: new Date('2026-11-28'),
         tipoValorizacion: TipoValorizacionEnum.REG,

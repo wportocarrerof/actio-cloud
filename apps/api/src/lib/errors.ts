@@ -68,6 +68,13 @@ function mapPrismaError(error: Prisma.PrismaClientKnownRequestError): AppError |
         'Ya existe un proveedor activo con ese RUC/DNI.',
       );
     }
+    if (target.includes('cuentas_bancarias_empresa')) {
+      return new AppError(
+        409,
+        'DUPLICATE_NUMERO_CUENTA',
+        'Ya existe una cuenta bancaria activa con ese número para la empresa.',
+      );
+    }
     if (target.includes('cuentas_bancarias') || target.includes('numero_cuenta')) {
       return new AppError(
         409,
@@ -108,6 +115,13 @@ function mapPrismaError(error: Prisma.PrismaClientKnownRequestError): AppError |
         409,
         'DUPLICATE_SERVICIO',
         'Ya existe un servicio activo con ese código o nombre.',
+      );
+    }
+    if (target.includes('codigo_cotizacion') || target.includes('cotizaciones')) {
+      return new AppError(
+        409,
+        'DUPLICATE_CODIGO_COTIZACION',
+        'Ya existe una cotización activa con ese código.',
       );
     }
 

@@ -6,6 +6,8 @@ import { loadEnv, type Env } from './config/env.js';
 import { registerErrorHandler } from './lib/errors.js';
 import { rawPrisma } from './lib/prisma.js';
 import { clientesRoutes } from './routes/clientes.js';
+import { cotizacionesRoutes } from './routes/cotizaciones.js';
+import { empresaRoutes } from './routes/empresa.js';
 import { flotaRoutes } from './routes/flota.js';
 import { healthRoutes } from './routes/health.js';
 import { proveedoresRoutes } from './routes/proveedores.js';
@@ -72,6 +74,8 @@ export async function buildApp(options: BuildAppOptions = {}): Promise<FastifyIn
   await app.register(flotaRoutes, { env });
   await app.register(serviciosRoutes, { env });
   await app.register(tarifariosRoutes, { env });
+  await app.register(cotizacionesRoutes, { env });
+  await app.register(empresaRoutes, { env });
 
   app.addHook('onClose', async () => {
     await rawPrisma.$disconnect();

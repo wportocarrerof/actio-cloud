@@ -1,5 +1,7 @@
 import type {
   ApiErrorResponse,
+  CambiarEstadoCotizacionInput,
+  CanalOrigenCotizacion,
   CategoriaCorrectivo,
   CategoriaServicio,
   ClienteDetalleDto,
@@ -7,8 +9,14 @@ import type {
   ClienteDto,
   Combustible,
   ContactoClienteDto,
+  CotizacionDetalleDto,
+  CotizacionDisponibilidadDto,
+  CotizacionDto,
   CreateClienteInput,
   CreateContactoInput,
+  CreateCotizacionInput,
+  CreateCotizacionItemInput,
+  CreateCuentaBancariaEmpresaInput,
   CreateCuentaBancariaInput,
   CreateOperacionInput,
   CreateProveedorInput,
@@ -18,7 +26,10 @@ import type {
   CreateTarifarioServicioInput,
   CreateUnidadDocumentoInput,
   CreateUnidadInput,
+  CuentaBancariaEmpresaDto,
   CuentaBancariaProveedorDto,
+  EmpresaConfiguracionDto,
+  EstadoCotizacion,
   EstadoUnidad,
   HealthResponse,
   ModalidadOperativa,
@@ -43,7 +54,11 @@ import type {
   UnidadDto,
   UpdateClienteInput,
   UpdateContactoInput,
+  UpdateCotizacionInput,
+  UpdateCotizacionItemInput,
+  UpdateCuentaBancariaEmpresaInput,
   UpdateCuentaBancariaInput,
+  UpdateEmpresaConfiguracionInput,
   UpdateOperacionInput,
   UpdateProveedorInput,
   UpdateProveedorServicioInput,
@@ -52,6 +67,7 @@ import type {
   UpdateTarifarioServicioInput,
   UpdateUnidadDocumentoInput,
   UpdateUnidadInput,
+  UploadEmpresaLogoInput,
 } from '@actio/shared';
 
 export class ApiClientError extends Error {
@@ -603,6 +619,175 @@ export const api = {
 
   deleteTarifarioCorrectivo(idTarifaCorrectivo: string): Promise<void> {
     return requestJson<void>(`/api/tarifarios/correctivos/${idTarifaCorrectivo}`, {
+      method: 'DELETE',
+    });
+  },
+
+  // Módulo 2 — Gestión de Cotizaciones (Planes Regulares y Spot)
+  checkCotizacionDisponibilidad(
+    params: { codigoCotizacion: string; excludeId?: string },
+    signal?: AbortSignal,
+  ): Promise<CotizacionDisponibilidadDto> {
+    const qs = new URLSearchParams({ codigoCotizacion: params.codigoCotizacion });
+    if (params.excludeId) qs.set('excludeId', params.excludeId);
+    return requestJson<CotizacionDisponibilidadDto>(
+      `/api/cotizaciones/disponibilidad?${qs.toString()}`,
+      { signal },
+    );
+  },
+
+  listCotizaciones(
+    filters: {
+      q?: string;
+      estado?: 'all' | EstadoCotizacion;
+      canalOrigen?: 'all' | CanalOrigenCotizacion;
+      modalidadServicio?: 'all' | ModalidadServicio;
+      modalidadOperativa?: 'all' | ModalidadOperativa;
+      moneda?: 'all' | Moneda;
+      idCliente?: string;
+    } = {},
+    signal?: AbortSignal,
+  ): Promise<CotizacionDto[]> {
+    const params = new URLSearchParams();
+    if (filters.q?.trim()) params.set('q', filters.q.trim());
+    if (filters.estado && filters.estado !== 'all') params.set('estado', filters.estado);
+    if (filters.canalOrigen && filters.canalOrigen !== 'all') {
+      params.set('canalOrigen', filters.canalOrigen);
+    }
+    if (filters.modalidadServicio && filters.modalidadServicio !== 'all') {
+      params.set('modalidadServicio', filters.modalidadServicio);
+    }
+    if (filters.modalidadOperativa && filters.modalidadOperativa !== 'all') {
+      params.set('modalidadOperativa', filters.modalidadOperativa);
+    }
+    if (filters.moneda && filters.moneda !== 'all') params.set('moneda', filters.moneda);
+    if (filters.idCliente) params.set('idCliente', filters.idCliente);
+    const qs = params.toString();
+    return requestJson<CotizacionDto[]>(`/api/cotizaciones${qs ? `?${qs}` : ''}`, { signal });
+  },
+
+  getCotizacionDetalle(idCotizacion: string, signal?: AbortSignal): Promise<CotizacionDetalleDto> {
+    return requestJson<CotizacionDetalleDto>(`/api/cotizaciones/${idCotizacion}`, { signal });
+  },
+
+  createCotizacion(input: CreateCotizacionInput): Promise<CotizacionDetalleDto> {
+    return requestJson<CotizacionDetalleDto>('/api/cotizaciones', {
+      method: 'POST',
+      body: JSON.stringify(input),
+    });
+  },
+
+  updateCotizacion(
+    idCotizacion: string,
+    input: UpdateCotizacionInput,
+  ): Promise<CotizacionDetalleDto> {
+    return requestJson<CotizacionDetalleDto>(`/api/cotizaciones/${idCotizacion}`, {
+      method: 'PATCH',
+      body: JSON.stringify(input),
+    });
+  },
+
+  cambiarEstadoCotizacion(
+    idCotizacion: string,
+    input: CambiarEstadoCotizacionInput,
+  ): Promise<CotizacionDetalleDto> {
+    return requestJson<CotizacionDetalleDto>(`/api/cotizaciones/${idCotizacion}/estado`, {
+      method: 'POST',
+      body: JSON.stringify(input),
+    });
+  },
+
+  duplicarCotizacion(idCotizacion: string): Promise<CotizacionDetalleDto> {
+    return requestJson<CotizacionDetalleDto>(`/api/cotizaciones/${idCotizacion}/duplicar`, {
+      method: 'POST',
+    });
+  },
+
+  deleteCotizacion(idCotizacion: string): Promise<void> {
+    return requestJson<void>(`/api/cotizaciones/${idCotizacion}`, {
+      method: 'DELETE',
+    });
+  },
+
+  createCotizacionItem(
+    idCotizacion: string,
+    input: CreateCotizacionItemInput,
+  ): Promise<CotizacionDetalleDto> {
+    return requestJson<CotizacionDetalleDto>(`/api/cotizaciones/${idCotizacion}/items`, {
+      method: 'POST',
+      body: JSON.stringify(input),
+    });
+  },
+
+  updateCotizacionItem(
+    idCotizacionItem: string,
+    input: UpdateCotizacionItemInput,
+  ): Promise<CotizacionDetalleDto> {
+    return requestJson<CotizacionDetalleDto>(`/api/cotizacion-items/${idCotizacionItem}`, {
+      method: 'PATCH',
+      body: JSON.stringify(input),
+    });
+  },
+
+  deleteCotizacionItem(idCotizacionItem: string): Promise<CotizacionDetalleDto> {
+    return requestJson<CotizacionDetalleDto>(`/api/cotizacion-items/${idCotizacionItem}`, {
+      method: 'DELETE',
+    });
+  },
+
+  // Empresa Emisora (Configuración de documentos, logo y cuentas)
+  getEmpresa(signal?: AbortSignal): Promise<EmpresaConfiguracionDto> {
+    return requestJson<EmpresaConfiguracionDto>('/api/empresa', { signal });
+  },
+
+  updateEmpresa(input: UpdateEmpresaConfiguracionInput): Promise<EmpresaConfiguracionDto> {
+    return requestJson<EmpresaConfiguracionDto>('/api/empresa', {
+      method: 'PUT',
+      body: JSON.stringify(input),
+    });
+  },
+
+  uploadEmpresaLogo(input: UploadEmpresaLogoInput): Promise<EmpresaConfiguracionDto> {
+    return requestJson<EmpresaConfiguracionDto>('/api/empresa/logo', {
+      method: 'PUT',
+      body: JSON.stringify(input),
+    });
+  },
+
+  deleteEmpresaLogo(): Promise<EmpresaConfiguracionDto> {
+    return requestJson<EmpresaConfiguracionDto>('/api/empresa/logo', {
+      method: 'DELETE',
+    });
+  },
+
+  listCuentasEmpresa(signal?: AbortSignal): Promise<CuentaBancariaEmpresaDto[]> {
+    return requestJson<CuentaBancariaEmpresaDto[]>('/api/empresa/cuentas', { signal });
+  },
+
+  createCuentaEmpresa(
+    input: CreateCuentaBancariaEmpresaInput,
+  ): Promise<CuentaBancariaEmpresaDto> {
+    return requestJson<CuentaBancariaEmpresaDto>('/api/empresa/cuentas', {
+      method: 'POST',
+      body: JSON.stringify(input),
+    });
+  },
+
+  updateCuentaEmpresa(
+    idCuentaBancariaEmpresa: string,
+    input: UpdateCuentaBancariaEmpresaInput,
+  ): Promise<CuentaBancariaEmpresaDto> {
+    return requestJson<CuentaBancariaEmpresaDto>(
+      `/api/empresa/cuentas/${idCuentaBancariaEmpresa}`,
+      {
+        method: 'PATCH',
+        body: JSON.stringify(input),
+      },
+    );
+  },
+
+  deleteCuentaEmpresa(idCuentaBancariaEmpresa: string): Promise<void> {
+    return requestJson<void>(`/api/empresa/cuentas/${idCuentaBancariaEmpresa}`, {
       method: 'DELETE',
     });
   },

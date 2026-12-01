@@ -8,6 +8,7 @@ import {
   type UnidadDocumentoDto,
 } from '@actio/shared';
 import { useId, useMemo, useState } from 'react';
+import { formatDateDisplay } from '../../lib/dates';
 
 type VigenciaFiltro = 'ALL' | 'VENCIDO' | 'POR_VENCER' | 'VIGENTE';
 
@@ -25,13 +26,6 @@ interface UnidadDetailViewProps {
 }
 
 const numberFormatter = new Intl.NumberFormat('es-PE');
-
-function formatFechaDisplay(isoDate: string | null): string {
-  if (!isoDate) return '—';
-  const [y, m, d] = isoDate.split('-');
-  if (!y || !m || !d) return isoDate;
-  return `${d}/${m}/${y}`;
-}
 
 function formatDiasTexto(estado: EstadoVigenciaDocumento, dias: number | null): string | null {
   if (dias === null) return null;
@@ -302,10 +296,10 @@ export function UnidadDetailView({
                             </td>
                             <td>
                               <div className="contact-lines">
-                                <span>Vence: {formatFechaDisplay(doc.fechaVencimiento)}</span>
+                                <span>Vence: {formatDateDisplay(doc.fechaVencimiento)}</span>
                                 {doc.fechaEmision ? (
                                   <span className="cell-sub">
-                                    Emisión: {formatFechaDisplay(doc.fechaEmision)}
+                                    Emisión: {formatDateDisplay(doc.fechaEmision)}
                                   </span>
                                 ) : null}
                               </div>
