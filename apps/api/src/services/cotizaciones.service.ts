@@ -381,23 +381,23 @@ async function generateCodigoCotizacion(
     .slice(0, 12);
   const prefix = `${year}-${safePrefijo || 'ACT'}-COT-`;
 
-  const existing = await tx.cotizacion.findMany({
-    where: {
-      codigoCotizacion: { startsWith: prefix },
-    },
-    select: { codigoCotizacion: true },
-  });
+  // Serializa concurrentemente solo las cotizaciones del mismo año y prefijo
+  await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${prefix}))`;
 
-  let maxSeq = 0;
-  for (const row of existing) {
-    const suffix = row.codigoCotizacion.slice(prefix.length);
-    const parsed = Number.parseInt(suffix, 10);
-    if (Number.isFinite(parsed) && parsed > maxSeq) {
-      maxSeq = parsed;
-    }
-  }
+  const rows = await tx.$queryRaw<Array<{ max_seq: number | null }>>`
+    SELECT MAX(
+      CASE
+        WHEN substring(codigo_cotizacion FROM char_length(${prefix}) + 1) ~ '^[0-9]+$'
+        THEN substring(codigo_cotizacion FROM char_length(${prefix}) + 1)::integer
+        ELSE 0
+      END
+    ) AS max_seq
+    FROM public.cotizaciones
+    WHERE codigo_cotizacion LIKE ${prefix + '%'}
+  `;
 
-  return `${prefix}${String(maxSeq + 1).padStart(4, '0')}`;
+  const nextSeq = (rows[0]?.max_seq ?? 0) + 1;
+  return `${prefix}${String(nextSeq).padStart(4, '0')}`;
 }
 
 async function validateHeaderReferences(

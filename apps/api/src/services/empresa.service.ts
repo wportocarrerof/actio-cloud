@@ -1,5 +1,5 @@
 import type { CuentaBancariaEmpresaDto, EmpresaConfiguracionDto } from '@actio/shared';
-import type { CuentaBancariaEmpresa, EmpresaConfiguracion, Prisma, Ubigeo } from '@prisma/client';
+import { Prisma, type CuentaBancariaEmpresa, type EmpresaConfiguracion, type Ubigeo } from '@prisma/client';
 import {
   validateDecodedLogo,
   type CreateCuentaBancariaEmpresaDto,
@@ -8,7 +8,7 @@ import {
   type UploadEmpresaLogoDto,
 } from '../domain/empresa.js';
 import { AppError } from '../lib/errors.js';
-import { buildSoftDeleteData, prisma } from '../lib/prisma.js';
+import { buildSoftDeleteData, prisma, rawPrisma } from '../lib/prisma.js';
 
 type EmpresaMetadataRow = Omit<EmpresaConfiguracion, 'logoBytes'> & {
   ubigeo: Ubigeo;
@@ -154,15 +154,27 @@ async function ensureEmpresaRecord(actorId: string | null): Promise<EmpresaMetad
     );
   }
 
-  return prisma.empresaConfiguracion.create({
-    data: {
-      ...DEFAULT_EMPRESA_SEED,
-      ubigeoDistInei: fallbackUbigeo.ubigeoDistInei,
-      idCreadoPor: actorId,
-      idActualizadoPor: actorId,
-    },
-    select: EMPRESA_METADATA_SELECT,
-  });
+  try {
+    return await prisma.empresaConfiguracion.create({
+      data: {
+        ...DEFAULT_EMPRESA_SEED,
+        ubigeoDistInei: fallbackUbigeo.ubigeoDistInei,
+        idCreadoPor: actorId,
+        idActualizadoPor: actorId,
+      },
+      select: EMPRESA_METADATA_SELECT,
+    });
+  } catch (err) {
+    if (err instanceof Prisma.PrismaClientKnownRequestError && err.code === 'P2002') {
+      const retry = await prisma.empresaConfiguracion.findFirst({
+        select: EMPRESA_METADATA_SELECT,
+      });
+      if (retry) {
+        return retry;
+      }
+    }
+    throw err;
+  }
 }
 
 export const empresaService = {
@@ -206,6 +218,31 @@ export const empresaService = {
     });
 
     return serializeEmpresa(updated);
+  },
+
+  async getLogoMeta(): Promise<{
+    mimeType: string;
+    etag: string;
+  } | null> {
+    const row = await prisma.empresaConfiguracion.findFirst({
+      select: {
+        idEmpresa: true,
+        logoMimeType: true,
+        logoTamanoBytes: true,
+        logoActualizadoEn: true,
+        actualizadoEn: true,
+      },
+    });
+
+    if (!row || !row.logoMimeType || !row.logoTamanoBytes) {
+      return null;
+    }
+
+    const version = (row.logoActualizadoEn ?? row.actualizadoEn).getTime();
+    return {
+      mimeType: row.logoMimeType,
+      etag: `"empresa-logo-${row.idEmpresa}-${version}-${row.logoTamanoBytes}"`,
+    };
   },
 
   async getLogoBinary(): Promise<{
@@ -300,8 +337,14 @@ export const empresaService = {
   ): Promise<CuentaBancariaEmpresaDto> {
     const empresa = await ensureEmpresaRecord(actorId);
 
-    const created = await prisma.$transaction(async (tx) => {
+    const created = await rawPrisma.$transaction(async (tx) => {
       if (input.esPrincipal) {
+        await tx.$queryRaw`
+          SELECT id_empresa
+          FROM public.empresa_configuracion
+          WHERE id_empresa = ${empresa.idEmpresa}::uuid AND eliminado_en IS NULL
+          FOR UPDATE
+        `;
         await tx.cuentaBancariaEmpresa.updateMany({
           where: {
             idEmpresa: empresa.idEmpresa,
@@ -342,7 +385,7 @@ export const empresaService = {
     input: UpdateCuentaBancariaEmpresaDto,
     actorId: string | null,
   ): Promise<CuentaBancariaEmpresaDto> {
-    const existing = await prisma.cuentaBancariaEmpresa.findUnique({
+    const existing = await prisma.cuentaBancariaEmpresa.findFirst({
       where: { idCuentaBancariaEmpresa },
     });
     if (!existing) {
@@ -359,8 +402,14 @@ export const empresaService = {
       );
     }
 
-    const updated = await prisma.$transaction(async (tx) => {
+    const updated = await rawPrisma.$transaction(async (tx) => {
       if (input.esPrincipal === true) {
+        await tx.$queryRaw`
+          SELECT id_empresa
+          FROM public.empresa_configuracion
+          WHERE id_empresa = ${existing.idEmpresa}::uuid AND eliminado_en IS NULL
+          FOR UPDATE
+        `;
         await tx.cuentaBancariaEmpresa.updateMany({
           where: {
             idEmpresa: existing.idEmpresa,
@@ -377,7 +426,7 @@ export const empresaService = {
       }
 
       return tx.cuentaBancariaEmpresa.update({
-        where: { idCuentaBancariaEmpresa },
+        where: { idCuentaBancariaEmpresa, eliminadoEn: null },
         data: {
           ...(input.banco !== undefined ? { banco: input.banco } : {}),
           ...(input.tipoCuenta !== undefined ? { tipoCuenta: input.tipoCuenta } : {}),
@@ -402,7 +451,7 @@ export const empresaService = {
     idCuentaBancariaEmpresa: string,
     actorId: string | null,
   ): Promise<void> {
-    const existing = await prisma.cuentaBancariaEmpresa.findUnique({
+    const existing = await prisma.cuentaBancariaEmpresa.findFirst({
       where: { idCuentaBancariaEmpresa },
       select: { idCuentaBancariaEmpresa: true },
     });
@@ -411,7 +460,7 @@ export const empresaService = {
     }
 
     await prisma.cuentaBancariaEmpresa.update({
-      where: { idCuentaBancariaEmpresa },
+      where: { idCuentaBancariaEmpresa, eliminadoEn: null },
       data: {
         ...buildSoftDeleteData(actorId),
         esPrincipal: false,

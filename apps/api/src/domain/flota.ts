@@ -276,7 +276,24 @@ export const createUnidadSchema = z.object({
     .optional()
     .default(5000),
   estado: z.enum(ESTADOS_UNIDAD).optional().default('DISPONIBLE'),
-  fotosUrls: z.array(z.string().url('URL de foto inválida').max(500)).max(20).optional().default([]),
+  fotosUrls: z
+    .array(
+      z
+        .string()
+        .trim()
+        .max(500, 'Máximo 500 caracteres.')
+        .refine((value) => {
+          try {
+            const parsed = new URL(value);
+            return parsed.protocol === 'https:' && Boolean(parsed.hostname);
+          } catch {
+            return false;
+          }
+        }, 'La URL de la foto debe usar protocolo seguro https://'),
+    )
+    .max(20)
+    .optional()
+    .default([]),
   activo: z.boolean().optional().default(true),
 });
 

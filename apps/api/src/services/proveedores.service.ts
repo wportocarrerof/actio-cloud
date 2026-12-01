@@ -500,6 +500,12 @@ export const proveedoresService = {
 
     const created = await rawPrisma.$transaction(async (tx) => {
       if (input.esPrincipal) {
+        await tx.$queryRaw`
+          SELECT id_proveedor
+          FROM public.proveedores
+          WHERE id_proveedor = ${idProveedor}::uuid AND eliminado_en IS NULL
+          FOR UPDATE
+        `;
         await tx.cuentaBancariaProveedor.updateMany({
           where: {
             idProveedor,
@@ -583,6 +589,12 @@ export const proveedoresService = {
 
     const updated = await rawPrisma.$transaction(async (tx) => {
       if (input.esPrincipal === true) {
+        await tx.$queryRaw`
+          SELECT id_proveedor
+          FROM public.proveedores
+          WHERE id_proveedor = ${existing.idProveedor}::uuid AND eliminado_en IS NULL
+          FOR UPDATE
+        `;
         await tx.cuentaBancariaProveedor.updateMany({
           where: {
             idProveedor: existing.idProveedor,

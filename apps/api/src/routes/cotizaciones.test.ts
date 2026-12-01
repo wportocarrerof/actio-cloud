@@ -14,6 +14,7 @@ const testEnv: Env = {
   NODE_ENV: 'test',
   HOST: '127.0.0.1',
   PORT: 3001,
+  TRUST_PROXY: false,
   CORS_ORIGIN: 'http://localhost:5173',
   DATABASE_URL:
     process.env.DATABASE_URL ?? 'postgresql://postgres:test@localhost:5432/actio_dev?schema=public',
@@ -290,6 +291,36 @@ describe('Rutas Módulo 2 — Gestión de Cotizaciones (integración HTTP + Post
       expect(withIgv.totalEstimado).toBe('4870.00');
       expect(withIgv.subtotalEstimado).toBe('4127.12');
       expect(withIgv.igvEstimado).toBe('742.88');
+    } finally {
+      await app.close();
+    }
+  });
+
+  it('genera correlativos únicos bajo creación concurrente para el mismo cliente', async () => {
+    const app = await buildApp({ env: testEnv, logger: false });
+    try {
+      const payload = {
+        idCliente: clienteId,
+        idOperacion: operacionId,
+        canalOrigen: 'CORREO',
+        modalidadServicio: 'SPOT',
+        modalidadOperativa: 'MAQUINA_SECA',
+        moneda: 'PEN',
+        incluyeIgv: false,
+        fechaEmision: '2026-12-01',
+      };
+
+      const [resA, resB] = await Promise.all([
+        app.inject({ method: 'POST', url: '/api/cotizaciones', payload }),
+        app.inject({ method: 'POST', url: '/api/cotizaciones', payload }),
+      ]);
+      expect(resA.statusCode).toBe(201);
+      expect(resB.statusCode).toBe(201);
+
+      const cotA = resA.json<CotizacionDetalleDto>();
+      const cotB = resB.json<CotizacionDetalleDto>();
+      createdCotizacionIds.push(cotA.idCotizacion, cotB.idCotizacion);
+      expect(cotA.codigoCotizacion).not.toBe(cotB.codigoCotizacion);
     } finally {
       await app.close();
     }

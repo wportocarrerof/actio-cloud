@@ -9,11 +9,15 @@ const ACTOR_ID = '99999999-9999-4999-8999-999999999999';
 function createMockTransaction(options: {
   lockedRows?: Array<{ id_cliente: string }>;
   valorizacionesCount?: number;
+  cotizacionesCount?: number;
 }) {
   const tx = {
     $queryRaw: vi.fn().mockResolvedValue(options.lockedRows ?? [{ id_cliente: CLIENTE_ID }]),
     valorizacion: {
       count: vi.fn().mockResolvedValue(options.valorizacionesCount ?? 0),
+    },
+    cotizacion: {
+      count: vi.fn().mockResolvedValue(options.cotizacionesCount ?? 0),
     },
     contactoCliente: {
       updateMany: vi.fn().mockResolvedValue({ count: 2 }),
@@ -99,6 +103,19 @@ describe('clientesService.deleteCliente', () => {
     await expect(clientesService.deleteCliente(CLIENTE_ID, ACTOR_ID)).rejects.toMatchObject({
       statusCode: 409,
       code: 'CLIENTE_HAS_VALORIZACIONES',
+    } satisfies Partial<AppError>);
+
+    expect(tx.contactoCliente.updateMany).not.toHaveBeenCalled();
+    expect(tx.operacionCliente.updateMany).not.toHaveBeenCalled();
+    expect(tx.cliente.update).not.toHaveBeenCalled();
+  });
+
+  it('lanza 409 CLIENTE_HAS_COTIZACIONES y no elimina registros si existen cotizaciones activas', async () => {
+    const tx = createMockTransaction({ valorizacionesCount: 0, cotizacionesCount: 2 });
+
+    await expect(clientesService.deleteCliente(CLIENTE_ID, ACTOR_ID)).rejects.toMatchObject({
+      statusCode: 409,
+      code: 'CLIENTE_HAS_COTIZACIONES',
     } satisfies Partial<AppError>);
 
     expect(tx.contactoCliente.updateMany).not.toHaveBeenCalled();

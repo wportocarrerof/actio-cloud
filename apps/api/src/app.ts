@@ -48,12 +48,21 @@ export async function buildApp(options: BuildAppOptions = {}): Promise<FastifyIn
   const app = Fastify({
     logger: options.logger ?? env.NODE_ENV !== 'test',
     bodyLimit: MAX_JSON_BODY_BYTES,
+    trustProxy: env.TRUST_PROXY,
+    connectionTimeout: 10_000,
+    keepAliveTimeout: 72_000,
+    requestTimeout: 30_000,
   });
 
   registerErrorHandler(app);
 
   await app.register(helmet, {
-    contentSecurityPolicy: false,
+    contentSecurityPolicy: {
+      directives: {
+        defaultSrc: ["'none'"],
+        frameAncestors: ["'none'"],
+      },
+    },
   });
 
   await app.register(rateLimit, {

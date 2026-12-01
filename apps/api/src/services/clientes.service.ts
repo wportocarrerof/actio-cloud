@@ -459,18 +459,34 @@ export const clientesService = {
         throw new AppError(404, 'CLIENTE_NOT_FOUND', 'El cliente solicitado no existe.');
       }
 
-      const valorizacionesCount = await tx.valorizacion.count({
-        where: {
-          eliminadoEn: null,
-          operacion: { idCliente },
-        },
-      });
+      const [valorizacionesCount, cotizacionesCount] = await Promise.all([
+        tx.valorizacion.count({
+          where: {
+            eliminadoEn: null,
+            operacion: { idCliente },
+          },
+        }),
+        tx.cotizacion.count({
+          where: {
+            idCliente,
+            eliminadoEn: null,
+          },
+        }),
+      ]);
 
       if (valorizacionesCount > 0) {
         throw new AppError(
           409,
           'CLIENTE_HAS_VALORIZACIONES',
           'No se puede eliminar el cliente porque una o más de sus operaciones tienen valorizaciones registradas. Puede desactivar el cliente en su lugar.',
+        );
+      }
+
+      if (cotizacionesCount > 0) {
+        throw new AppError(
+          409,
+          'CLIENTE_HAS_COTIZACIONES',
+          'No se puede eliminar el cliente porque registra cotizaciones activas. Puede desactivar el cliente en su lugar.',
         );
       }
 
@@ -637,9 +653,10 @@ export const clientesService = {
         throw new AppError(404, 'OPERACION_NOT_FOUND', 'La operación solicitada no existe.');
       }
 
-      const [contactosCount, valorizacionesCount] = await Promise.all([
+      const [contactosCount, valorizacionesCount, cotizacionesCount] = await Promise.all([
         tx.contactoCliente.count({ where: { idOperacion, eliminadoEn: null } }),
         tx.valorizacion.count({ where: { idOperacion, eliminadoEn: null } }),
+        tx.cotizacion.count({ where: { idOperacion, eliminadoEn: null } }),
       ]);
 
       if (valorizacionesCount > 0) {
@@ -647,6 +664,14 @@ export const clientesService = {
           409,
           'OPERACION_HAS_VALORIZACIONES',
           'No se puede eliminar la operación porque tiene valorizaciones registradas. Puede desactivarla en su lugar.',
+        );
+      }
+
+      if (cotizacionesCount > 0) {
+        throw new AppError(
+          409,
+          'OPERACION_HAS_COTIZACIONES',
+          'No se puede eliminar la operación porque tiene cotizaciones activas asociadas. Puede desactivarla en su lugar.',
         );
       }
 

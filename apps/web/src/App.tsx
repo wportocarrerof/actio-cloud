@@ -31,57 +31,41 @@ export function App() {
     return () => window.removeEventListener('popstate', onPopState);
   }, []);
 
+  const navigateTo = useCallback((next: Submodulo, extraParams?: Record<string, string>) => {
+    const params = new URLSearchParams({ modulo: next, ...extraParams });
+    const url = new URL(window.location.href);
+    window.history.pushState(null, '', `${url.pathname}?${params.toString()}${url.hash}`);
+    setSubmodulo(next);
+  }, []);
+
   const switchSubmodulo = useCallback(
     (next: Submodulo) => {
       if (next === submodulo) return;
-      const url = new URL(window.location.href);
-      url.searchParams.set('modulo', next);
-      url.searchParams.delete('cliente');
-      url.searchParams.delete('proveedor');
-      url.searchParams.delete('unidad');
-      url.searchParams.delete('cotizacion');
-      url.searchParams.delete('tab');
-      window.history.pushState(null, '', `${url.pathname}${url.search}${url.hash}`);
-      setSubmodulo(next);
+      navigateTo(next);
     },
-    [submodulo],
+    [navigateTo, submodulo],
   );
 
-  const openClienteInMaestros = useCallback((idCliente: string) => {
-    const url = new URL(window.location.href);
-    url.searchParams.set('modulo', 'clientes');
-    url.searchParams.set('cliente', idCliente);
-    url.searchParams.delete('proveedor');
-    url.searchParams.delete('unidad');
-    url.searchParams.delete('cotizacion');
-    url.searchParams.delete('tab');
-    window.history.pushState(null, '', `${url.pathname}${url.search}${url.hash}`);
-    setSubmodulo('clientes');
-  }, []);
+  const openClienteInMaestros = useCallback(
+    (idCliente: string) => {
+      navigateTo('clientes', { cliente: idCliente });
+    },
+    [navigateTo],
+  );
 
-  const openUnidadInFlota = useCallback((idUnidad: string) => {
-    const url = new URL(window.location.href);
-    url.searchParams.set('modulo', 'flota');
-    url.searchParams.set('unidad', idUnidad);
-    url.searchParams.delete('cliente');
-    url.searchParams.delete('proveedor');
-    url.searchParams.delete('cotizacion');
-    url.searchParams.delete('tab');
-    window.history.pushState(null, '', `${url.pathname}${url.search}${url.hash}`);
-    setSubmodulo('flota');
-  }, []);
+  const openUnidadInFlota = useCallback(
+    (idUnidad: string) => {
+      navigateTo('flota', { unidad: idUnidad });
+    },
+    [navigateTo],
+  );
 
-  const openProveedorInMaestros = useCallback((idProveedor: string) => {
-    const url = new URL(window.location.href);
-    url.searchParams.set('modulo', 'proveedores');
-    url.searchParams.set('proveedor', idProveedor);
-    url.searchParams.delete('cliente');
-    url.searchParams.delete('unidad');
-    url.searchParams.delete('cotizacion');
-    url.searchParams.delete('tab');
-    window.history.pushState(null, '', `${url.pathname}${url.search}${url.hash}`);
-    setSubmodulo('proveedores');
-  }, []);
+  const openProveedorInMaestros = useCallback(
+    (idProveedor: string) => {
+      navigateTo('proveedores', { proveedor: idProveedor });
+    },
+    [navigateTo],
+  );
 
   useEffect(() => {
     const controller = new AbortController();

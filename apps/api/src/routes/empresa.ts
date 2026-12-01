@@ -26,8 +26,8 @@ export async function empresaRoutes(app: FastifyInstance, options: { env: Env })
   });
 
   app.get('/api/empresa/logo', async (request, reply) => {
-    const logo = await empresaService.getLogoBinary();
-    if (!logo) {
+    const meta = await empresaService.getLogoMeta();
+    if (!meta) {
       return reply.code(404).send({
         error: 'La empresa aún no tiene un logo configurado.',
         code: 'LOGO_NOT_FOUND',
@@ -35,8 +35,16 @@ export async function empresaRoutes(app: FastifyInstance, options: { env: Env })
     }
 
     const ifNoneMatch = request.headers['if-none-match'];
-    if (ifNoneMatch && ifNoneMatch === logo.etag) {
-      return reply.code(304).send();
+    if (ifNoneMatch && ifNoneMatch === meta.etag) {
+      return reply.header('ETag', meta.etag).code(304).send();
+    }
+
+    const logo = await empresaService.getLogoBinary();
+    if (!logo) {
+      return reply.code(404).send({
+        error: 'La empresa aún no tiene un logo configurado.',
+        code: 'LOGO_NOT_FOUND',
+      });
     }
 
     const hasVersionQuery = Boolean(
@@ -47,6 +55,8 @@ export async function empresaRoutes(app: FastifyInstance, options: { env: Env })
       .header('Content-Type', logo.mimeType)
       .header('ETag', logo.etag)
       .header('X-Content-Type-Options', 'nosniff')
+      .header('Content-Security-Policy', "default-src 'none'; sandbox")
+      .header('Cross-Origin-Resource-Policy', 'same-site')
       .header(
         'Cache-Control',
         hasVersionQuery ? 'public, max-age=31536000, immutable' : 'no-cache',

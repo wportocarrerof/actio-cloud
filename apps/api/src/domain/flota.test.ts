@@ -95,4 +95,29 @@ describe('domain/flota — reglas de dominio y validaciones Zod', () => {
     expect(parsed.activo).toBeUndefined();
     expect(parsed.limit).toBe(50);
   });
+
+  it('restringe fotosUrls únicamente a protocolo https://', () => {
+    const base = {
+      placa: 'VFA-707',
+      marca: 'Toyota',
+      modelo: 'Hilux',
+      tipoUnidad: 'Camioneta',
+      combustible: 'DIESEL' as const,
+    };
+
+    expect(
+      createUnidadSchema.safeParse({ ...base, fotosUrls: ['https://cdn.actioperu.com/img.jpg'] })
+        .success,
+    ).toBe(true);
+    expect(
+      createUnidadSchema.safeParse({ ...base, fotosUrls: ['javascript:alert(1)'] }).success,
+    ).toBe(false);
+    expect(
+      createUnidadSchema.safeParse({ ...base, fotosUrls: ['data:text/html;base64,PHNjcmlwdD4='] })
+        .success,
+    ).toBe(false);
+    expect(
+      createUnidadSchema.safeParse({ ...base, fotosUrls: ['http://127.0.0.1:3001/logo'] }).success,
+    ).toBe(false);
+  });
 });
