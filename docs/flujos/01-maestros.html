@@ -1,0 +1,564 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Actio Cloud — Flujograma Módulo 1: Maestros y Tarifarios</title>
+  <link rel="stylesheet" href="_shared/miro-theme.css" />
+</head>
+<body>
+
+  <!-- BARRA SUPERIOR MIRO -->
+  <header class="miro-header">
+    <div class="miro-header-left">
+      <a href="index.html" class="brand-link" title="Volver al Mapa General">
+        <span class="brand-mark">
+          <svg width="13" height="13" viewBox="0 0 14 14" fill="none" aria-hidden="true">
+            <rect x="2" y="2" width="4" height="4" rx="1" fill="#60A5FA"/>
+            <rect x="8" y="2" width="4" height="4" rx="1" fill="#FFFFFF"/>
+            <rect x="2" y="8" width="4" height="4" rx="1" fill="#FFFFFF"/>
+            <rect x="8" y="8" width="4" height="4" rx="1" fill="#34D399"/>
+          </svg>
+        </span>
+        <span class="brand-name">Actio Cloud</span>
+      </a>
+      <span class="header-sep"></span>
+      <a href="index.html" class="back-pill">← Mapa General</a>
+      <h1 class="page-title">Módulo 1 — Maestros y Tarifarios</h1>
+      <span class="header-sep header-sep--sub"></span>
+      <span class="page-subtitle">Base ordenada para todo el sistema</span>
+    </div>
+
+    <div class="miro-header-right">
+      <select id="roleFilter" class="role-select" aria-label="Filtrar pasos por área">
+        <option value="ALL">Todas las áreas</option>
+        <option value="Comercial">Área: Comercial</option>
+        <option value="Operaciones">Área: Operaciones</option>
+        <option value="Administración">Área: Administración</option>
+        <option value="Gerencia">Área: Gerencia</option>
+      </select>
+      <button id="openDictionary" type="button" class="header-btn" title="Abrir diccionario de términos y procesos">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 1 0-5H20"/></svg>
+        <span>Diccionario</span>
+      </button>
+      <span class="pill-soft">Estado: ✓ Implementado</span>
+      <span class="pill-primary">Fase 1 · ACTIO Perú</span>
+    </div>
+  </header>
+
+  <!-- PIZARRA PRINCIPAL -->
+  <div id="boardWrap" class="miro-workspace">
+
+    <div class="living-doc-badge" title="Estos flujos pueden ajustarse según los requerimientos del cliente">
+      <span class="living-doc-dot"></span>
+      <span>Flujo vivo · Ajustable con el cliente</span>
+    </div>
+
+    <!-- BARRA FLOTANTE IZQUIERDA -->
+    <aside class="miro-toolbar" aria-label="Herramientas de pizarra">
+      <button type="button" class="miro-tool-btn active" title="Arrastra para moverte · Clic para ver detalles">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M5 3l14 9-6.2 1.8L10 20 5 3z"/></svg>
+      </button>
+      <button id="toolDict" type="button" class="miro-tool-btn" title="Abrir diccionario">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 1 0-5H20"/></svg>
+      </button>
+      <button id="toolNotes" type="button" class="miro-tool-btn" title="Orden recomendado de carga inicial">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V8Z"/><path d="M15 3v4a2 2 0 0 0 2 2h4"/></svg>
+      </button>
+      <button id="toolFit" type="button" class="miro-tool-btn" title="Centrar diagrama al 100%">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 17L17 7M7 7h10v10"/></svg>
+      </button>
+      <button id="toolGrid" type="button" class="miro-tool-btn" title="Mostrar / ocultar cuadrícula">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg>
+      </button>
+      <div class="miro-tool-divider"></div>
+      <button id="toolExport" type="button" class="miro-tool-btn" title="Descargar imagen PNG">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+      </button>
+    </aside>
+
+    <!-- ÁREA INTERACTIVA -->
+    <main id="canvasScroll" class="canvas-viewport">
+      <div id="zoomStage" class="zoom-stage">
+        <svg id="flowchartSvg" viewBox="0 0 1400 720" width="100%" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Flujograma del Módulo 1 Maestros y Tarifarios">
+          <defs>
+            <filter id="cardShadow" x="-8%" y="-8%" width="116%" height="124%">
+              <feDropShadow dx="0" dy="4" stdDeviation="5" flood-color="#0F172A" flood-opacity="0.08"/>
+            </filter>
+            <filter id="pillShadow" x="-15%" y="-15%" width="130%" height="145%">
+              <feDropShadow dx="0" dy="2" stdDeviation="3" flood-color="#0F172A" flood-opacity="0.12"/>
+            </filter>
+            <marker id="arrowDark" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+              <path d="M 1 1.5 L 9 5 L 1 8.5 z" fill="#334155"/>
+            </marker>
+            <marker id="arrowSlate" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+              <path d="M 1 1.5 L 9 5 L 1 8.5 z" fill="#64748B"/>
+            </marker>
+          </defs>
+
+          <!-- ============================================================= -->
+          <!-- ZONA 1 (VERDE): CONFIGURACIÓN INICIAL Y MIGRACIÓN             -->
+          <!-- ============================================================= -->
+          <g id="zone-config">
+            <rect x="20" y="14" width="292" height="692" rx="16" fill="#EFFBF5" stroke="#6EE7B7" stroke-width="1.6"/>
+            <rect x="36" y="28" width="234" height="24" rx="12" fill="#D1FAE5"/>
+            <text x="48" y="44" font-size="10.5" font-weight="800" fill="#065F46" letter-spacing="0.4">✓ PUNTO DE PARTIDA (CONFIG.)</text>
+            <text x="36" y="72" font-size="10" font-weight="700" fill="#047857" letter-spacing="0.5">PREPARACIÓN INICIAL DEL SISTEMA</text>
+
+            <g class="node-group" data-node="m1-empresa">
+              <rect x="36" y="88" width="260" height="126" rx="12" fill="#1E2448" filter="url(#cardShadow)"/>
+              <rect x="224" y="98" width="60" height="18" rx="9" fill="#10B981"/>
+              <text x="254" y="110.5" text-anchor="middle" font-size="9" font-weight="800" fill="#FFFFFF">✓ LISTO</text>
+              <text x="50" y="128" font-size="13" font-weight="700" fill="#FFFFFF">Datos de ACTIO Perú</text>
+              <text x="50" y="150" font-size="10.5" fill="#CBD5E1">Logo, RUC, dirección y cobertura</text>
+              <text x="50" y="167" font-size="10.5" fill="#94A3B8">Cuentas bancarias y detracción BN</text>
+              <text x="50" y="184" font-size="10.5" fill="#94A3B8">Condiciones base para PDFs</text>
+            </g>
+
+            <g class="node-group" data-node="m1-migracion">
+              <rect x="36" y="238" width="260" height="126" rx="12" fill="#154354" stroke="#2DD4BF" stroke-width="1.7" filter="url(#cardShadow)"/>
+              <rect x="206" y="248" width="78" height="18" rx="9" fill="#0EA5E9"/>
+              <text x="245" y="260.5" text-anchor="middle" font-size="9" font-weight="800" fill="#FFFFFF">● INGRESO</text>
+              <text x="50" y="278" font-size="13" font-weight="700" fill="#FFFFFF">Carga de Información</text>
+              <text x="50" y="300" font-size="10.5" fill="#CCFBF1">Migrar datos actuales desde Excel</text>
+              <text x="50" y="317" font-size="10.5" fill="#99F6E4">o registrar directo en formularios</text>
+              <text x="50" y="334" font-size="10.5" fill="#FDE68A" font-weight="600">Se guarda en una sola base de datos</text>
+            </g>
+
+            <g class="node-group" data-node="m1-base">
+              <rect x="36" y="394" width="260" height="292" rx="12" fill="#FFFFFF" stroke="#10B981" stroke-width="1.5"/>
+              <text x="166" y="422" text-anchor="middle" font-size="11" font-weight="800" fill="#047857">✓ VENTAJAS DE CENTRALIZAR</text>
+              <line x1="56" y1="435" x2="276" y2="435" stroke="#D1FAE5" stroke-width="1.2"/>
+              <text x="166" y="462" text-anchor="middle" font-size="11" font-weight="700" fill="#1E293B">Un solo lugar sin Excel sueltos</text>
+              <text x="166" y="486" text-anchor="middle" font-size="10.5" fill="#475569">Evita duplicar RUC, placas o códigos</text>
+              <text x="166" y="510" text-anchor="middle" font-size="10.5" fill="#475569">Ubicación por Depto / Prov / Distrito</text>
+              <text x="166" y="534" text-anchor="middle" font-size="10.5" fill="#475569">Buscadores y filtros instantáneos</text>
+              <text x="166" y="558" text-anchor="middle" font-size="10.5" fill="#475569">Historial de quién cambió cada dato</text>
+              <text x="166" y="582" text-anchor="middle" font-size="10.5" fill="#475569">Borrado seguro (no se pierde historial)</text>
+              <line x1="56" y1="604" x2="276" y2="604" stroke="#D1FAE5" stroke-width="1.2"/>
+              <text x="166" y="630" text-anchor="middle" font-size="10.5" font-weight="700" fill="#047857">Orden sugerido de carga:</text>
+              <text x="166" y="651" text-anchor="middle" font-size="10.5" fill="#334155">1. Empresa → 2. Clientes → 3. Proveedores</text>
+              <text x="166" y="669" text-anchor="middle" font-size="10.5" fill="#334155">4. Flota → 5. Tarifarios y Servicios</text>
+            </g>
+          </g>
+
+          <!-- ============================================================= -->
+          <!-- ZONA 2 (ÍNDIGO): LOS 4 MAESTROS PRINCIPALES Y SUBREGISTROS    -->
+          <!-- ============================================================= -->
+          <g id="zone-maestros-detalle">
+            <rect x="336" y="14" width="786" height="692" rx="16" fill="#F4F6FF" stroke="#818CF8" stroke-width="1.6" stroke-dasharray="7 5"/>
+            <rect x="354" y="28" width="320" height="24" rx="12" fill="#E0E7FF"/>
+            <text x="366" y="44" font-size="10.5" font-weight="800" fill="#3730A3" letter-spacing="0.4">⚙ DIRECTORIO DE MAESTROS (MÓDULO 1)</text>
+
+            <!-- Cursores de Áreas -->
+            <g transform="translate(466, 50)" filter="url(#pillShadow)">
+              <path d="M0,0 L4,14 L7.5,9.5 L13,9 Z" fill="#2563EB"/>
+              <rect x="11" y="8" width="78" height="22" rx="11" fill="#2563EB"/>
+              <text x="50" y="22.5" text-anchor="middle" font-size="10.5" font-weight="700" fill="#FFFFFF">Comercial</text>
+            </g>
+            <g transform="translate(756, 50)" filter="url(#pillShadow)">
+              <path d="M0,0 L4,14 L7.5,9.5 L13,9 Z" fill="#F43F5E"/>
+              <rect x="11" y="8" width="88" height="22" rx="11" fill="#F43F5E"/>
+              <text x="55" y="22.5" text-anchor="middle" font-size="10.5" font-weight="700" fill="#FFFFFF">Operaciones</text>
+            </g>
+            <g transform="translate(954, 50)" filter="url(#pillShadow)">
+              <path d="M0,0 L4,14 L7.5,9.5 L13,9 Z" fill="#1E2448"/>
+              <rect x="11" y="8" width="104" height="22" rx="11" fill="#1E2448"/>
+              <text x="63" y="22.5" text-anchor="middle" font-size="10.5" font-weight="700" fill="#FFFFFF">Administración</text>
+            </g>
+
+            <!-- Encabezados de columnas -->
+            <text x="362" y="92" font-size="10" font-weight="700" fill="#4338CA" letter-spacing="0.5">REGISTRO PRINCIPAL (DIRECTORIO)</text>
+            <text x="724" y="92" font-size="10" font-weight="700" fill="#4338CA" letter-spacing="0.5">FICHA DE DETALLE Y CONTROLES</text>
+
+            <!-- FILA 1: 1.1 CLIENTES -->
+            <g class="node-group" data-node="m1-clientes">
+              <rect x="362" y="104" width="302" height="96" rx="12" fill="#1E2448" filter="url(#cardShadow)"/>
+              <rect x="594" y="114" width="58" height="17" rx="8.5" fill="#10B981"/>
+              <text x="623" y="126" text-anchor="middle" font-size="8.8" font-weight="800" fill="#FFFFFF">✓ LISTO</text>
+              <text x="378" y="140" font-size="13" font-weight="700" fill="#FFFFFF">1.1 Clientes Corporativos</text>
+              <text x="378" y="162" font-size="10.5" fill="#CBD5E1">RUC / DNI, Razón Social, Prefijo único</text>
+              <text x="378" y="179" font-size="10.5" fill="#94A3B8">Dirección, ubicación y estado activo</text>
+            </g>
+            <g class="node-group" data-node="m1-sedes">
+              <rect x="724" y="104" width="372" height="96" rx="12" fill="#EEF2FF" stroke="#818CF8" stroke-width="1.5" stroke-dasharray="5 4" filter="url(#cardShadow)"/>
+              <rect x="976" y="114" width="108" height="17" rx="8.5" fill="#FFFFFF" stroke="#C7D2FE" stroke-width="1"/>
+              <text x="1030" y="126" text-anchor="middle" font-size="8.6" font-weight="800" fill="#4338CA">● SUBREGISTROS</text>
+              <text x="740" y="140" font-size="12.5" font-weight="700" fill="#1E2448">Sedes / Operaciones y Contactos</text>
+              <text x="740" y="162" font-size="10.5" fill="#475569">• Sedes con día de corte mensual y requisitos (OC / HES / OS / Firma)</text>
+              <text x="740" y="179" font-size="10.5" fill="#475569">• Contactos clasificados: Comercial, Operaciones y Valorizaciones</text>
+            </g>
+
+            <!-- FILA 2: 1.2 PROVEEDORES -->
+            <g class="node-group" data-node="m1-proveedores">
+              <rect x="362" y="218" width="302" height="96" rx="12" fill="#1E2448" filter="url(#cardShadow)"/>
+              <rect x="594" y="228" width="58" height="17" rx="8.5" fill="#10B981"/>
+              <text x="623" y="240" text-anchor="middle" font-size="8.8" font-weight="800" fill="#FFFFFF">✓ LISTO</text>
+              <text x="378" y="254" font-size="13" font-weight="700" fill="#FFFFFF">1.2 Proveedores</text>
+              <text x="378" y="276" font-size="10.5" fill="#CBD5E1">Subarrendadores de flota y talleres</text>
+              <text x="378" y="293" font-size="10.5" fill="#94A3B8">RUC/DNI, contacto, teléfono y ubicación</text>
+            </g>
+            <g class="node-group" data-node="m1-cuentas-prov">
+              <rect x="724" y="218" width="372" height="96" rx="12" fill="#EEF2FF" stroke="#818CF8" stroke-width="1.5" stroke-dasharray="5 4" filter="url(#cardShadow)"/>
+              <rect x="976" y="228" width="108" height="17" rx="8.5" fill="#FFFFFF" stroke="#C7D2FE" stroke-width="1"/>
+              <text x="1030" y="240" text-anchor="middle" font-size="8.6" font-weight="800" fill="#4338CA">● PAGOS Y SERV.</text>
+              <text x="740" y="254" font-size="12.5" font-weight="700" fill="#1E2448">Cuentas Bancarias y Catálogo</text>
+              <text x="740" y="276" font-size="10.5" fill="#475569">• Cuentas en Soles/Dólares, CCI y cuenta de detracción BN</text>
+              <text x="740" y="293" font-size="10.5" fill="#475569">• Servicios que ofrece y lista de unidades que provee</text>
+            </g>
+
+            <!-- FILA 3: 1.3 FLOTA Y UNIDADES -->
+            <g class="node-group" data-node="m1-flota">
+              <rect x="362" y="332" width="302" height="96" rx="12" fill="#1E2448" filter="url(#cardShadow)"/>
+              <rect x="594" y="342" width="58" height="17" rx="8.5" fill="#10B981"/>
+              <text x="623" y="354" text-anchor="middle" font-size="8.8" font-weight="800" fill="#FFFFFF">✓ LISTO</text>
+              <text x="378" y="368" font-size="13" font-weight="700" fill="#FFFFFF">1.3 Flota y Unidades</text>
+              <text x="378" y="390" font-size="10.5" fill="#CBD5E1">Placas propias o de proveedor (terceros)</text>
+              <text x="378" y="407" font-size="10.5" fill="#94A3B8">Estado: Disponible · En Servicio · Taller</text>
+            </g>
+            <g class="node-group" data-node="m1-docs-flota">
+              <rect x="724" y="332" width="372" height="96" rx="12" fill="#EEF2FF" stroke="#818CF8" stroke-width="1.5" stroke-dasharray="5 4" filter="url(#cardShadow)"/>
+              <rect x="976" y="342" width="108" height="17" rx="8.5" fill="#FEF3C7" stroke="#F59E0B" stroke-width="1"/>
+              <text x="1030" y="354" text-anchor="middle" font-size="8.6" font-weight="800" fill="#B45309">⚠ ALERTAS</text>
+              <text x="740" y="368" font-size="12.5" font-weight="700" fill="#1E2448">Documentos y Mantenimiento</text>
+              <text x="740" y="390" font-size="10.5" fill="#475569">• Control de SOAT, Revisión Técnica, Póliza y Homologación</text>
+              <text x="740" y="407" font-size="10.5" fill="#475569">• Aviso automático cuando falta poco para vencer o hacer servicio</text>
+            </g>
+
+            <!-- FILA 4: 1.4 TARIFARIOS Y SERVICIOS -->
+            <g class="node-group" data-node="m1-tarifarios">
+              <rect x="362" y="446" width="302" height="96" rx="12" fill="#1E2448" filter="url(#cardShadow)"/>
+              <rect x="594" y="456" width="58" height="17" rx="8.5" fill="#10B981"/>
+              <text x="623" y="468" text-anchor="middle" font-size="8.8" font-weight="800" fill="#FFFFFF">✓ LISTO</text>
+              <text x="378" y="482" font-size="13" font-weight="700" fill="#FFFFFF">1.4 Tarifarios y Servicios</text>
+              <text x="378" y="504" font-size="10.5" fill="#CBD5E1">Tarifas Regular y Spot · Con/Sin chofer</text>
+              <text x="378" y="521" font-size="10.5" fill="#94A3B8">Catálogo de adicionales y correctivos</text>
+            </g>
+            <g class="node-group" data-node="m1-reglas-tarifa">
+              <rect x="724" y="446" width="372" height="96" rx="12" fill="#EEF2FF" stroke="#818CF8" stroke-width="1.5" stroke-dasharray="5 4" filter="url(#cardShadow)"/>
+              <rect x="976" y="456" width="108" height="17" rx="8.5" fill="#FFFFFF" stroke="#C7D2FE" stroke-width="1"/>
+              <text x="1030" y="468" text-anchor="middle" font-size="8.6" font-weight="800" fill="#4338CA">● PRECIOS BASE</text>
+              <text x="740" y="482" font-size="12.5" font-weight="700" fill="#1E2448">Condiciones de Cobro y KM</text>
+              <text x="740" y="504" font-size="10.5" fill="#475569">• Cobro por día, mes, viaje, hora o servicio (en Soles o Dólares)</text>
+              <text x="740" y="521" font-size="10.5" fill="#475569">• Incluye KM libre y tarifa por KM adicional por ruta o ciudad</text>
+            </g>
+
+            <!-- BANNER INFERIOR -->
+            <g class="node-group" data-node="m1-controles">
+              <rect x="362" y="576" width="734" height="106" rx="14" fill="#FFFFFF" stroke="#818CF8" stroke-width="1.4" stroke-dasharray="6 4" filter="url(#cardShadow)"/>
+              <rect x="380" y="614" width="160" height="30" rx="8" fill="#EEF2FF" stroke="#C7D2FE" stroke-width="1"/>
+              <text x="460" y="633" text-anchor="middle" font-size="10.5" font-weight="800" fill="#3730A3">REGLAS DE CALIDAD</text>
+              <text x="560" y="616" font-size="12.5" font-weight="800" fill="#1E2448">Sin Duplicados · Fichas Ordenadas · Actualización Flexible</text>
+              <text x="560" y="638" font-size="10.5" fill="#475569">• El sistema valida al instante que no se repitan RUC, placas ni códigos de tarifa</text>
+              <text x="560" y="657" font-size="10.5" fill="#475569">• Los catálogos se pueden ampliar o ajustar cuando ACTIO Perú incorpore nuevos clientes</text>
+            </g>
+          </g>
+
+          <!-- ============================================================= -->
+          <!-- ZONA 3 (GRIS): DÓNDE SE USAN ESTOS MAESTROS                   -->
+          <!-- ============================================================= -->
+          <g id="zone-uso">
+            <rect x="1146" y="14" width="234" height="692" rx="16" fill="#F8FAFC" stroke="#CBD5E1" stroke-width="1.6" stroke-dasharray="6 5"/>
+            <rect x="1162" y="28" width="200" height="24" rx="12" fill="#E2E8F0"/>
+            <text x="1174" y="44" font-size="10.5" font-weight="800" fill="#475569">→ ALIMENTA AL SISTEMA</text>
+
+            <g class="node-group" data-node="uso-m2">
+              <rect x="1166" y="104" width="194" height="130" rx="12" fill="#154354" stroke="#2DD4BF" stroke-width="1.7" filter="url(#cardShadow)"/>
+              <rect x="1244" y="114" width="104" height="17" rx="8.5" fill="#0EA5E9"/>
+              <text x="1296" y="126" text-anchor="middle" font-size="8.6" font-weight="800" fill="#FFFFFF">● EN VALIDACIÓN</text>
+              <text x="1263" y="156" text-anchor="middle" font-size="13" font-weight="800" fill="#FFFFFF">2. Cotizaciones</text>
+              <text x="1263" y="178" text-anchor="middle" font-size="10.3" fill="#CCFBF1">Usa clientes, sedes,</text>
+              <text x="1263" y="194" text-anchor="middle" font-size="10.3" fill="#99F6E4">tarifarios y proveedores</text>
+              <text x="1263" y="216" text-anchor="middle" font-size="10.3" fill="#FDE68A" font-weight="700">Abrir flujo M2 →</text>
+            </g>
+
+            <g class="node-group" data-node="uso-m3">
+              <rect x="1166" y="272" width="194" height="122" rx="12" fill="#FFFFFF" stroke="#94A3B8" stroke-width="1.4" stroke-dasharray="5 4" filter="url(#cardShadow)"/>
+              <text x="1263" y="298" text-anchor="middle" font-size="9.5" font-weight="800" fill="#64748B">MÓDULO 3 · OPERACIONES</text>
+              <text x="1263" y="321" text-anchor="middle" font-size="13" font-weight="800" fill="#1E2448">Flota y Actas</text>
+              <text x="1263" y="343" text-anchor="middle" font-size="10.3" fill="#475569">Asigna placas disponibles</text>
+              <text x="1263" y="359" text-anchor="middle" font-size="10.3" fill="#475569">con SOAT y Rev. Técnica</text>
+              <text x="1263" y="375" text-anchor="middle" font-size="10.3" fill="#475569">al día</text>
+            </g>
+
+            <g class="node-group" data-node="uso-m4">
+              <rect x="1166" y="432" width="194" height="122" rx="12" fill="#FFFFFF" stroke="#94A3B8" stroke-width="1.4" stroke-dasharray="5 4" filter="url(#cardShadow)"/>
+              <text x="1263" y="458" text-anchor="middle" font-size="9.5" font-weight="800" fill="#64748B">MÓDULO 4 Y 5</text>
+              <text x="1263" y="481" text-anchor="middle" font-size="13" font-weight="800" fill="#1E2448">Valorizaciones</text>
+              <text x="1263" y="503" text-anchor="middle" font-size="10.3" fill="#475569">Usa fechas de corte,</text>
+              <text x="1263" y="519" text-anchor="middle" font-size="10.3" fill="#475569">requisitos OC/HES y</text>
+              <text x="1263" y="535" text-anchor="middle" font-size="10.3" fill="#475569">cuentas de proveedores</text>
+            </g>
+
+            <g transform="translate(1214, 608)" filter="url(#pillShadow)">
+              <rect x="0" y="0" width="98" height="28" rx="14" fill="#F59E0B"/>
+              <text x="49" y="18" text-anchor="middle" font-size="11" font-weight="800" fill="#FFFFFF">Gerencia</text>
+            </g>
+          </g>
+
+          <!-- ============================================================= -->
+          <!-- CONECTORES LIMPIOS (CERO CRUCES)                              -->
+          <!-- ============================================================= -->
+          <g id="connectors" fill="none" stroke-linecap="round" stroke-linejoin="round">
+            <!-- Zona 1 -> Zona 2 -->
+            <path d="M 296 151 H 322 V 494 H 359" stroke="#334155" stroke-width="1.6" marker-end="url(#arrowDark)"/>
+            <path d="M 296 301 H 322" stroke="#334155" stroke-width="1.6"/>
+            <path d="M 322 152 H 359" stroke="#334155" stroke-width="1.6" marker-end="url(#arrowDark)"/>
+            <path d="M 322 266 H 359" stroke="#334155" stroke-width="1.6" marker-end="url(#arrowDark)"/>
+            <path d="M 322 380 H 359" stroke="#334155" stroke-width="1.6" marker-end="url(#arrowDark)"/>
+
+            <!-- Maestros -> Subregistros -->
+            <path d="M 664 152 H 721" stroke="#334155" stroke-width="1.7" marker-end="url(#arrowDark)"/>
+            <path d="M 664 266 H 721" stroke="#334155" stroke-width="1.7" marker-end="url(#arrowDark)"/>
+            <path d="M 664 380 H 721" stroke="#334155" stroke-width="1.7" marker-end="url(#arrowDark)"/>
+            <path d="M 664 494 H 721" stroke="#334155" stroke-width="1.7" marker-end="url(#arrowDark)"/>
+
+            <!-- Zona 2 -> Zona 3 -->
+            <path d="M 1096 152 H 1134 V 494 H 1096" stroke="#64748B" stroke-width="1.6" stroke-dasharray="5 4"/>
+            <path d="M 1096 266 H 1134 M 1096 380 H 1134" stroke="#64748B" stroke-width="1.6" stroke-dasharray="5 4"/>
+            <path d="M 1134 169 H 1163" stroke="#334155" stroke-width="1.7" marker-end="url(#arrowDark)"/>
+            <path d="M 1134 333 H 1163" stroke="#64748B" stroke-width="1.6" stroke-dasharray="5 4" marker-end="url(#arrowSlate)"/>
+            <path d="M 1134 493 H 1163" stroke="#64748B" stroke-width="1.6" stroke-dasharray="5 4" marker-end="url(#arrowSlate)"/>
+          </g>
+        </svg>
+      </div>
+    </main>
+
+    <!-- NOTA ADHESIVA -->
+    <div id="stickyNote" class="sticky-note hidden">
+      <div class="sticky-note-head">
+        <span class="sticky-note-title">Orden sugerido para iniciar</span>
+        <button id="closeSticky" type="button" class="icon-close">✕</button>
+      </div>
+      <ul>
+        <li><strong>Paso 1:</strong> Cargar logo, datos y cuentas de ACTIO Perú.</li>
+        <li><strong>Paso 2:</strong> Migrar desde Excel los clientes, sedes y proveedores actuales.</li>
+        <li><strong>Paso 3:</strong> Registrar la flota con fechas de SOAT y Revisión Técnica.</li>
+        <li><strong>Paso 4:</strong> Cargar tarifas base para empezar a cotizar rápido en Módulo 2.</li>
+      </ul>
+    </div>
+
+    <!-- INSPECTOR -->
+    <div id="inspector" class="inspector-card hidden" role="dialog" aria-label="Detalle del paso">
+      <div class="inspector-head">
+        <div>
+          <span id="inspTag" class="inspector-tag"></span>
+          <h3 id="inspTitle" class="inspector-title"></h3>
+        </div>
+        <button id="closeInspector" type="button" class="icon-close" aria-label="Cerrar">✕</button>
+      </div>
+      <div id="inspRoles" class="inspector-roles"></div>
+      <p id="inspDesc" class="inspector-desc"></p>
+      <div id="inspRules" class="inspector-rules"></div>
+      <div id="inspActions" class="inspector-actions">
+        <a id="inspDrillLink" class="btn-drilldown hidden" href="#">Abrir módulo →</a>
+        <button id="inspCopyLink" type="button" class="btn-copy-link">Copiar enlace</button>
+      </div>
+    </div>
+
+    <!-- DICCIONARIO -->
+    <aside id="dictionaryDrawer" class="dictionary-drawer hidden" aria-label="Diccionario de procesos">
+      <div class="dictionary-head">
+        <div>
+          <h2>Diccionario de Procesos</h2>
+          <p class="dictionary-sub">Términos de negocio en lenguaje simple · ACTIO Perú</p>
+        </div>
+        <button id="closeDictionary" type="button" class="icon-close" aria-label="Cerrar diccionario">✕</button>
+      </div>
+      <div class="dictionary-nav-modules" id="dictionaryModules"></div>
+      <div class="dictionary-search-box">
+        <input id="dictionarySearch" class="dictionary-input" type="search" placeholder="Buscar: flota, SOAT, sede, tarifa, detracción..." />
+      </div>
+      <div id="dictionaryList" class="dictionary-list"></div>
+    </aside>
+
+    <!-- LEYENDA -->
+    <footer class="miro-legend">
+      <div class="legend-item">
+        <span class="legend-swatch" style="background:#1E2448;"></span>
+        <span>Maestro implementado</span>
+      </div>
+      <div class="legend-item">
+        <span class="legend-swatch" style="background:#EEF2FF;border:1px dashed #6366F1;"></span>
+        <span>Ficha de detalle / subregistros</span>
+      </div>
+      <div class="legend-item">
+        <span class="legend-swatch" style="background:#154354;border:1px solid #2DD4BF;"></span>
+        <span>Ingreso / Siguiente módulo (M2)</span>
+      </div>
+      <div class="legend-item">
+        <span class="legend-swatch" style="background:#FFFFFF;border:1px dashed #94A3B8;"></span>
+        <span>Uso en módulos futuros (M3–M5)</span>
+      </div>
+    </footer>
+
+    <!-- CONTROLES DE ZOOM -->
+    <div class="zoom-bar">
+      <button id="zoomOut" type="button" class="zoom-btn" title="Alejar">−</button>
+      <button id="zoomReset" type="button" class="zoom-readout" title="Restablecer vista">100%</button>
+      <button id="zoomIn" type="button" class="zoom-btn" title="Acercar">+</button>
+    </div>
+  </div>
+
+  <script src="_shared/glosario.js"></script>
+  <script src="_shared/miro-engine.js"></script>
+  <script>
+    ActioMiroBoard.init({
+      pageId: 'm1',
+      exportFilename: 'flujograma-maestros-actio.png',
+      nodeInfo: {
+        'm1-empresa': {
+          tag: 'Configuración Base',
+          title: 'Datos de ACTIO Perú',
+          roles: ['Administración', 'Gerencia'],
+          desc: 'Centraliza la identidad oficial de ACTIO Perú para que todas las cotizaciones y documentos salgan con el mismo formato.',
+          rules: [
+            'Guarda logo, RUC, razón social, dirección, correo y teléfonos.',
+            'Registra las cuentas bancarias en Soles/Dólares y la cuenta de detracción.',
+            'Permite definir las condiciones comerciales generales que aparecen en el PDF.'
+          ]
+        },
+        'm1-migracion': {
+          tag: 'Arranque del Sistema',
+          title: 'Carga Inicial y Registro Diario',
+          roles: ['Comercial', 'Operaciones', 'Administración'],
+          desc: 'Antes de empezar a operar, se puede migrar la información que hoy está en hojas de Excel hacia la base de datos del sistema.',
+          rules: [
+            'Los datos nuevos del día a día se agregan desde ventanas simples sin perder el orden.',
+            'Toda la empresa consulta la misma información actualizada al instante.'
+          ]
+        },
+        'm1-base': {
+          tag: 'Base Centralizada',
+          title: 'Orden y Respaldo de Datos',
+          roles: ['Administración', 'Gerencia'],
+          desc: 'Reemplaza archivos sueltos por una sola base de datos ordenada y fácil de buscar.',
+          rules: [
+            'Registra fecha y usuario de cada cambio realizado.',
+            'Al eliminar un registro, se archiva con borrado seguro para no dañar reportes antiguos.'
+          ]
+        },
+        'm1-clientes': {
+          tag: 'Submódulo 1.1 · Listo',
+          title: 'Clientes Corporativos',
+          roles: ['Comercial', 'Administración'],
+          desc: 'Directorio oficial de empresas cliente con sus datos fiscales, dirección, ubicación y código prefijo único.',
+          rules: [
+            'El prefijo del cliente se usa automáticamente para numerar cotizaciones y valorizaciones.',
+            'Valida que no se registre dos veces el mismo RUC o DNI.'
+          ]
+        },
+        'm1-sedes': {
+          tag: 'Ficha de Cliente',
+          title: 'Sedes / Operaciones y Contactos',
+          roles: ['Comercial', 'Operaciones', 'Administración'],
+          desc: 'Dentro de cada cliente se gestionan sus proyectos o sedes en distintas ciudades y las personas clave con quienes se coordina.',
+          rules: [
+            'Cada sede guarda su día de corte mensual (ej. día 25 o 30).',
+            'Indica si exige Orden de Compra (OC), HES, OS o firma de valorización.',
+            'Separa contactos por tipo: Comercial, Operaciones y Valorizaciones.'
+          ]
+        },
+        'm1-proveedores': {
+          tag: 'Submódulo 1.2 · Listo',
+          title: 'Proveedores y Talleres',
+          roles: ['Operaciones', 'Administración'],
+          desc: 'Registro de aliados que alquilan unidades a ACTIO Perú, talleres mecánicos y proveedores de servicios.',
+          rules: [
+            'Guarda RUC/DNI, dirección, ubicación y datos del contacto principal.',
+            'Permite marcar proveedores activos o inactivos sin borrar su historial.'
+          ]
+        },
+        'm1-cuentas-prov': {
+          tag: 'Ficha de Proveedor',
+          title: 'Cuentas Bancarias y Servicios',
+          roles: ['Administración', 'Operaciones'],
+          desc: 'Centraliza la información bancaria para pagar sin errores y qué servicios brinda cada proveedor.',
+          rules: [
+            'Admite cuenta corriente, ahorros y cuenta de detracción Banco de la Nación.',
+            'Muestra las placas vinculadas a ese proveedor y su catálogo de servicios.'
+          ]
+        },
+        'm1-flota': {
+          tag: 'Submódulo 1.3 · Listo',
+          title: 'Flota y Unidades',
+          roles: ['Operaciones'],
+          desc: 'Inventario de todas las placas, diferenciando claramente cuáles son propias de ACTIO Perú y cuáles son subarrendadas.',
+          rules: [
+            'Registra marca, modelo, tipo de vehículo, año, combustible y kilometraje.',
+            'Muestra el estado operativo: Disponible, En Servicio o En Mantenimiento.'
+          ]
+        },
+        'm1-docs-flota': {
+          tag: 'Control Preventivo',
+          title: 'Documentos Vehiculares y Mantenimiento',
+          roles: ['Operaciones'],
+          desc: 'Evita multas o paradas inesperadas controlando vencimientos y kilometraje desde un solo panel.',
+          rules: [
+            'Controla SOAT, Revisión Técnica, Póliza de Seguro, Homologación y Tarjeta de Propiedad.',
+            'Avisa con colores cuando un documento está vigente, por vencer o vencido.',
+            'Calcula cuántos kilómetros faltan para el próximo mantenimiento preventivo.'
+          ]
+        },
+        'm1-tarifarios': {
+          tag: 'Submódulo 1.4 · Listo',
+          title: 'Tarifarios y Catálogo de Servicios',
+          roles: ['Comercial', 'Gerencia'],
+          desc: 'Lista oficial de tarifas de alquiler y catálogo de servicios adicionales, viáticos o correctivos.',
+          rules: [
+            'Separa tarifas de Plan Regular y Servicio Spot, con o sin conductor.',
+            'Sirve como referencia rápida al momento de armar una cotización.'
+          ]
+        },
+        'm1-reglas-tarifa': {
+          tag: 'Condiciones Económicas',
+          title: 'Condiciones de Cobro y Kilometraje',
+          roles: ['Comercial', 'Gerencia'],
+          desc: 'Define cómo se cobra cada servicio y los límites de recorrido incluidos en la tarifa.',
+          rules: [
+            'Unidades de cobro: por día, mes, viaje, hora, servicio o unidad.',
+            'Define kilómetros libres incluidos y precio por kilómetro adicional.'
+          ]
+        },
+        'm1-controles': {
+          tag: 'Calidad de Información',
+          title: 'Reglas Compartidas de Maestros',
+          roles: ['Comercial', 'Operaciones', 'Administración', 'Gerencia'],
+          desc: 'Criterios simples que mantienen la base de datos ordenada conforme crece la operación.',
+          rules: [
+            'Impide duplicar RUC, placas o códigos de tarifa.',
+            'Permite desactivar registros antiguos sin afectar documentos ya emitidos.'
+          ]
+        },
+        'uso-m2': {
+          tag: 'Siguiente Paso · Módulo 2',
+          title: 'Gestión de Cotizaciones',
+          roles: ['Comercial', 'Gerencia'],
+          desc: 'Toma directamente los clientes, sedes, tarifas y proveedores registrados en Maestros para emitir propuestas rápidas en PDF.',
+          rules: ['Haz clic en el botón para ver el flujograma completo de Cotizaciones.'],
+          href: '02-cotizaciones.html',
+          hrefLabel: 'Abrir flujo de Cotizaciones →'
+        },
+        'uso-m3': {
+          tag: 'Continuidad · Módulo 3',
+          title: 'Operaciones, Flota y Actas',
+          roles: ['Operaciones'],
+          desc: 'Usará las placas disponibles con documentos al día para asignar unidades y emitir actas de entrega.',
+          rules: ['Módulo pendiente de validación detallada con el área de Operaciones.'],
+          href: 'index.html#m3-asignacion',
+          hrefLabel: 'Ver en Mapa General →'
+        },
+        'uso-m4': {
+          tag: 'Continuidad · Módulos 4 y 5',
+          title: 'Valorizaciones y Seguimiento',
+          roles: ['Administración'],
+          desc: 'Usará las fechas de corte, requisitos OC/HES de cada sede y cuentas bancarias de proveedores.',
+          rules: ['Módulo pendiente de validación detallada con Administración.'],
+          href: 'index.html#m4-clientes',
+          hrefLabel: 'Ver en Mapa General →'
+        }
+      }
+    });
+  </script>
+</body>
+</html>

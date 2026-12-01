@@ -1,0 +1,651 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Actio Cloud — Flujograma Módulo 2: Cotizaciones</title>
+  <link rel="stylesheet" href="_shared/miro-theme.css" />
+</head>
+<body>
+
+  <!-- BARRA SUPERIOR MIRO -->
+  <header class="miro-header">
+    <div class="miro-header-left">
+      <a href="index.html" class="brand-link" title="Volver al Mapa General">
+        <span class="brand-mark">
+          <svg width="13" height="13" viewBox="0 0 14 14" fill="none" aria-hidden="true">
+            <rect x="2" y="2" width="4" height="4" rx="1" fill="#60A5FA"/>
+            <rect x="8" y="2" width="4" height="4" rx="1" fill="#FFFFFF"/>
+            <rect x="2" y="8" width="4" height="4" rx="1" fill="#FFFFFF"/>
+            <rect x="8" y="8" width="4" height="4" rx="1" fill="#34D399"/>
+          </svg>
+        </span>
+        <span class="brand-name">Actio Cloud</span>
+      </a>
+      <span class="header-sep"></span>
+      <a href="index.html" class="back-pill">← Mapa General</a>
+      <h1 class="page-title">Módulo 2 — Gestión de Cotizaciones</h1>
+      <span class="header-sep header-sep--sub"></span>
+      <span class="page-subtitle">Planes Regulares y Spot</span>
+    </div>
+
+    <div class="miro-header-right">
+      <select id="roleFilter" class="role-select" aria-label="Filtrar pasos por área">
+        <option value="ALL">Todas las áreas</option>
+        <option value="Comercial">Área: Comercial</option>
+        <option value="Cliente">Participa: Cliente</option>
+        <option value="Operaciones">Área: Operaciones</option>
+        <option value="Administración">Área: Administración</option>
+        <option value="Gerencia">Área: Gerencia</option>
+      </select>
+      <button id="openDictionary" type="button" class="header-btn" title="Abrir diccionario de términos y procesos">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 1 0-5H20"/></svg>
+        <span>Diccionario</span>
+      </button>
+      <span class="pill-soft">Estado: ● En validación</span>
+      <span class="pill-primary">Fase 1 · ACTIO Perú</span>
+    </div>
+  </header>
+
+  <!-- PIZARRA PRINCIPAL -->
+  <div id="boardWrap" class="miro-workspace">
+
+    <div class="living-doc-badge" title="Estos flujos pueden ajustarse según los requerimientos del cliente">
+      <span class="living-doc-dot"></span>
+      <span>Flujo vivo · Ajustable con el cliente</span>
+    </div>
+
+    <!-- BARRA FLOTANTE IZQUIERDA -->
+    <aside class="miro-toolbar" aria-label="Herramientas de pizarra">
+      <button type="button" class="miro-tool-btn active" title="Arrastra para moverte · Clic para inspeccionar">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M5 3l14 9-6.2 1.8L10 20 5 3z"/></svg>
+      </button>
+      <button id="toolDict" type="button" class="miro-tool-btn" title="Abrir diccionario">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 1 0-5H20"/></svg>
+      </button>
+      <button id="toolNotes" type="button" class="miro-tool-btn" title="Ver resumen de cambios de estado">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V8Z"/><path d="M15 3v4a2 2 0 0 0 2 2h4"/></svg>
+      </button>
+      <button id="toolFit" type="button" class="miro-tool-btn" title="Centrar diagrama al 100%">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 17L17 7M7 7h10v10"/></svg>
+      </button>
+      <button id="toolGrid" type="button" class="miro-tool-btn" title="Mostrar / ocultar cuadrícula">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg>
+      </button>
+      <div class="miro-tool-divider"></div>
+      <button id="toolExport" type="button" class="miro-tool-btn" title="Descargar imagen PNG">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+      </button>
+    </aside>
+
+    <!-- ÁREA INTERACTIVA DE ZOOM Y PANEO -->
+    <main id="canvasScroll" class="canvas-viewport">
+      <div id="zoomStage" class="zoom-stage">
+        <svg id="flowchartSvg" viewBox="0 0 1400 720" width="100%" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Flujograma del Proceso de Cotización en Actio Cloud">
+          <defs>
+            <filter id="cardShadow" x="-8%" y="-8%" width="116%" height="124%">
+              <feDropShadow dx="0" dy="4" stdDeviation="5" flood-color="#0F172A" flood-opacity="0.08"/>
+            </filter>
+            <filter id="pillShadow" x="-15%" y="-15%" width="130%" height="145%">
+              <feDropShadow dx="0" dy="2" stdDeviation="3" flood-color="#0F172A" flood-opacity="0.12"/>
+            </filter>
+            <marker id="arrowDark" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+              <path d="M 1 1.5 L 9 5 L 1 8.5 z" fill="#334155"/>
+            </marker>
+            <marker id="arrowIndigo" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+              <path d="M 1 1.5 L 9 5 L 1 8.5 z" fill="#4F46E5"/>
+            </marker>
+            <marker id="arrowRose" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+              <path d="M 1 1.5 L 9 5 L 1 8.5 z" fill="#E11D48"/>
+            </marker>
+            <marker id="arrowSlate" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+              <path d="M 1 1.5 L 9 5 L 1 8.5 z" fill="#64748B"/>
+            </marker>
+          </defs>
+
+          <!-- ============================================================= -->
+          <!-- ZONA 1: ENTRADAS Y DATOS DE MAESTROS (M1) — VERDE             -->
+          <!-- ============================================================= -->
+          <g id="zone-maestros">
+            <rect x="20" y="14" width="292" height="692" rx="16" fill="#EFFBF5" stroke="#6EE7B7" stroke-width="1.6"/>
+            <rect x="36" y="28" width="224" height="24" rx="12" fill="#D1FAE5"/>
+            <text x="48" y="44" font-size="10.5" font-weight="800" fill="#065F46" letter-spacing="0.4">✓ DATOS DE PARTIDA (M1)</text>
+            <text x="36" y="72" font-size="10" font-weight="700" fill="#047857" letter-spacing="0.5">INFORMACIÓN LISTA EN EL SISTEMA</text>
+
+            <g class="node-group" data-node="m1-cliente">
+              <rect x="36" y="84" width="260" height="92" rx="12" fill="#1E2448" filter="url(#cardShadow)"/>
+              <rect x="224" y="94" width="60" height="18" rx="9" fill="#10B981"/>
+              <text x="254" y="106.5" text-anchor="middle" font-size="9" font-weight="800" fill="#FFFFFF">✓ LISTO</text>
+              <text x="50" y="119" font-size="13" font-weight="700" fill="#FFFFFF">1.1 Cliente y Solicitud</text>
+              <text x="50" y="141" font-size="10.5" fill="#CBD5E1">Canal: Web / WhatsApp / Correo</text>
+              <text x="50" y="158" font-size="10.5" fill="#94A3B8">Sede/operación, contacto y req. OC/HES</text>
+            </g>
+
+            <g class="node-group" data-node="m1-modalidad">
+              <rect x="36" y="190" width="260" height="92" rx="12" fill="#1E2448" filter="url(#cardShadow)"/>
+              <rect x="224" y="200" width="60" height="18" rx="9" fill="#10B981"/>
+              <text x="254" y="212.5" text-anchor="middle" font-size="9" font-weight="800" fill="#FFFFFF">✓ LISTO</text>
+              <text x="50" y="225" font-size="13" font-weight="700" fill="#FFFFFF">1.2 Modalidad y Moneda</text>
+              <text x="50" y="247" font-size="10.5" fill="#CBD5E1">Plan Regular o Spot · Con/Sin chofer</text>
+              <text x="50" y="264" font-size="10.5" fill="#94A3B8">Una sola moneda (Soles / Dólares)</text>
+            </g>
+
+            <g class="node-group" data-node="m1-tarifario">
+              <rect x="36" y="296" width="260" height="92" rx="12" fill="#1E2448" filter="url(#cardShadow)"/>
+              <rect x="224" y="306" width="60" height="18" rx="9" fill="#10B981"/>
+              <text x="254" y="318.5" text-anchor="middle" font-size="9" font-weight="800" fill="#FFFFFF">✓ LISTO</text>
+              <text x="50" y="331" font-size="13" font-weight="700" fill="#FFFFFF">1.3 Tarifario y Servicios</text>
+              <text x="50" y="353" font-size="10.5" fill="#CBD5E1">Tarifa base, KM libre y KM excedente</text>
+              <text x="50" y="370" font-size="10.5" fill="#94A3B8">Cobro por día, mes, viaje o servicio</text>
+            </g>
+
+            <g class="node-group" data-node="m1-proveedores">
+              <rect x="36" y="402" width="260" height="92" rx="12" fill="#1E2448" filter="url(#cardShadow)"/>
+              <rect x="224" y="412" width="60" height="18" rx="9" fill="#10B981"/>
+              <text x="254" y="424.5" text-anchor="middle" font-size="9" font-weight="800" fill="#FFFFFF">✓ LISTO</text>
+              <text x="50" y="437" font-size="13" font-weight="700" fill="#FFFFFF">1.4 Proveedores (Opcional)</text>
+              <text x="50" y="459" font-size="10.5" fill="#CBD5E1">Subarrendadores y tarifa pactada</text>
+              <text x="50" y="476" font-size="10.5" fill="#94A3B8">Permite ver ganancia interna estimada</text>
+            </g>
+
+            <g class="node-group" data-node="m1-reglas">
+              <rect x="36" y="514" width="260" height="174" rx="12" fill="#FFFFFF" stroke="#10B981" stroke-width="1.5"/>
+              <text x="166" y="540" text-anchor="middle" font-size="11" font-weight="800" fill="#047857" letter-spacing="0.3">✓ CÁLCULOS AUTOMÁTICOS</text>
+              <line x1="56" y1="552" x2="276" y2="552" stroke="#D1FAE5" stroke-width="1.2"/>
+              <text x="166" y="574" text-anchor="middle" font-size="11" font-weight="600" fill="#1E293B">Código correlativo automático</text>
+              <text x="166" y="596" text-anchor="middle" font-size="10.6" fill="#475569">Subtotal + IGV 18% y Total exacto</text>
+              <text x="166" y="618" text-anchor="middle" font-size="10.6" fill="#475569">Sin mezclar Soles con Dólares</text>
+              <text x="166" y="640" text-anchor="middle" font-size="10.6" fill="#475569">Margen comercial solo vista interna</text>
+              <text x="166" y="662" text-anchor="middle" font-size="10.6" fill="#475569">Historial de cambios y borrado seguro</text>
+            </g>
+          </g>
+
+          <!-- ============================================================= -->
+          <!-- ZONA 2: CICLO COMERCIAL DE COTIZACIÓN (MÓDULO 2) — ÍNDIGO     -->
+          <!-- ============================================================= -->
+          <g id="zone-cotizacion">
+            <rect x="336" y="14" width="786" height="692" rx="16" fill="#F4F6FF" stroke="#818CF8" stroke-width="1.6" stroke-dasharray="7 5"/>
+            <rect x="354" y="28" width="320" height="24" rx="12" fill="#E0E7FF"/>
+            <text x="366" y="44" font-size="10.5" font-weight="800" fill="#3730A3" letter-spacing="0.4">⚙ CICLO COMERCIAL DE COTIZACIÓN (MÓDULO 2)</text>
+
+            <!-- Cursores de Áreas -->
+            <g transform="translate(454, 52)" filter="url(#pillShadow)">
+              <path d="M0,0 L4,14 L7.5,9.5 L13,9 Z" fill="#2563EB"/>
+              <rect x="11" y="8" width="78" height="22" rx="11" fill="#2563EB"/>
+              <text x="50" y="22.5" text-anchor="middle" font-size="10.5" font-weight="700" fill="#FFFFFF">Comercial</text>
+            </g>
+            <g transform="translate(700, 52)" filter="url(#pillShadow)">
+              <path d="M0,0 L4,14 L7.5,9.5 L13,9 Z" fill="#F43F5E"/>
+              <rect x="11" y="8" width="68" height="22" rx="11" fill="#F43F5E"/>
+              <text x="45" y="22.5" text-anchor="middle" font-size="10.5" font-weight="700" fill="#FFFFFF">Cliente</text>
+            </g>
+            <g transform="translate(932, 52)" filter="url(#pillShadow)">
+              <path d="M0,0 L4,14 L7.5,9.5 L13,9 Z" fill="#1E2448"/>
+              <rect x="11" y="8" width="114" height="22" rx="11" fill="#1E2448"/>
+              <text x="68" y="22.5" text-anchor="middle" font-size="10.5" font-weight="700" fill="#FFFFFF">Control / Cierre</text>
+            </g>
+
+            <!-- Títulos de Fase -->
+            <text x="360" y="96" font-size="10" font-weight="700" fill="#4338CA" letter-spacing="0.5">FASE 1 · ELABORACIÓN</text>
+            <text x="612" y="96" font-size="10" font-weight="700" fill="#4338CA" letter-spacing="0.5">FASE 2 · EMISIÓN Y ENVÍO</text>
+            <text x="880" y="96" font-size="10" font-weight="700" fill="#4338CA" letter-spacing="0.5">FASE 3 · DECISIÓN</text>
+
+            <!-- 2.1 CABECERA -->
+            <g class="node-group" data-node="c-borrador">
+              <rect x="360" y="108" width="210" height="106" rx="12" fill="#154354" stroke="#2DD4BF" stroke-width="1.8" filter="url(#cardShadow)"/>
+              <rect x="558" y="98" width="20" height="16" rx="3" fill="#FACC15" stroke="#EAB308" stroke-width="1"/>
+              <line x1="562" y1="104" x2="574" y2="104" stroke="#854D0E" stroke-width="1.2"/>
+              <line x1="562" y1="109" x2="571" y2="109" stroke="#854D0E" stroke-width="1.2"/>
+              <rect x="462" y="118" width="96" height="18" rx="9" fill="#0EA5E9"/>
+              <text x="510" y="130.5" text-anchor="middle" font-size="9" font-weight="800" fill="#FFFFFF">● BORRADOR</text>
+              <text x="374" y="154" font-size="13" font-weight="700" fill="#FFFFFF">2.1 Datos Generales</text>
+              <text x="374" y="175" font-size="10.5" fill="#CCFBF1">Cliente, sede, contacto y canal</text>
+              <text x="374" y="192" font-size="10.5" fill="#99F6E4">Emisión, vigencia y forma de pago</text>
+            </g>
+
+            <!-- 2.2 ÍTEMS Y MARGEN -->
+            <g class="node-group" data-node="c-items">
+              <rect x="360" y="252" width="210" height="114" rx="12" fill="#EEF2FF" stroke="#818CF8" stroke-width="1.5" stroke-dasharray="5 4" filter="url(#cardShadow)"/>
+              <rect x="480" y="262" width="78" height="18" rx="9" fill="#FFFFFF" stroke="#C7D2FE" stroke-width="1"/>
+              <text x="519" y="274.5" text-anchor="middle" font-size="9" font-weight="800" fill="#4338CA">● CÁLCULO</text>
+              <text x="374" y="298" font-size="13" font-weight="700" fill="#1E2448">2.2 Ítems y Margen</text>
+              <text x="374" y="319" font-size="10.5" fill="#475569">Unid × Periodos × Tarifa pactada</text>
+              <text x="374" y="336" font-size="10.5" fill="#475569">KM libre/extra · Subtotal + IGV 18%</text>
+              <text x="374" y="353" font-size="10.5" fill="#6366F1" font-weight="600">Costo proveedor y margen (privado)</text>
+            </g>
+
+            <!-- 2.3 PROPUESTA FORMAL (PDF) -->
+            <g class="node-group" data-node="c-pdf">
+              <rect x="612" y="108" width="212" height="106" rx="12" fill="#EEF2FF" stroke="#818CF8" stroke-width="1.5" stroke-dasharray="5 4" filter="url(#cardShadow)"/>
+              <rect x="742" y="118" width="70" height="18" rx="9" fill="#FFFFFF" stroke="#C7D2FE" stroke-width="1"/>
+              <text x="777" y="130.5" text-anchor="middle" font-size="9" font-weight="800" fill="#4338CA">● PDF</text>
+              <text x="626" y="154" font-size="13" font-weight="700" fill="#1E2448">2.3 Propuesta Formal</text>
+              <text x="626" y="175" font-size="10.5" fill="#475569">Vista previa, impresión y PDF</text>
+              <text x="626" y="192" font-size="10.5" fill="#475569">Cuentas bancarias · Sin margen</text>
+            </g>
+
+            <!-- 2.4 ENVIADA AL CLIENTE -->
+            <g class="node-group" data-node="c-enviada">
+              <rect x="612" y="252" width="212" height="114" rx="12" fill="#154354" stroke="#2DD4BF" stroke-width="1.8" filter="url(#cardShadow)"/>
+              <rect x="812" y="242" width="20" height="16" rx="3" fill="#22C55E" stroke="#16A34A" stroke-width="1"/>
+              <line x1="816" y1="248" x2="828" y2="248" stroke="#FFFFFF" stroke-width="1.2"/>
+              <line x1="816" y1="253" x2="825" y2="253" stroke="#FFFFFF" stroke-width="1.2"/>
+              <rect x="720" y="262" width="92" height="18" rx="9" fill="#2563EB"/>
+              <text x="766" y="274.5" text-anchor="middle" font-size="9" font-weight="800" fill="#FFFFFF">● ENVIADA</text>
+              <text x="626" y="298" font-size="13" font-weight="700" fill="#FFFFFF">2.4 Enviada al Cliente</text>
+              <text x="626" y="319" font-size="10.5" fill="#CCFBF1">Envío por Correo / WhatsApp / Web</text>
+              <text x="626" y="336" font-size="10.5" fill="#99F6E4">Seguimiento de fecha de vigencia</text>
+              <text x="626" y="353" font-size="10.5" fill="#FDE68A" font-weight="600">Aviso automático si el plazo venció</text>
+            </g>
+
+            <!-- REABRIR A BORRADOR -->
+            <g class="node-group" data-node="c-reabrir">
+              <rect x="622" y="446" width="192" height="68" rx="12" fill="#FFF1F2" stroke="#FB7185" stroke-width="1.5" stroke-dasharray="5 4" filter="url(#cardShadow)"/>
+              <text x="718" y="474" text-anchor="middle" font-size="12.5" font-weight="800" fill="#BE123C">Reabrir a Borrador</text>
+              <text x="718" y="494" text-anchor="middle" font-size="10.5" fill="#64748B">Ciclo Ajuste ↔ Reenvío</text>
+            </g>
+
+            <!-- META MÓDULO 2: APROBADA -->
+            <g class="node-group" data-node="c-aprobada">
+              <rect x="880" y="108" width="218" height="106" rx="12" fill="#2E3192" filter="url(#cardShadow)"/>
+              <rect x="976" y="118" width="110" height="18" rx="9" fill="#6366F1"/>
+              <text x="1031" y="130.5" text-anchor="middle" font-size="9" font-weight="800" fill="#FFFFFF">META MÓDULO 2</text>
+              <text x="896" y="155" font-size="13.5" font-weight="800" fill="#FFFFFF">Cotización Aprobada</text>
+              <text x="896" y="176" font-size="10.5" fill="#E0E7FF">Registra fecha de aprobación</text>
+              <text x="896" y="193" font-size="10.5" fill="#C7D2FE">Protegida contra cambios</text>
+            </g>
+
+            <!-- ROMBO DECISIÓN -->
+            <g class="node-group" data-node="c-decision">
+              <polygon points="989,250 1073,309 989,368 905,309" fill="#FFE4E6" stroke="#F43F5E" stroke-width="1.7" filter="url(#cardShadow)"/>
+              <text x="989" y="304" text-anchor="middle" font-size="12" font-weight="800" fill="#1E2448">¿Cliente aprueba</text>
+              <text x="989" y="321" text-anchor="middle" font-size="12" font-weight="800" fill="#1E2448">la propuesta?</text>
+            </g>
+
+            <!-- RECHAZADA / VENCIDA -->
+            <g class="node-group" data-node="c-rechazada">
+              <rect x="880" y="434" width="218" height="92" rx="12" fill="#FFFFFF" stroke="#F43F5E" stroke-width="1.6" filter="url(#cardShadow)"/>
+              <rect x="976" y="444" width="110" height="18" rx="9" fill="#FFE4E6"/>
+              <text x="1031" y="456.5" text-anchor="middle" font-size="9" font-weight="800" fill="#BE123C">✕ CIERRE / VENC.</text>
+              <text x="989" y="481" text-anchor="middle" font-size="13" font-weight="800" fill="#BE123C">Rechazada / Vencida</text>
+              <text x="989" y="500" text-anchor="middle" font-size="10.5" fill="#475569">Motivo de rechazo o vigencia expirada</text>
+              <text x="989" y="515" text-anchor="middle" font-size="10" fill="#64748B">Queda en historial (se puede reabrir)</text>
+            </g>
+
+            <!-- BANNER INFERIOR -->
+            <g class="node-group" data-node="c-controles">
+              <rect x="360" y="576" width="738" height="106" rx="14" fill="#FFFFFF" stroke="#818CF8" stroke-width="1.4" stroke-dasharray="6 4" filter="url(#cardShadow)"/>
+              <rect x="378" y="614" width="166" height="30" rx="8" fill="#EEF2FF" stroke="#C7D2FE" stroke-width="1"/>
+              <text x="461" y="633" text-anchor="middle" font-size="10.5" font-weight="800" fill="#3730A3" letter-spacing="0.4">REGLAS DE PROTECCIÓN</text>
+              <text x="564" y="616" font-size="12.5" font-weight="800" fill="#1E2448">Bloqueo al Aprobar · Validación de Ítems · Duplicar (+15 días)</text>
+              <text x="564" y="638" font-size="10.5" fill="#475569">• No deja enviar ni aprobar si falta detalle de ítems · Valida coherencia de fechas</text>
+              <text x="564" y="657" font-size="10.5" fill="#475569">• Una cotización aprobada no se modifica ni borra; para cambios se duplica una nueva</text>
+            </g>
+          </g>
+
+          <!-- ============================================================= -->
+          <!-- ZONA 3: SALIDAS Y CONTINUIDAD (M3 – M4) — GRIS                -->
+          <!-- ============================================================= -->
+          <g id="zone-salidas">
+            <rect x="1146" y="14" width="234" height="692" rx="16" fill="#F8FAFC" stroke="#CBD5E1" stroke-width="1.6" stroke-dasharray="6 5"/>
+            <rect x="1162" y="28" width="194" height="24" rx="12" fill="#E2E8F0"/>
+            <text x="1174" y="44" font-size="10.5" font-weight="800" fill="#475569" letter-spacing="0.4">→ SALIDAS Y CONTINUIDAD</text>
+
+            <g class="node-group" data-node="s-m3">
+              <rect x="1166" y="108" width="194" height="122" rx="12" fill="#FFFFFF" stroke="#94A3B8" stroke-width="1.4" stroke-dasharray="5 4" filter="url(#cardShadow)"/>
+              <text x="1263" y="133" text-anchor="middle" font-size="9.5" font-weight="800" fill="#64748B" letter-spacing="0.5">MÓDULO 3 · OPERACIONES</text>
+              <text x="1263" y="156" text-anchor="middle" font-size="13" font-weight="800" fill="#1E2448">Asignación y Actas</text>
+              <text x="1263" y="177" text-anchor="middle" font-size="10.5" fill="#475569">Flota propia o terceros,</text>
+              <text x="1263" y="194" text-anchor="middle" font-size="10.5" fill="#475569">actas de entrega/devolución</text>
+              <text x="1263" y="211" text-anchor="middle" font-size="10.5" fill="#475569">y control de kilometraje</text>
+            </g>
+
+            <g class="node-group" data-node="s-m4">
+              <rect x="1166" y="268" width="194" height="122" rx="12" fill="#FFFFFF" stroke="#94A3B8" stroke-width="1.4" stroke-dasharray="5 4" filter="url(#cardShadow)"/>
+              <text x="1263" y="293" text-anchor="middle" font-size="9.5" font-weight="800" fill="#64748B" letter-spacing="0.5">MÓDULO 4 · VALORIZACIONES</text>
+              <text x="1263" y="316" text-anchor="middle" font-size="13" font-weight="800" fill="#1E2448">Valoriz. Vinculadas</text>
+              <text x="1263" y="337" text-anchor="middle" font-size="10.5" fill="#475569">Toma las tarifas pactadas,</text>
+              <text x="1263" y="354" text-anchor="middle" font-size="10.5" fill="#475569">KM libre, moneda (PEN/USD)</text>
+              <text x="1263" y="371" text-anchor="middle" font-size="10.5" fill="#475569">y requisitos OC / HES / OS</text>
+            </g>
+
+            <g class="node-group" data-node="s-duplicar">
+              <rect x="1166" y="428" width="194" height="122" rx="12" fill="#FFFFFF" stroke="#818CF8" stroke-width="1.4" stroke-dasharray="5 4" filter="url(#cardShadow)"/>
+              <text x="1263" y="453" text-anchor="middle" font-size="9.5" font-weight="800" fill="#4338CA" letter-spacing="0.5">NUEVA VERSIÓN</text>
+              <text x="1263" y="476" text-anchor="middle" font-size="13" font-weight="800" fill="#1E2448">Duplicar Cotización</text>
+              <text x="1263" y="497" text-anchor="middle" font-size="10.5" fill="#475569">Copia datos e ítems</text>
+              <text x="1263" y="514" text-anchor="middle" font-size="10.5" fill="#475569">en un nuevo Borrador</text>
+              <text x="1263" y="531" text-anchor="middle" font-size="10.5" fill="#475569">con vigencia +15 días</text>
+            </g>
+
+            <g transform="translate(1208, 608)" filter="url(#pillShadow)">
+              <rect x="0" y="0" width="110" height="28" rx="14" fill="#F59E0B"/>
+              <text x="55" y="18" text-anchor="middle" font-size="11" font-weight="800" fill="#FFFFFF">Operaciones</text>
+            </g>
+          </g>
+
+          <!-- ============================================================= -->
+          <!-- CONECTORES LIMPIOS (CERO CRUCES)                              -->
+          <!-- ============================================================= -->
+          <g id="connectors" fill="none" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M 296 130 H 320 V 236 H 296" stroke="#334155" stroke-width="1.7"/>
+            <path d="M 320 161 H 357" stroke="#334155" stroke-width="1.7" marker-end="url(#arrowDark)"/>
+            <path d="M 296 342 H 320 V 448 H 296" stroke="#334155" stroke-width="1.7"/>
+            <path d="M 320 309 H 357" stroke="#334155" stroke-width="1.7" marker-end="url(#arrowDark)"/>
+
+            <path d="M 465 214 V 249" stroke="#334155" stroke-width="1.8" marker-end="url(#arrowDark)"/>
+
+            <path d="M 570 309 H 591 V 161 H 609" stroke="#334155" stroke-width="1.8" marker-end="url(#arrowDark)"/>
+            <rect x="562" y="223" width="58" height="20" rx="10" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1"/>
+            <text x="591" y="236.5" text-anchor="middle" font-size="9.5" font-weight="700" fill="#334155">≥ 1 ítem</text>
+
+            <path d="M 718 214 V 249" stroke="#334155" stroke-width="1.8" marker-end="url(#arrowDark)"/>
+            <path d="M 824 309 H 902" stroke="#334155" stroke-width="1.8" marker-end="url(#arrowDark)"/>
+
+            <path d="M 989 250 V 217" stroke="#2E3192" stroke-width="2" marker-end="url(#arrowIndigo)"/>
+            <rect x="945" y="222" width="88" height="19" rx="9.5" fill="#FFFFFF" stroke="#C7D2FE" stroke-width="1"/>
+            <text x="989" y="234.8" text-anchor="middle" font-size="9.5" font-weight="800" fill="#2E3192">SÍ · Aprobada</text>
+
+            <path d="M 989 368 V 431" stroke="#E11D48" stroke-width="1.8" marker-end="url(#arrowRose)"/>
+            <rect x="948" y="388" width="82" height="20" rx="10" fill="#FFFFFF" stroke="#FECDD3" stroke-width="1"/>
+            <text x="989" y="401.5" text-anchor="middle" font-size="9.5" font-weight="800" fill="#BE123C">NO / Vencida</text>
+
+            <path d="M 718 366 V 443" stroke="#E11D48" stroke-width="1.6" stroke-dasharray="5 4" marker-end="url(#arrowRose)"/>
+            <rect x="687" y="393" width="62" height="20" rx="10" fill="#FFFFFF" stroke="#FECDD3" stroke-width="1"/>
+            <text x="718" y="406.5" text-anchor="middle" font-size="9.5" font-weight="700" fill="#BE123C">Ajustar</text>
+
+            <path d="M 880 480 H 817" stroke="#E11D48" stroke-width="1.6" stroke-dasharray="5 4" marker-end="url(#arrowRose)"/>
+            <rect x="824" y="457" width="48" height="18" rx="9" fill="#FFFFFF" stroke="#FECDD3" stroke-width="1"/>
+            <text x="848" y="469.5" text-anchor="middle" font-size="9" font-weight="700" fill="#BE123C">Reabrir</text>
+
+            <path d="M 622 480 H 465 V 369" stroke="#E11D48" stroke-width="1.7" stroke-dasharray="5 4" marker-end="url(#arrowRose)"/>
+            <rect x="486" y="469" width="112" height="22" rx="11" fill="#FFFFFF" stroke="#FECDD3" stroke-width="1"/>
+            <text x="542" y="483.5" text-anchor="middle" font-size="9.5" font-weight="800" fill="#BE123C">Vuelve a Borrador</text>
+
+            <path d="M 1098 161 H 1163" stroke="#64748B" stroke-width="1.6" stroke-dasharray="5 4" marker-end="url(#arrowSlate)"/>
+            <path d="M 1134 161 V 489 H 1163" stroke="#64748B" stroke-width="1.6" stroke-dasharray="5 4" marker-end="url(#arrowSlate)"/>
+            <path d="M 1134 329 H 1163" stroke="#64748B" stroke-width="1.6" stroke-dasharray="5 4" marker-end="url(#arrowSlate)"/>
+            <rect x="1114" y="139" width="38" height="17" rx="8.5" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1"/>
+            <text x="1133" y="150.5" text-anchor="middle" font-size="9" font-weight="700" fill="#475569">M3/M4</text>
+            <rect x="1104" y="465" width="54" height="18" rx="9" fill="#FFFFFF" stroke="#C7D2FE" stroke-width="1"/>
+            <text x="1131" y="477.5" text-anchor="middle" font-size="9" font-weight="700" fill="#4338CA">Cambios</text>
+          </g>
+        </svg>
+      </div>
+    </main>
+
+    <!-- NOTA ADHESIVA -->
+    <div id="stickyNote" class="sticky-note hidden">
+      <div class="sticky-note-head">
+        <span class="sticky-note-title">Resumen de Estados Permitidos</span>
+        <button id="closeSticky" type="button" class="icon-close">✕</button>
+      </div>
+      <ul>
+        <li><strong>Borrador:</strong> puede pasar a Enviada (si tiene ítems) o Rechazada.</li>
+        <li><strong>Enviada:</strong> puede pasar a Aprobada, Rechazada, Vencida o volver a Borrador.</li>
+        <li><strong>Aprobada:</strong> queda protegida sin edición (si hay cambios, usar <em>Duplicar</em>).</li>
+        <li><strong>Rechazada o Vencida:</strong> se pueden reabrir como Borrador si el cliente retoma.</li>
+      </ul>
+    </div>
+
+    <!-- INSPECTOR -->
+    <div id="inspector" class="inspector-card hidden" role="dialog" aria-label="Detalle del paso">
+      <div class="inspector-head">
+        <div>
+          <span id="inspTag" class="inspector-tag"></span>
+          <h3 id="inspTitle" class="inspector-title"></h3>
+        </div>
+        <button id="closeInspector" type="button" class="icon-close" aria-label="Cerrar">✕</button>
+      </div>
+      <div id="inspRoles" class="inspector-roles"></div>
+      <p id="inspDesc" class="inspector-desc"></p>
+      <div id="inspRules" class="inspector-rules"></div>
+      <div id="inspActions" class="inspector-actions">
+        <a id="inspDrillLink" class="btn-drilldown hidden" href="#">Ir al módulo →</a>
+        <button id="inspCopyLink" type="button" class="btn-copy-link">Copiar enlace</button>
+      </div>
+    </div>
+
+    <!-- DICCIONARIO -->
+    <aside id="dictionaryDrawer" class="dictionary-drawer hidden" aria-label="Diccionario de procesos">
+      <div class="dictionary-head">
+        <div>
+          <h2>Diccionario de Procesos</h2>
+          <p class="dictionary-sub">Términos de negocio en lenguaje simple · ACTIO Perú</p>
+        </div>
+        <button id="closeDictionary" type="button" class="icon-close" aria-label="Cerrar diccionario">✕</button>
+      </div>
+      <div class="dictionary-nav-modules" id="dictionaryModules"></div>
+      <div class="dictionary-search-box">
+        <input id="dictionarySearch" class="dictionary-input" type="search" placeholder="Buscar: vigencia, margen, KM libre, duplicar..." />
+      </div>
+      <div id="dictionaryList" class="dictionary-list"></div>
+    </aside>
+
+    <!-- LEYENDA -->
+    <footer class="miro-legend">
+      <div class="legend-item">
+        <span class="legend-swatch" style="background:#1E2448;"></span>
+        <span>Datos base (M1 listo)</span>
+      </div>
+      <div class="legend-item">
+        <span class="legend-swatch" style="background:#154354;border:1px solid #2DD4BF;"></span>
+        <span>Estado activo (Borrador / Enviada)</span>
+      </div>
+      <div class="legend-item">
+        <span class="legend-swatch" style="background:#EEF2FF;border:1px dashed #6366F1;"></span>
+        <span>Cálculo / Documento PDF</span>
+      </div>
+      <div class="legend-item">
+        <span class="legend-diamond" style="background:#FFE4E6;border:1px solid #F43F5E;"></span>
+        <span>Punto de decisión</span>
+      </div>
+      <div class="legend-item">
+        <span class="legend-swatch" style="background:#2E3192;"></span>
+        <span>Meta M2 (Aprobada)</span>
+      </div>
+      <div class="legend-item">
+        <span class="legend-swatch" style="background:#FFFFFF;border:1px dashed #94A3B8;"></span>
+        <span>Continuidad (M3–M4)</span>
+      </div>
+    </footer>
+
+    <!-- CONTROLES DE ZOOM -->
+    <div class="zoom-bar">
+      <button id="zoomOut" type="button" class="zoom-btn" title="Alejar">−</button>
+      <button id="zoomReset" type="button" class="zoom-readout" title="Restablecer vista">100%</button>
+      <button id="zoomIn" type="button" class="zoom-btn" title="Acercar">+</button>
+    </div>
+  </div>
+
+  <script src="_shared/glosario.js"></script>
+  <script src="_shared/miro-engine.js"></script>
+  <script>
+    ActioMiroBoard.init({
+      pageId: 'm2',
+      exportFilename: 'flujograma-cotizaciones-actio.png',
+      nodeInfo: {
+        'm1-cliente': {
+          tag: 'Datos de Entrada · M1',
+          title: '1.1 Cliente y Solicitud',
+          roles: ['Comercial', 'Cliente'],
+          desc: 'Se elige el cliente registrado, su sede u operación y la persona de contacto, indicando por qué canal llegó el pedido.',
+          rules: [
+            'Canales disponibles: Portal Web, WhatsApp y Correo electrónico.',
+            'El sistema muestra automáticamente si esa sede pide OC, HES, OS o firma.'
+          ],
+          href: '01-maestros.html#m1-clientes',
+          hrefLabel: 'Ver en M1 Maestros →'
+        },
+        'm1-modalidad': {
+          tag: 'Datos de Entrada · M1',
+          title: '1.2 Modalidad y Moneda',
+          roles: ['Comercial'],
+          desc: 'Define si el servicio es alquiler recurrente o puntual, si incluye conductor y en qué moneda se cotiza.',
+          rules: [
+            'Servicio: Plan Regular (mensual/recurrente) o Spot (puntual).',
+            'Operación: Con conductor o Sin conductor.',
+            'Moneda única por cotización: Soles (PEN) o Dólares (USD).'
+          ]
+        },
+        'm1-tarifario': {
+          tag: 'Datos de Entrada · M1',
+          title: '1.3 Tarifario y Servicios',
+          roles: ['Comercial', 'Gerencia'],
+          desc: 'Permite jalar precios directamente del tarifario oficial o ingresar una tarifa especial negociada.',
+          rules: [
+            'Soporta cobro por día, mes, viaje, hora o servicio.',
+            'Trae sugeridos el kilometraje libre y la tarifa por kilómetro adicional.'
+          ],
+          href: '01-maestros.html#m1-tarifarios',
+          hrefLabel: 'Ver en M1 Maestros →'
+        },
+        'm1-proveedores': {
+          tag: 'Datos de Entrada · M1',
+          title: '1.4 Proveedores (Opcional)',
+          roles: ['Comercial', 'Operaciones'],
+          desc: 'Si se usará una unidad subarrendada, se puede indicar qué proveedor la brinda y cuánto nos cobra.',
+          rules: [
+            'Calcula automáticamente el costo estimado y la ganancia bruta interna.',
+            'Estos montos son privados y nunca se muestran al cliente.'
+          ],
+          href: '01-maestros.html#m1-proveedores',
+          hrefLabel: 'Ver en M1 Maestros →'
+        },
+        'm1-reglas': {
+          tag: 'Automatización',
+          title: 'Cálculos Automáticos y Respaldo',
+          roles: ['Comercial', 'Administración', 'Gerencia'],
+          desc: 'Evita errores de fórmulas en Excel haciendo todos los cálculos de forma uniforme en la base de datos.',
+          rules: [
+            'Asigna un código correlativo único por año y cliente (ej. 2026-CLI-COT-0001).',
+            'Calcula Subtotal, IGV 18% y Total sin mezclar monedas.',
+            'Conserva el historial de cambios y usa borrado seguro.'
+          ]
+        },
+        'c-borrador': {
+          tag: 'Estado: Borrador',
+          title: '2.1 Datos Generales (Borrador)',
+          roles: ['Comercial'],
+          desc: 'Toda cotización comienza en Borrador para poder armarla con calma, corregir precios o ajustar condiciones antes de enviarla.',
+          rules: [
+            'Registra fecha de emisión, fecha de vigencia, plazo de crédito y condiciones de pago.',
+            'Verifica al instante que el código de cotización no esté repetido.'
+          ]
+        },
+        'c-items': {
+          tag: 'Detalle Económico',
+          title: '2.2 Ítems, Tarifas y Margen',
+          roles: ['Comercial', 'Gerencia'],
+          desc: 'Se agregan las unidades o servicios solicitados. Cada línea recalcula el subtotal, el IGV y el margen estimado.',
+          rules: [
+            'Cálculo por línea: Cantidad de unidades × Periodos × Tarifa pactada.',
+            'Permite agregar KM libre, precio por KM extra y observaciones por línea.',
+            'Muestra el resumen interno de costo proveedor y porcentaje de ganancia.'
+          ]
+        },
+        'c-pdf': {
+          tag: 'Documento al Cliente',
+          title: '2.3 Propuesta Formal (PDF)',
+          roles: ['Comercial', 'Cliente'],
+          desc: 'Genera la cotización lista para imprimir o guardar en PDF con logo, condiciones y cuentas bancarias de ACTIO Perú.',
+          rules: [
+            'Muestra únicamente la información comercial para el cliente (sin costos internos).',
+            'Exige tener al menos 1 ítem registrado antes de pasar a Enviada.'
+          ]
+        },
+        'c-enviada': {
+          tag: 'Estado: Enviada',
+          title: '2.4 Enviada al Cliente',
+          roles: ['Comercial', 'Cliente'],
+          desc: 'Indica que la propuesta ya se remitió al cliente (por Correo, WhatsApp o Web) y está a la espera de respuesta.',
+          rules: [
+            'Monitorea la fecha de vigencia y muestra alerta si el plazo ya venció.',
+            'Si el cliente pide ajustes de tarifa, se puede reabrir a Borrador.'
+          ]
+        },
+        'c-decision': {
+          tag: 'Decisión Comercial',
+          title: '¿Cliente aprueba la propuesta?',
+          roles: ['Cliente', 'Comercial'],
+          desc: 'Define el resultado de la negociación según la respuesta del cliente o el vencimiento del plazo ofrecido.',
+          rules: [
+            'SÍ → Se marca Aprobada registrando la fecha de aprobación.',
+            'Ajustes → Vuelve a Borrador para corregir y reenviar.',
+            'NO / Plazo vencido → Se cierra como Rechazada o Vencida.'
+          ]
+        },
+        'c-aprobada': {
+          tag: 'Estado Final: Aprobada',
+          title: 'Cotización Aprobada (Meta M2)',
+          roles: ['Comercial', 'Operaciones', 'Administración', 'Gerencia'],
+          desc: 'Representa el acuerdo comercial cerrado con el cliente y sirve como respaldo directo para Operaciones y Valorizaciones.',
+          rules: [
+            'Queda protegida contra ediciones y eliminaciones para no alterar el acuerdo.',
+            'Si más adelante el cliente pide cambios, se usa la opción Duplicar.'
+          ]
+        },
+        'c-rechazada': {
+          tag: 'Cierre: Rechazada / Vencida',
+          title: 'Rechazada o Vencida',
+          roles: ['Comercial', 'Gerencia'],
+          desc: 'Guarda el registro histórico de las propuestas que no se concretaron o cuyo plazo expiró sin respuesta.',
+          rules: [
+            'En caso de rechazo, permite anotar el motivo para mejorar futuras propuestas.',
+            'Si el cliente retoma interés, se puede reabrir a Borrador sin empezar de cero.'
+          ]
+        },
+        'c-reabrir': {
+          tag: 'Ajuste Comercial',
+          title: 'Reabrir a Borrador',
+          roles: ['Comercial'],
+          desc: 'Regresa una cotización Enviada, Rechazada o Vencida a Borrador para modificar tarifas, cantidades o vigencia.',
+          rules: [
+            'Mantiene el mismo código de cotización para conservar la trazabilidad.',
+            'Permite volver a generar el PDF actualizado y reenviarlo al cliente.'
+          ]
+        },
+        'c-controles': {
+          tag: 'Protección del Proceso',
+          title: 'Reglas de Protección del Módulo',
+          roles: ['Comercial', 'Administración', 'Gerencia'],
+          desc: 'Controles pensados para evitar errores frecuentes y cuidar el respaldo de cada acuerdo.',
+          rules: [
+            'No permite enviar ni aprobar una cotización vacía (sin ítems).',
+            'Verifica que la vigencia y la fecha de aprobación no sean anteriores a la emisión.',
+            'Impide borrar cotizaciones aprobadas o que ya tengan valorizaciones asociadas.'
+          ]
+        },
+        's-m3': {
+          tag: 'Siguiente Etapa · M3',
+          title: 'Asignación de Flota y Actas',
+          roles: ['Operaciones'],
+          desc: 'Operaciones toma la cotización aprobada para programar las unidades y emitir las actas de entrega.',
+          rules: ['Módulo pendiente de validación detallada con el área de Operaciones.'],
+          href: 'index.html#m3-asignacion',
+          hrefLabel: 'Ver en Mapa General →'
+        },
+        's-m4': {
+          tag: 'Siguiente Etapa · M4',
+          title: 'Valorizaciones Vinculadas',
+          roles: ['Administración'],
+          desc: 'Administración valoriza los días y kilómetros tomando automáticamente las tarifas aprobadas en la cotización.',
+          rules: ['Módulo pendiente de validación detallada con Administración.'],
+          href: 'index.html#m4-clientes',
+          hrefLabel: 'Ver en Mapa General →'
+        },
+        's-duplicar': {
+          tag: 'Acción: Duplicar',
+          title: 'Duplicar Cotización (+15 días)',
+          roles: ['Comercial'],
+          desc: 'Crea una copia independiente con nuevo código y en estado Borrador cuando se necesita renovar o ajustar un acuerdo ya aprobado.',
+          rules: [
+            'Copia cliente, sede, condiciones y todos los ítems en un solo clic.',
+            'Asigna automáticamente fecha de hoy y 15 días de vigencia.'
+          ]
+        }
+      }
+    });
+  </script>
+</body>
+</html>

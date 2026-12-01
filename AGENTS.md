@@ -67,3 +67,8 @@ Este archivo define las reglas operativas, arquitectónicas y de control de camb
   - Respetar objetivos táctiles cómodos en pantallas táctiles (`@media (pointer: coarse)` con mínimo `44px`), modales con scroll interno acotado a `100dvh` y formularios que colapsan a una columna en móvil.
   - En todo formulario que registre dirección y ubicación geográfica, solicitar **primero la Dirección** y **luego la Ubicación obligatoria** (Departamento, Provincia y Distrito), etiquetada simplemente como `Ubicación *` sin jerga técnica (`Ubigeo fiscal`, `INEI`) ni marcas de opcional.
   - Verificar visualmente cada submódulo nuevo en vistas Desktop y Móvil (ej. 1024px+, 440px, 360px) antes de darlo por cerrado.
+
+## 7. Estilo de Comunicación
+
+- **Respuestas breves y sin exceso de detalle técnico por defecto:** En ajustes visuales, de UI/UX, estilos o correcciones menores, responder de forma directa y concisa indicando qué se corrigió y si quedó validado, sin entrar en detalles técnicos de implementación (clases CSS, estructura interna del DOM, etc.) a menos que el usuario lo solicite.
+- **Cuándo incluir detalle técnico:** Únicamente cuando el usuario lo pida explícitamente o cuando el cambio afecte la estructura de la base de datos, migraciones, arquitectura o funcionalidades/reglas de negocio del sistema.
