@@ -1,14 +1,16 @@
-import type {
-  CanalOrigenCotizacion,
-  CotizacionDetalleDto,
-  CotizacionDisponibilidadDto,
-  CotizacionDto,
-  CotizacionItemDto,
-  EstadoCotizacion,
-  ModalidadOperativa,
-  ModalidadServicio,
-  Moneda,
-  UnidadCobroTarifa,
+import {
+  modalidadServicioRequiereOperacion,
+  modalidadServicioUsaOperacion,
+  type CanalOrigenCotizacion,
+  type CotizacionDetalleDto,
+  type CotizacionDisponibilidadDto,
+  type CotizacionDto,
+  type CotizacionItemDto,
+  type EstadoCotizacion,
+  type ModalidadOperativa,
+  type ModalidadServicio,
+  type Moneda,
+  type UnidadCobroTarifa,
 } from '@actio/shared';
 import type { Prisma } from '@prisma/client';
 import {
@@ -27,7 +29,7 @@ import {
   type UpdateCotizacionItemParsed,
   type UpdateCotizacionParsed,
 } from '../domain/cotizaciones.js';
-import { roundMoney } from '../domain/finanzas.js';
+import { IGV_PORCENTAJE, roundMoney } from '../domain/finanzas.js';
 import { AppError } from '../lib/errors.js';
 import { buildSoftDeleteData, escapeLikeQuery, prisma, rawPrisma } from '../lib/prisma.js';
 
@@ -38,6 +40,14 @@ const COTIZACION_ITEM_INCLUDE = {
       codigo: true,
       tipoUnidad: true,
       ciudadRuta: true,
+    },
+  },
+  tarifaCorrectivo: {
+    select: {
+      idTarifaCorrectivo: true,
+      codigo: true,
+      categoria: true,
+      descripcion: true,
     },
   },
   servicio: {
@@ -89,6 +99,7 @@ const COTIZACION_SUMMARY_INCLUDE = {
     where: { eliminadoEn: null },
     select: {
       cantidadUnidades: true,
+      esOpcional: true,
     },
   },
   _count: {
@@ -121,6 +132,13 @@ type CotizacionItemRow = {
     tipoUnidad: string;
     ciudadRuta: string;
   } | null;
+  idTarifaCorrectivo: string | null;
+  tarifaCorrectivo: {
+    idTarifaCorrectivo: string;
+    codigo: string;
+    categoria: string;
+    descripcion: string;
+  } | null;
   idServicio: string | null;
   servicio: {
     idServicio: string;
@@ -133,7 +151,7 @@ type CotizacionItemRow = {
     nomProveedor: string;
     docProveedor: string;
   } | null;
-  tipoUnidad: string;
+  tipoUnidad: string | null;
   descripcion: string;
   cantidadUnidades: number;
   cantidadPeriodos: Prisma.Decimal;
@@ -143,6 +161,7 @@ type CotizacionItemRow = {
   tarifaKmExcedente: Prisma.Decimal | null;
   tarifaProveedorPactada: Prisma.Decimal | null;
   rutaOSede: string | null;
+  esOpcional: boolean;
   subtotalLinea: Prisma.Decimal;
   observaciones: string | null;
   creadoEn: Date;
@@ -180,8 +199,9 @@ type CotizacionHeaderRow = {
   atencionNombre: string | null;
   canalOrigen: CanalOrigenCotizacion;
   modalidadServicio: ModalidadServicio;
-  modalidadOperativa: ModalidadOperativa;
+  modalidadOperativa: ModalidadOperativa | null;
   moneda: Moneda;
+  incluyeIgv: boolean;
   estado: EstadoCotizacion;
   fechaEmision: Date;
   fechaVigencia: Date | null;
@@ -201,18 +221,36 @@ type CotizacionHeaderRow = {
   actualizadoEn: Date;
 };
 
-function mapCotizacionItem(row: CotizacionItemRow): CotizacionItemDto {
+function resolveModalidadOperativa(
+  modalidadServicio: ModalidadServicio,
+  modalidadOperativa: ModalidadOperativa | null | undefined,
+): ModalidadOperativa | null {
+  if (!modalidadServicioUsaOperacion(modalidadServicio)) {
+    return null;
+  }
+  if (modalidadServicioRequiereOperacion(modalidadServicio) && !modalidadOperativa) {
+    throw new AppError(
+      400,
+      'MODALIDAD_OPERATIVA_REQUIRED',
+      'Seleccione la operación (Máquina Seca o Todo Costo) para Alquiler Regular.',
+    );
+  }
+  return modalidadOperativa ?? null;
+}
+
+function mapCotizacionItem(row: CotizacionItemRow, incluyeIgv: boolean): CotizacionItemDto {
   const periodosNum = Number(row.cantidadPeriodos.toString());
   const tarifaProvNum = row.tarifaProveedorPactada
     ? Number(row.tarifaProveedorPactada.toString())
     : null;
   const subtotalNum = Number(row.subtotalLinea.toString());
+  const ventaNetaNum = incluyeIgv ? roundMoney(subtotalNum / (1 + IGV_PORCENTAJE)) : subtotalNum;
   const costoProv = calcularCostoProveedorItem({
     cantidadUnidades: row.cantidadUnidades,
     cantidadPeriodos: periodosNum,
     tarifaProveedorPactada: tarifaProvNum,
   });
-  const margenLinea = costoProv !== null ? roundMoney(subtotalNum - costoProv) : null;
+  const margenLinea = costoProv !== null ? roundMoney(ventaNetaNum - costoProv) : null;
 
   return {
     idCotizacionItem: row.idCotizacionItem,
@@ -220,6 +258,8 @@ function mapCotizacionItem(row: CotizacionItemRow): CotizacionItemDto {
     orden: row.orden,
     idTarifaServicio: row.idTarifaServicio,
     tarifaServicio: row.tarifaServicio,
+    idTarifaCorrectivo: row.idTarifaCorrectivo,
+    tarifaCorrectivo: row.tarifaCorrectivo,
     idServicio: row.idServicio,
     servicio: row.servicio,
     idProveedorAsignado: row.idProveedorAsignado,
@@ -236,6 +276,7 @@ function mapCotizacionItem(row: CotizacionItemRow): CotizacionItemDto {
       ? row.tarifaProveedorPactada.toFixed(2)
       : null,
     rutaOSede: row.rutaOSede,
+    esOpcional: row.esOpcional,
     subtotalLinea: row.subtotalLinea.toFixed(2),
     costoProveedorLinea: costoProv !== null ? costoProv.toFixed(2) : null,
     margenLinea: margenLinea !== null ? margenLinea.toFixed(2) : null,
@@ -247,12 +288,17 @@ function mapCotizacionItem(row: CotizacionItemRow): CotizacionItemDto {
 
 function mapCotizacionBase(
   row: CotizacionHeaderRow,
-  itemsForCount: ReadonlyArray<{ cantidadUnidades: number }>,
+  itemsForCount: ReadonlyArray<{ cantidadUnidades: number; esOpcional: boolean }>,
 ): CotizacionDto {
-  const totalUnidadesSolicitadas = itemsForCount.reduce(
-    (sum, item) => sum + item.cantidadUnidades,
-    0,
-  );
+  let totalItemsOpcionales = 0;
+  let totalUnidadesSolicitadas = 0;
+  for (const item of itemsForCount) {
+    if (item.esOpcional) {
+      totalItemsOpcionales += 1;
+    } else {
+      totalUnidadesSolicitadas += item.cantidadUnidades;
+    }
+  }
 
   return {
     idCotizacion: row.idCotizacion,
@@ -268,6 +314,7 @@ function mapCotizacionBase(
     modalidadServicio: row.modalidadServicio,
     modalidadOperativa: row.modalidadOperativa,
     moneda: row.moneda,
+    incluyeIgv: row.incluyeIgv,
     estado: row.estado,
     fechaEmision: formatDateOnlyIso(row.fechaEmision) ?? '',
     fechaVigencia: formatDateOnlyIso(row.fechaVigencia),
@@ -282,6 +329,7 @@ function mapCotizacionBase(
     motivoRechazo: row.motivoRechazo,
     observaciones: row.observaciones,
     totalItems: itemsForCount.length,
+    totalItemsOpcionales,
     totalUnidadesSolicitadas,
     totalValorizacionesVinculadas: row._count.valorizaciones,
     creadoEn: row.creadoEn.toISOString(),
@@ -293,9 +341,10 @@ function mapCotizacionDetalle(
   row: CotizacionHeaderRow & { items: CotizacionItemRow[] },
 ): CotizacionDetalleDto {
   const base = mapCotizacionBase(row, row.items);
-  const itemsDto = row.items.map(mapCotizacionItem);
+  const itemsDto = row.items.map((item) => mapCotizacionItem(item, row.incluyeIgv));
   const totales = calcularTotalesCotizacion({
     moneda: row.moneda,
+    incluyeIgv: row.incluyeIgv,
     items: row.items.map((item) => ({
       cantidadUnidades: item.cantidadUnidades,
       cantidadPeriodos: Number(item.cantidadPeriodos.toString()),
@@ -303,6 +352,7 @@ function mapCotizacionDetalle(
       tarifaProveedorPactada: item.tarifaProveedorPactada
         ? Number(item.tarifaProveedorPactada.toString())
         : null,
+      esOpcional: item.esOpcional,
     })),
   });
 
@@ -409,6 +459,7 @@ async function validateItemReferences(
   tx: Prisma.TransactionClient,
   params: {
     idTarifaServicio: string | null;
+    idTarifaCorrectivo: string | null;
     idServicio: string | null;
     idProveedorAsignado: string | null;
   },
@@ -423,6 +474,20 @@ async function validateItemReferences(
         400,
         'TARIFA_SERVICIO_NOT_FOUND',
         'La tarifa de servicio referenciada no existe o fue eliminada.',
+      );
+    }
+  }
+
+  if (params.idTarifaCorrectivo) {
+    const tarifaCorr = await tx.tarifarioCorrectivo.findFirst({
+      where: { idTarifaCorrectivo: params.idTarifaCorrectivo, eliminadoEn: null },
+      select: { idTarifaCorrectivo: true },
+    });
+    if (!tarifaCorr) {
+      throw new AppError(
+        400,
+        'TARIFA_CORRECTIVO_NOT_FOUND',
+        'La tarifa de implemento o correctivo referenciada no existe o fue eliminada.',
       );
     }
   }
@@ -460,6 +525,7 @@ async function recalculateCotizacionTotalsTx(
   tx: Prisma.TransactionClient,
   idCotizacion: string,
   moneda: Moneda,
+  incluyeIgv: boolean,
   actorId: string | null,
 ): Promise<void> {
   const activeItems = await tx.cotizacionItem.findMany({
@@ -469,11 +535,13 @@ async function recalculateCotizacionTotalsTx(
       cantidadPeriodos: true,
       tarifaPactada: true,
       tarifaProveedorPactada: true,
+      esOpcional: true,
     },
   });
 
   const totales = calcularTotalesCotizacion({
     moneda,
+    incluyeIgv,
     items: activeItems.map((i) => ({
       cantidadUnidades: i.cantidadUnidades,
       cantidadPeriodos: Number(i.cantidadPeriodos.toString()),
@@ -481,6 +549,7 @@ async function recalculateCotizacionTotalsTx(
       tarifaProveedorPactada: i.tarifaProveedorPactada
         ? Number(i.tarifaProveedorPactada.toString())
         : null,
+      esOpcional: i.esOpcional,
     })),
   });
 
@@ -589,10 +658,16 @@ export const cotizacionesService = {
         idContacto: input.idContacto ?? null,
       });
 
+      const modalidadOperativaResuelta = resolveModalidadOperativa(
+        input.modalidadServicio,
+        input.modalidadOperativa,
+      );
+
       const itemsInput = input.items ?? [];
       for (const item of itemsInput) {
         await validateItemReferences(tx, {
           idTarifaServicio: item.idTarifaServicio ?? null,
+          idTarifaCorrectivo: item.idTarifaCorrectivo ?? null,
           idServicio: item.idServicio ?? null,
           idProveedorAsignado: item.idProveedorAsignado ?? null,
         });
@@ -612,9 +687,10 @@ export const cotizacionesService = {
         return {
           orden: item.orden ?? idx + 1,
           idTarifaServicio: item.idTarifaServicio ?? null,
+          idTarifaCorrectivo: item.idTarifaCorrectivo ?? null,
           idServicio: item.idServicio ?? null,
           idProveedorAsignado: item.idProveedorAsignado ?? null,
-          tipoUnidad: item.tipoUnidad,
+          tipoUnidad: item.tipoUnidad ?? null,
           descripcion: item.descripcion,
           cantidadUnidades: item.cantidadUnidades,
           cantidadPeriodos: item.cantidadPeriodos.toFixed(2),
@@ -630,6 +706,7 @@ export const cotizacionesService = {
               ? item.tarifaProveedorPactada.toFixed(2)
               : null,
           rutaOSede: item.rutaOSede ?? null,
+          esOpcional: item.esOpcional ?? false,
           subtotalLinea: subtotalLinea.toFixed(2),
           observaciones: item.observaciones ?? null,
           idCreadoPor: actorId,
@@ -639,11 +716,13 @@ export const cotizacionesService = {
 
       const totales = calcularTotalesCotizacion({
         moneda: input.moneda,
+        incluyeIgv: input.incluyeIgv,
         items: itemsInput.map((i) => ({
           cantidadUnidades: i.cantidadUnidades,
           cantidadPeriodos: i.cantidadPeriodos,
           tarifaPactada: i.tarifaPactada,
           tarifaProveedorPactada: i.tarifaProveedorPactada ?? null,
+          esOpcional: i.esOpcional ?? false,
         })),
       });
 
@@ -656,8 +735,9 @@ export const cotizacionesService = {
           atencionNombre: input.atencionNombre ?? null,
           canalOrigen: input.canalOrigen,
           modalidadServicio: input.modalidadServicio,
-          modalidadOperativa: input.modalidadOperativa,
+          modalidadOperativa: modalidadOperativaResuelta,
           moneda: input.moneda,
+          incluyeIgv: input.incluyeIgv,
           estado: 'BORRADOR',
           fechaEmision,
           fechaVigencia,
@@ -718,6 +798,19 @@ export const cotizacionesService = {
         idContacto: nextContactoId,
       });
 
+      const nextModalidadServicio = input.modalidadServicio ?? existing.modalidadServicio;
+      const rawNextModalidadOperativa =
+        input.modalidadOperativa !== undefined
+          ? input.modalidadOperativa
+          : existing.modalidadOperativa;
+      const nextModalidadOperativa = resolveModalidadOperativa(
+        nextModalidadServicio,
+        rawNextModalidadOperativa,
+      );
+
+      const nextMoneda = input.moneda ?? existing.moneda;
+      const nextIncluyeIgv = input.incluyeIgv ?? existing.incluyeIgv;
+
       const nextFechaEmision =
         input.fechaEmision !== undefined
           ? (parseIsoDateUtc(input.fechaEmision) ?? existing.fechaEmision)
@@ -748,13 +841,10 @@ export const cotizacionesService = {
           idContacto: nextContactoId,
           ...(input.atencionNombre !== undefined ? { atencionNombre: input.atencionNombre } : {}),
           ...(input.canalOrigen !== undefined ? { canalOrigen: input.canalOrigen } : {}),
-          ...(input.modalidadServicio !== undefined
-            ? { modalidadServicio: input.modalidadServicio }
-            : {}),
-          ...(input.modalidadOperativa !== undefined
-            ? { modalidadOperativa: input.modalidadOperativa }
-            : {}),
-          ...(input.moneda !== undefined ? { moneda: input.moneda } : {}),
+          modalidadServicio: nextModalidadServicio,
+          modalidadOperativa: nextModalidadOperativa,
+          moneda: nextMoneda,
+          incluyeIgv: nextIncluyeIgv,
           fechaEmision: nextFechaEmision,
           fechaVigencia: nextFechaVigencia,
           ...(input.periodoServicio !== undefined ? { periodoServicio: input.periodoServicio } : {}),
@@ -764,6 +854,10 @@ export const cotizacionesService = {
           idActualizadoPor: actorId,
         },
       });
+
+      if (nextIncluyeIgv !== existing.incluyeIgv || nextMoneda !== existing.moneda) {
+        await recalculateCotizacionTotalsTx(tx, idCotizacion, nextMoneda, nextIncluyeIgv, actorId);
+      }
     });
 
     return this.getById(idCotizacion);
@@ -892,6 +986,7 @@ export const cotizacionesService = {
           modalidadServicio: source.modalidadServicio,
           modalidadOperativa: source.modalidadOperativa,
           moneda: source.moneda,
+          incluyeIgv: source.incluyeIgv,
           estado: 'BORRADOR',
           fechaEmision,
           fechaVigencia,
@@ -911,6 +1006,7 @@ export const cotizacionesService = {
                   create: source.items.map((item) => ({
                     orden: item.orden,
                     idTarifaServicio: item.idTarifaServicio,
+                    idTarifaCorrectivo: item.idTarifaCorrectivo,
                     idServicio: item.idServicio,
                     idProveedorAsignado: item.idProveedorAsignado,
                     tipoUnidad: item.tipoUnidad,
@@ -923,6 +1019,7 @@ export const cotizacionesService = {
                     tarifaKmExcedente: item.tarifaKmExcedente,
                     tarifaProveedorPactada: item.tarifaProveedorPactada,
                     rutaOSede: item.rutaOSede,
+                    esOpcional: item.esOpcional,
                     subtotalLinea: item.subtotalLinea,
                     observaciones: item.observaciones,
                     idCreadoPor: actorId,
@@ -1000,7 +1097,7 @@ export const cotizacionesService = {
     await rawPrisma.$transaction(async (tx) => {
       const cotizacion = await tx.cotizacion.findFirst({
         where: { idCotizacion, eliminadoEn: null },
-        select: { idCotizacion: true, estado: true, moneda: true },
+        select: { idCotizacion: true, estado: true, moneda: true, incluyeIgv: true },
       });
 
       if (!cotizacion) {
@@ -1011,6 +1108,7 @@ export const cotizacionesService = {
 
       await validateItemReferences(tx, {
         idTarifaServicio: input.idTarifaServicio ?? null,
+        idTarifaCorrectivo: input.idTarifaCorrectivo ?? null,
         idServicio: input.idServicio ?? null,
         idProveedorAsignado: input.idProveedorAsignado ?? null,
       });
@@ -1036,9 +1134,10 @@ export const cotizacionesService = {
           idCotizacion,
           orden: nextOrden,
           idTarifaServicio: input.idTarifaServicio ?? null,
+          idTarifaCorrectivo: input.idTarifaCorrectivo ?? null,
           idServicio: input.idServicio ?? null,
           idProveedorAsignado: input.idProveedorAsignado ?? null,
-          tipoUnidad: input.tipoUnidad,
+          tipoUnidad: input.tipoUnidad ?? null,
           descripcion: input.descripcion,
           cantidadUnidades: input.cantidadUnidades,
           cantidadPeriodos: input.cantidadPeriodos.toFixed(2),
@@ -1054,6 +1153,7 @@ export const cotizacionesService = {
               ? input.tarifaProveedorPactada.toFixed(2)
               : null,
           rutaOSede: input.rutaOSede ?? null,
+          esOpcional: input.esOpcional ?? false,
           subtotalLinea: subtotalLinea.toFixed(2),
           observaciones: input.observaciones ?? null,
           idCreadoPor: actorId,
@@ -1061,7 +1161,13 @@ export const cotizacionesService = {
         },
       });
 
-      await recalculateCotizacionTotalsTx(tx, idCotizacion, cotizacion.moneda, actorId);
+      await recalculateCotizacionTotalsTx(
+        tx,
+        idCotizacion,
+        cotizacion.moneda,
+        cotizacion.incluyeIgv,
+        actorId,
+      );
     });
 
     return this.getById(idCotizacion);
@@ -1077,7 +1183,13 @@ export const cotizacionesService = {
         where: { idCotizacionItem, eliminadoEn: null },
         include: {
           cotizacion: {
-            select: { idCotizacion: true, estado: true, moneda: true, eliminadoEn: true },
+            select: {
+              idCotizacion: true,
+              estado: true,
+              moneda: true,
+              incluyeIgv: true,
+              eliminadoEn: true,
+            },
           },
         },
       });
@@ -1091,6 +1203,10 @@ export const cotizacionesService = {
       await validateItemReferences(tx, {
         idTarifaServicio:
           input.idTarifaServicio !== undefined ? input.idTarifaServicio : existing.idTarifaServicio,
+        idTarifaCorrectivo:
+          input.idTarifaCorrectivo !== undefined
+            ? input.idTarifaCorrectivo
+            : existing.idTarifaCorrectivo,
         idServicio: input.idServicio !== undefined ? input.idServicio : existing.idServicio,
         idProveedorAsignado:
           input.idProveedorAsignado !== undefined
@@ -1115,6 +1231,9 @@ export const cotizacionesService = {
           ...(input.orden !== undefined ? { orden: input.orden } : {}),
           ...(input.idTarifaServicio !== undefined
             ? { idTarifaServicio: input.idTarifaServicio }
+            : {}),
+          ...(input.idTarifaCorrectivo !== undefined
+            ? { idTarifaCorrectivo: input.idTarifaCorrectivo }
             : {}),
           ...(input.idServicio !== undefined ? { idServicio: input.idServicio } : {}),
           ...(input.idProveedorAsignado !== undefined
@@ -1144,6 +1263,7 @@ export const cotizacionesService = {
               }
             : {}),
           ...(input.rutaOSede !== undefined ? { rutaOSede: input.rutaOSede } : {}),
+          ...(input.esOpcional !== undefined ? { esOpcional: input.esOpcional } : {}),
           subtotalLinea: subtotalLinea.toFixed(2),
           ...(input.observaciones !== undefined ? { observaciones: input.observaciones } : {}),
           idActualizadoPor: actorId,
@@ -1154,6 +1274,7 @@ export const cotizacionesService = {
         tx,
         existing.idCotizacion,
         existing.cotizacion.moneda,
+        existing.cotizacion.incluyeIgv,
         actorId,
       );
 
@@ -1169,7 +1290,13 @@ export const cotizacionesService = {
         where: { idCotizacionItem, eliminadoEn: null },
         include: {
           cotizacion: {
-            select: { idCotizacion: true, estado: true, moneda: true, eliminadoEn: true },
+            select: {
+              idCotizacion: true,
+              estado: true,
+              moneda: true,
+              incluyeIgv: true,
+              eliminadoEn: true,
+            },
           },
         },
       });
@@ -1189,6 +1316,7 @@ export const cotizacionesService = {
         tx,
         existing.idCotizacion,
         existing.cotizacion.moneda,
+        existing.cotizacion.incluyeIgv,
         actorId,
       );
 

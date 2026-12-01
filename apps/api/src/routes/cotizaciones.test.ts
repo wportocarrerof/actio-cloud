@@ -227,4 +227,71 @@ describe('Rutas Módulo 2 — Gestión de Cotizaciones (integración HTTP + Post
       await app.close();
     }
   });
+
+  it('soporta cotización de IMPLEMENTACION sin operación, ítem alternativo (esOpcional) y recálculo con incluyeIgv', async () => {
+    const app = await buildApp({ env: testEnv, logger: false });
+    try {
+      const createRes = await app.inject({
+        method: 'POST',
+        url: '/api/cotizaciones',
+        payload: {
+          idCliente: clienteId,
+          idOperacion: operacionId,
+          atencionNombre: 'Sr. Jhon Leiva - Fleet Assistant',
+          canalOrigen: 'CORREO',
+          modalidadServicio: 'IMPLEMENTACION',
+          modalidadOperativa: 'MAQUINA_SECA', // debe normalizarse a null
+          moneda: 'USD',
+          incluyeIgv: false,
+          fechaEmision: '2026-12-01',
+          periodoServicio: '15/04 — Instalación Radio Digital',
+          diasCredito: 15,
+          items: [
+            {
+              tipoUnidad: 'Mitsubishi L200 - CBU-760',
+              descripcion: 'Equipo e instalación radio móvil Motorola APX 2500',
+              unidadCobro: 'SERVICIO',
+              tarifaPactada: 4870,
+              esOpcional: false,
+            },
+            {
+              tipoUnidad: 'Mitsubishi L200 - CBU-760',
+              descripcion: 'Alternativa: Equipo e instalación radio móvil Tait TM9455',
+              unidadCobro: 'SERVICIO',
+              tarifaPactada: 3960,
+              esOpcional: true,
+            },
+          ],
+        },
+      });
+      expect(createRes.statusCode).toBe(201);
+      const created = createRes.json<CotizacionDetalleDto>();
+      createdCotizacionIds.push(created.idCotizacion);
+
+      expect(created.modalidadServicio).toBe('IMPLEMENTACION');
+      expect(created.modalidadOperativa).toBeNull();
+      expect(created.incluyeIgv).toBe(false);
+      expect(created.totalItems).toBe(2);
+      expect(created.totalItemsOpcionales).toBe(1);
+      // Solo suma el ítem principal (4870 + 18% = 5746.60)
+      expect(created.subtotalEstimado).toBe('4870.00');
+      expect(created.igvEstimado).toBe('876.60');
+      expect(created.totalEstimado).toBe('5746.60');
+
+      // Al activar incluyeIgv = true, el total pasa a 4870.00 y desglosa base imponible
+      const patchIgvRes = await app.inject({
+        method: 'PATCH',
+        url: `/api/cotizaciones/${created.idCotizacion}`,
+        payload: { incluyeIgv: true },
+      });
+      expect(patchIgvRes.statusCode).toBe(200);
+      const withIgv = patchIgvRes.json<CotizacionDetalleDto>();
+      expect(withIgv.incluyeIgv).toBe(true);
+      expect(withIgv.totalEstimado).toBe('4870.00');
+      expect(withIgv.subtotalEstimado).toBe('4127.12');
+      expect(withIgv.igvEstimado).toBe('742.88');
+    } finally {
+      await app.close();
+    }
+  });
 });

@@ -136,6 +136,8 @@ enum TipoDocumentoUnidadEnum {
 enum ModalidadServicioEnum {
   REGULAR
   SPOT
+  IMPLEMENTACION
+  CORRECTIVO
 
   @@map("modalidad_servicio_enum")
 }
@@ -151,6 +153,8 @@ enum UnidadCobroTarifaEnum {
   MENSUAL
   DIARIO
   RUTA
+  SERVICIO
+  UNIDAD
 
   @@map("unidad_cobro_tarifa_enum")
 }
@@ -587,9 +591,10 @@ model TarifarioCorrectivo {
   idEliminadoPor     String?                 @map("id_eliminado_por") @db.Uuid
   eliminadoEn        DateTime?               @map("eliminado_en") @db.Timestamptz
 
-  creadoPor      Usuario? @relation("TarifarioCorrectivoCreadoPor", fields: [idCreadoPor], references: [idUsuario], onDelete: Restrict, onUpdate: NoAction)
-  actualizadoPor Usuario? @relation("TarifarioCorrectivoActualizadoPor", fields: [idActualizadoPor], references: [idUsuario], onDelete: Restrict, onUpdate: NoAction)
-  eliminadoPor   Usuario? @relation("TarifarioCorrectivoEliminadoPor", fields: [idEliminadoPor], references: [idUsuario], onDelete: Restrict, onUpdate: NoAction)
+  creadoPor       Usuario?         @relation("TarifarioCorrectivoCreadoPor", fields: [idCreadoPor], references: [idUsuario], onDelete: Restrict, onUpdate: NoAction)
+  actualizadoPor  Usuario?         @relation("TarifarioCorrectivoActualizadoPor", fields: [idActualizadoPor], references: [idUsuario], onDelete: Restrict, onUpdate: NoAction)
+  eliminadoPor    Usuario?         @relation("TarifarioCorrectivoEliminadoPor", fields: [idEliminadoPor], references: [idUsuario], onDelete: Restrict, onUpdate: NoAction)
+  cotizacionItems CotizacionItem[]
 
   @@index([categoria], map: "idx_tarifario_correctivos_categoria")
   @@map("tarifario_correctivos")
@@ -635,8 +640,9 @@ model Cotizacion {
   atencionNombre     String?                   @map("atencion_nombre") @db.VarChar(150)
   canalOrigen        CanalOrigenCotizacionEnum @default(CORREO) @map("canal_origen")
   modalidadServicio  ModalidadServicioEnum     @map("modalidad_servicio")
-  modalidadOperativa ModalidadOperativaEnum    @default(MAQUINA_SECA) @map("modalidad_operativa")
+  modalidadOperativa ModalidadOperativaEnum?   @map("modalidad_operativa")
   moneda             MonedaEnum                @default(PEN) @map("moneda")
+  incluyeIgv         Boolean                   @default(false) @map("incluye_igv")
   estado             EstadoCotizacionEnum      @default(BORRADOR) @map("estado")
   fechaEmision       DateTime                  @map("fecha_emision") @db.Date
   fechaVigencia      DateTime?                 @map("fecha_vigencia") @db.Date
@@ -674,41 +680,45 @@ model Cotizacion {
 }
 
 model CotizacionItem {
-  idCotizacionItem      String                @id @default(dbgenerated("gen_random_uuid()")) @map("id_cotizacion_item") @db.Uuid
-  idCotizacion          String                @map("id_cotizacion") @db.Uuid
-  idTarifaServicio      String?               @map("id_tarifa_servicio") @db.Uuid
-  idServicio            String?               @map("id_servicio") @db.Uuid
-  idProveedorAsignado   String?               @map("id_proveedor_asignado") @db.Uuid
-  orden                 Int                   @default(1) @map("orden") @db.SmallInt
-  tipoUnidad            String                @map("tipo_unidad") @db.VarChar(60)
-  descripcion           String                @map("descripcion") @db.VarChar(240)
-  cantidadUnidades      Int                   @default(1) @map("cantidad_unidades") @db.SmallInt
-  cantidadPeriodos      Decimal               @default(1) @map("cantidad_periodos") @db.Decimal(10, 2)
-  unidadCobro           UnidadCobroTarifaEnum @map("unidad_cobro")
-  tarifaPactada         Decimal               @map("tarifa_pactada") @db.Decimal(12, 2)
-  kmLibreIncluido       Int?                  @map("km_libre_incluido")
-  tarifaKmExcedente     Decimal?              @map("tarifa_km_excedente") @db.Decimal(12, 4)
-  tarifaProveedorPactada Decimal?             @map("tarifa_proveedor_pactada") @db.Decimal(12, 2)
-  rutaOSede             String?               @map("ruta_o_sede") @db.VarChar(150)
-  subtotalLinea         Decimal               @default(0) @map("subtotal_linea") @db.Decimal(12, 2)
-  observaciones         String?               @map("observaciones") @db.Text
-  idCreadoPor           String?               @map("id_creado_por") @db.Uuid
-  creadoEn              DateTime              @default(now()) @map("creado_en") @db.Timestamptz
-  idActualizadoPor      String?               @map("id_actualizado_por") @db.Uuid
-  actualizadoEn         DateTime              @default(now()) @updatedAt @map("actualizado_en") @db.Timestamptz
-  idEliminadoPor        String?               @map("id_eliminado_por") @db.Uuid
-  eliminadoEn           DateTime?             @map("eliminado_en") @db.Timestamptz
+  idCotizacionItem       String                @id @default(dbgenerated("gen_random_uuid()")) @map("id_cotizacion_item") @db.Uuid
+  idCotizacion           String                @map("id_cotizacion") @db.Uuid
+  idTarifaServicio       String?               @map("id_tarifa_servicio") @db.Uuid
+  idTarifaCorrectivo     String?               @map("id_tarifa_correctivo") @db.Uuid
+  idServicio             String?               @map("id_servicio") @db.Uuid
+  idProveedorAsignado    String?               @map("id_proveedor_asignado") @db.Uuid
+  orden                  Int                   @default(1) @map("orden") @db.SmallInt
+  tipoUnidad             String?               @map("tipo_unidad") @db.VarChar(60)
+  descripcion            String                @map("descripcion") @db.VarChar(240)
+  cantidadUnidades       Int                   @default(1) @map("cantidad_unidades") @db.SmallInt
+  cantidadPeriodos       Decimal               @default(1) @map("cantidad_periodos") @db.Decimal(10, 2)
+  unidadCobro            UnidadCobroTarifaEnum @map("unidad_cobro")
+  tarifaPactada          Decimal               @map("tarifa_pactada") @db.Decimal(12, 2)
+  kmLibreIncluido        Int?                  @map("km_libre_incluido")
+  tarifaKmExcedente      Decimal?              @map("tarifa_km_excedente") @db.Decimal(12, 4)
+  tarifaProveedorPactada Decimal?              @map("tarifa_proveedor_pactada") @db.Decimal(12, 2)
+  rutaOSede              String?               @map("ruta_o_sede") @db.VarChar(150)
+  esOpcional             Boolean               @default(false) @map("es_opcional")
+  subtotalLinea          Decimal               @default(0) @map("subtotal_linea") @db.Decimal(12, 2)
+  observaciones          String?               @map("observaciones") @db.Text
+  idCreadoPor            String?               @map("id_creado_por") @db.Uuid
+  creadoEn               DateTime              @default(now()) @map("creado_en") @db.Timestamptz
+  idActualizadoPor       String?               @map("id_actualizado_por") @db.Uuid
+  actualizadoEn          DateTime              @default(now()) @updatedAt @map("actualizado_en") @db.Timestamptz
+  idEliminadoPor         String?               @map("id_eliminado_por") @db.Uuid
+  eliminadoEn            DateTime?             @map("eliminado_en") @db.Timestamptz
 
-  cotizacion        Cotizacion         @relation(fields: [idCotizacion], references: [idCotizacion], onDelete: Restrict, onUpdate: NoAction)
-  tarifaServicio    TarifarioServicio? @relation(fields: [idTarifaServicio], references: [idTarifaServicio], onDelete: Restrict, onUpdate: NoAction)
-  servicio          Servicio?          @relation(fields: [idServicio], references: [idServicio], onDelete: Restrict, onUpdate: NoAction)
-  proveedorAsignado Proveedor?         @relation(fields: [idProveedorAsignado], references: [idProveedor], onDelete: Restrict, onUpdate: NoAction)
-  creadoPor         Usuario?           @relation("CotizacionItemCreadoPor", fields: [idCreadoPor], references: [idUsuario], onDelete: Restrict, onUpdate: NoAction)
-  actualizadoPor    Usuario?           @relation("CotizacionItemActualizadoPor", fields: [idActualizadoPor], references: [idUsuario], onDelete: Restrict, onUpdate: NoAction)
-  eliminadoPor      Usuario?           @relation("CotizacionItemEliminadoPor", fields: [idEliminadoPor], references: [idUsuario], onDelete: Restrict, onUpdate: NoAction)
+  cotizacion        Cotizacion           @relation(fields: [idCotizacion], references: [idCotizacion], onDelete: Restrict, onUpdate: NoAction)
+  tarifaServicio    TarifarioServicio?   @relation(fields: [idTarifaServicio], references: [idTarifaServicio], onDelete: Restrict, onUpdate: NoAction)
+  tarifaCorrectivo  TarifarioCorrectivo? @relation(fields: [idTarifaCorrectivo], references: [idTarifaCorrectivo], onDelete: Restrict, onUpdate: NoAction)
+  servicio          Servicio?            @relation(fields: [idServicio], references: [idServicio], onDelete: Restrict, onUpdate: NoAction)
+  proveedorAsignado Proveedor?           @relation(fields: [idProveedorAsignado], references: [idProveedor], onDelete: Restrict, onUpdate: NoAction)
+  creadoPor         Usuario?             @relation("CotizacionItemCreadoPor", fields: [idCreadoPor], references: [idUsuario], onDelete: Restrict, onUpdate: NoAction)
+  actualizadoPor    Usuario?             @relation("CotizacionItemActualizadoPor", fields: [idActualizadoPor], references: [idUsuario], onDelete: Restrict, onUpdate: NoAction)
+  eliminadoPor      Usuario?             @relation("CotizacionItemEliminadoPor", fields: [idEliminadoPor], references: [idUsuario], onDelete: Restrict, onUpdate: NoAction)
 
   @@index([idCotizacion], map: "idx_cotizacion_items_id_cotizacion")
   @@index([idTarifaServicio], map: "idx_cotizacion_items_id_tarifa_servicio")
+  @@index([idTarifaCorrectivo], map: "idx_cotizacion_items_id_tarifa_correctivo")
   @@index([idProveedorAsignado], map: "idx_cotizacion_items_id_proveedor")
   @@map("cotizacion_items")
 }

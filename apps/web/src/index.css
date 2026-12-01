@@ -2455,7 +2455,7 @@ th[aria-sort='descending'] .sort-indicator::after {
   border-radius: var(--radius-lg);
   background: transparent;
   box-shadow: var(--shadow-lg);
-  width: min(600px, calc(100vw - 2rem));
+  width: min(740px, calc(100vw - 2rem));
   max-height: calc(100dvh - 2rem);
 }
 
@@ -2595,6 +2595,11 @@ dialog::backdrop {
   font-size: 0.78rem;
   color: var(--text-soft);
   margin-bottom: 0.35rem;
+}
+
+.field :is(input, select, textarea) + .field-hint {
+  margin-top: 0.28rem;
+  margin-bottom: 0;
 }
 
 input[type='text'],
@@ -2850,6 +2855,47 @@ button:focus-visible {
 .modalidad-badge--SPOT {
   background: #ffedd5;
   color: #9a3412;
+}
+
+.modalidad-badge--IMPLEMENTACION {
+  background: #e0f2fe;
+  color: #075985;
+}
+
+.modalidad-badge--CORRECTIVO {
+  background: #fef3c7;
+  color: #92400e;
+}
+
+.item-opcional-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.1rem 0.42rem;
+  border-radius: 4px;
+  background: #f1f5f9;
+  border: 1px dashed #94a3b8;
+  color: #475569;
+  font-size: 0.7rem;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  width: fit-content;
+}
+
+.cotizacion-item--opcional td,
+.cotizacion-item--opcional th {
+  background: #f8fafc;
+}
+
+.print-table tr.print-row--opcional td {
+  background: #f8fafc;
+  color: #334155;
+}
+
+.print-note-muted {
+  margin: 0.5rem 0 0;
+  font-size: 0.78rem;
+  color: #475569;
+  font-style: italic;
 }
 
 .canal-badge {
@@ -3621,43 +3667,65 @@ button:focus-visible {
   margin: 0.2rem 0 0;
 }
 
+.print-portal-root {
+  display: none;
+}
+
 @media print {
+  @page {
+    margin: 12mm;
+  }
+
+  :root,
   body {
     background: #ffffff;
+    min-height: auto;
+  }
+
+  body:has(> .print-portal-root) > #root {
+    display: none !important;
+  }
+
+  .print-portal-root {
+    display: block !important;
   }
 
   .app-header-group,
   .topbar,
   .subbar,
-  .app-main,
   .modal-header,
   .no-print {
     display: none !important;
   }
 
-  .modal-dialog {
-    position: static;
-    width: 100%;
-    max-width: none;
-    max-height: none;
-    box-shadow: none;
-    margin: 0;
-  }
-
-  .modal-surface,
-  .modal-body {
-    overflow: visible;
-    max-block-size: none;
-    padding: 0;
-  }
-
   .cotizacion-print-sheet {
     container-type: normal;
     border: 0;
+    border-radius: 0;
     padding: 0;
+    background: #ffffff;
+    print-color-adjust: exact;
+    -webkit-print-color-adjust: exact;
   }
 
   .print-table-wrapper {
     overflow: visible;
+  }
+
+  .print-table thead {
+    display: table-header-group;
+  }
+
+  .print-sheet-header,
+  .print-client-block,
+  .print-totals,
+  .print-bank-card,
+  .print-footer,
+  .print-table tr {
+    break-inside: avoid;
+  }
+
+  .print-section-title {
+    break-after: avoid;
   }
 }

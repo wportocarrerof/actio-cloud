@@ -157,8 +157,8 @@ export function CotizacionesListView({
           return (
             factor *
             textCollator.compare(
-              `${a.modalidadServicio} ${a.modalidadOperativa}`,
-              `${b.modalidadServicio} ${b.modalidadOperativa}`,
+              `${a.modalidadServicio} ${a.modalidadOperativa ?? ''}`,
+              `${b.modalidadServicio} ${b.modalidadOperativa ?? ''}`,
             )
           );
         case 'emision':
@@ -203,9 +203,8 @@ export function CotizacionesListView({
         <div>
           <h1>Gestión de Cotizaciones</h1>
           <p>
-            Registro multicanal (Web, WhatsApp y Correo) de propuestas comerciales para Planes
-            Regulares y servicios Spot, conectadas al tarifario vigente y listas para activar la
-            operación.
+            Registro multicanal (Web, WhatsApp y Correo) de propuestas comerciales para alquileres
+            regulares, servicios spot/traslados, implementaciones y correctivos.
           </p>
         </div>
         <button type="button" className="btn btn--primary" onClick={onCreateCotizacion}>
@@ -298,7 +297,7 @@ export function CotizacionesListView({
                 setPage(1);
               }}
             >
-              <option value="all">Regular y Spot</option>
+              <option value="all">Todas las modalidades</option>
               {MODALIDADES_SERVICIO.map((m) => (
                 <option key={m} value={m}>
                   {MODALIDAD_SERVICIO_LABELS[m]}
@@ -469,9 +468,13 @@ export function CotizacionesListView({
                           <span className={`modalidad-badge modalidad-badge--${cot.modalidadServicio}`}>
                             {MODALIDAD_SERVICIO_LABELS[cot.modalidadServicio]}
                           </span>
-                          <span className="cell-sub">
-                            {MODALIDAD_OPERATIVA_LABELS[cot.modalidadOperativa]}
-                          </span>
+                          {cot.modalidadOperativa ? (
+                            <span className="cell-sub">
+                              {MODALIDAD_OPERATIVA_LABELS[cot.modalidadOperativa]}
+                            </span>
+                          ) : (
+                            <span className="cell-sub">Sin modalidad operativa</span>
+                          )}
                         </div>
                       </td>
                       <td>

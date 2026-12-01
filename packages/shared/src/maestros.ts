@@ -482,12 +482,19 @@ export interface UpdateProveedorServicioInput {
 // Submódulo 1.4 — Catálogo Maestro de Servicios y Tarifarios Comerciales
 // ============================================================================
 
-export const MODALIDADES_SERVICIO = ['REGULAR', 'SPOT'] as const;
+export const MODALIDADES_SERVICIO = [
+  'REGULAR',
+  'SPOT',
+  'IMPLEMENTACION',
+  'CORRECTIVO',
+] as const;
 export type ModalidadServicio = (typeof MODALIDADES_SERVICIO)[number];
 
 export const MODALIDAD_SERVICIO_LABELS: Record<ModalidadServicio, string> = {
-  REGULAR: 'Regular',
-  SPOT: 'Spot',
+  REGULAR: 'Alquiler Regular',
+  SPOT: 'Spot / Traslado',
+  IMPLEMENTACION: 'Implementación / Proyecto',
+  CORRECTIVO: 'Correctivo / Reparación',
 };
 
 export const MODALIDADES_OPERATIVA = ['MAQUINA_SECA', 'TODO_COSTO'] as const;
@@ -498,13 +505,15 @@ export const MODALIDAD_OPERATIVA_LABELS: Record<ModalidadOperativa, string> = {
   TODO_COSTO: 'Todo Costo',
 };
 
-export const UNIDADES_COBRO_TARIFA = ['MENSUAL', 'DIARIO', 'RUTA'] as const;
+export const UNIDADES_COBRO_TARIFA = ['MENSUAL', 'DIARIO', 'RUTA', 'SERVICIO', 'UNIDAD'] as const;
 export type UnidadCobroTarifa = (typeof UNIDADES_COBRO_TARIFA)[number];
 
 export const UNIDAD_COBRO_TARIFA_LABELS: Record<UnidadCobroTarifa, string> = {
   MENSUAL: 'Mensual',
   DIARIO: 'Diario',
   RUTA: 'Por ruta',
+  SERVICIO: 'Por servicio',
+  UNIDAD: 'Por unidad',
 };
 
 export const ESTADOS_VIGENCIA_TARIFA = ['VIGENTE', 'PROGRAMADA', 'VENCIDA'] as const;

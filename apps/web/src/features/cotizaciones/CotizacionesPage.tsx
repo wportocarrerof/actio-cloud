@@ -9,6 +9,7 @@ import type {
   EstadoCotizacion,
   ProveedorDto,
   ServicioDto,
+  TarifarioCorrectivoDto,
   TarifarioServicioDto,
   UpdateCotizacionInput,
   UpdateCotizacionItemInput,
@@ -70,6 +71,7 @@ export function CotizacionesPage({ onOpenCliente, onOpenProveedor }: Cotizacione
   // Catálogos auxiliares para modales
   const [clientes, setClientes] = useState<ClienteDto[]>([]);
   const [tarifas, setTarifas] = useState<TarifarioServicioDto[]>([]);
+  const [tarifasCorrectivos, setTarifasCorrectivos] = useState<TarifarioCorrectivoDto[]>([]);
   const [servicios, setServicios] = useState<ServicioDto[]>([]);
   const [proveedores, setProveedores] = useState<ProveedorDto[]>([]);
 
@@ -117,12 +119,14 @@ export function CotizacionesPage({ onOpenCliente, onOpenProveedor }: Cotizacione
     Promise.all([
       api.listClientes({ activo: 'true' }, controller.signal),
       api.listTarifarioServicios({ activo: 'true' }, controller.signal),
+      api.listTarifarioCorrectivos({ activo: 'true' }, controller.signal),
       api.listServicios({ activo: 'true' }, controller.signal),
       api.listProveedores({ activo: 'true' }, controller.signal),
     ])
-      .then(([cl, tar, srv, prov]) => {
+      .then(([cl, tar, corr, srv, prov]) => {
         setClientes(cl);
         setTarifas(tar);
+        setTarifasCorrectivos(corr);
         setServicios(srv);
         setProveedores(prov);
       })
@@ -476,6 +480,7 @@ export function CotizacionesPage({ onOpenCliente, onOpenProveedor }: Cotizacione
             cotizacion={detalle}
             item={editingItem}
             tarifas={tarifas}
+            tarifasCorrectivos={tarifasCorrectivos}
             servicios={servicios}
             proveedores={proveedores}
             onClose={() => {

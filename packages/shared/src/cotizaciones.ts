@@ -65,6 +65,14 @@ export interface CotizacionContactoResumenDto {
   email: string | null;
 }
 
+export function modalidadServicioUsaOperacion(modalidad: ModalidadServicio): boolean {
+  return modalidad === 'REGULAR' || modalidad === 'SPOT';
+}
+
+export function modalidadServicioRequiereOperacion(modalidad: ModalidadServicio): boolean {
+  return modalidad === 'REGULAR';
+}
+
 export interface CotizacionItemDto {
   idCotizacionItem: string;
   idCotizacion: string;
@@ -75,6 +83,13 @@ export interface CotizacionItemDto {
     codigo: string;
     tipoUnidad: string;
     ciudadRuta: string;
+  } | null;
+  idTarifaCorrectivo: string | null;
+  tarifaCorrectivo: {
+    idTarifaCorrectivo: string;
+    codigo: string;
+    categoria: string;
+    descripcion: string;
   } | null;
   idServicio: string | null;
   servicio: {
@@ -88,7 +103,7 @@ export interface CotizacionItemDto {
     nomProveedor: string;
     docProveedor: string;
   } | null;
-  tipoUnidad: string;
+  tipoUnidad: string | null;
   descripcion: string;
   cantidadUnidades: number;
   cantidadPeriodos: string;
@@ -98,6 +113,7 @@ export interface CotizacionItemDto {
   tarifaKmExcedente: string | null;
   tarifaProveedorPactada: string | null;
   rutaOSede: string | null;
+  esOpcional: boolean;
   subtotalLinea: string;
   costoProveedorLinea: string | null;
   margenLinea: string | null;
@@ -118,8 +134,9 @@ export interface CotizacionDto {
   atencionNombre: string | null;
   canalOrigen: CanalOrigenCotizacion;
   modalidadServicio: ModalidadServicio;
-  modalidadOperativa: ModalidadOperativa;
+  modalidadOperativa: ModalidadOperativa | null;
   moneda: Moneda;
+  incluyeIgv: boolean;
   estado: EstadoCotizacion;
   fechaEmision: string;
   fechaVigencia: string | null;
@@ -134,6 +151,7 @@ export interface CotizacionDto {
   motivoRechazo: string | null;
   observaciones: string | null;
   totalItems: number;
+  totalItemsOpcionales: number;
   totalUnidadesSolicitadas: number;
   totalValorizacionesVinculadas: number;
   creadoEn: string;
@@ -158,10 +176,11 @@ export interface CotizacionDisponibilidadDto {
 
 export interface CreateCotizacionItemInput {
   idTarifaServicio?: string | null;
+  idTarifaCorrectivo?: string | null;
   idServicio?: string | null;
   idProveedorAsignado?: string | null;
   orden?: number;
-  tipoUnidad: string;
+  tipoUnidad?: string | null;
   descripcion: string;
   cantidadUnidades?: number;
   cantidadPeriodos?: number;
@@ -171,6 +190,7 @@ export interface CreateCotizacionItemInput {
   tarifaKmExcedente?: number | null;
   tarifaProveedorPactada?: number | null;
   rutaOSede?: string | null;
+  esOpcional?: boolean;
   observaciones?: string | null;
 }
 
@@ -184,8 +204,9 @@ export interface CreateCotizacionInput {
   atencionNombre?: string | null;
   canalOrigen: CanalOrigenCotizacion;
   modalidadServicio: ModalidadServicio;
-  modalidadOperativa: ModalidadOperativa;
+  modalidadOperativa?: ModalidadOperativa | null;
   moneda: Moneda;
+  incluyeIgv?: boolean;
   fechaEmision: string;
   fechaVigencia?: string | null;
   periodoServicio?: string | null;
@@ -203,8 +224,9 @@ export interface UpdateCotizacionInput {
   atencionNombre?: string | null;
   canalOrigen?: CanalOrigenCotizacion;
   modalidadServicio?: ModalidadServicio;
-  modalidadOperativa?: ModalidadOperativa;
+  modalidadOperativa?: ModalidadOperativa | null;
   moneda?: Moneda;
+  incluyeIgv?: boolean;
   fechaEmision?: string;
   fechaVigencia?: string | null;
   periodoServicio?: string | null;

@@ -3,6 +3,7 @@ import {
   ESTADO_COTIZACION_LABELS,
   MODALIDAD_OPERATIVA_LABELS,
   MODALIDAD_SERVICIO_LABELS,
+  modalidadServicioUsaOperacion,
   TRANSICIONES_ESTADO_COTIZACION,
   UNIDAD_COBRO_TARIFA_LABELS,
   type CotizacionDetalleDto,
@@ -68,6 +69,7 @@ export function CotizacionDetailView({
 }: CotizacionDetailViewProps) {
   const itemsCaptionId = useId();
   const isLocked = cotizacion.estado === 'APROBADA';
+  const esFlota = modalidadServicioUsaOperacion(cotizacion.modalidadServicio);
   const transicionesDisponibles = TRANSICIONES_ESTADO_COTIZACION[cotizacion.estado];
 
   return (
@@ -127,12 +129,17 @@ export function CotizacionDetailView({
               <span className={`modalidad-badge modalidad-badge--${cotizacion.modalidadServicio}`}>
                 {MODALIDAD_SERVICIO_LABELS[cotizacion.modalidadServicio]}
               </span>
-              <span className="scope-badge">
-                {MODALIDAD_OPERATIVA_LABELS[cotizacion.modalidadOperativa]}
-              </span>
+              {cotizacion.modalidadOperativa ? (
+                <span className="scope-badge">
+                  {MODALIDAD_OPERATIVA_LABELS[cotizacion.modalidadOperativa]}
+                </span>
+              ) : null}
               <span className={`moneda-badge moneda-badge--${cotizacion.moneda}`}>
                 {cotizacion.moneda}
               </span>
+              {cotizacion.incluyeIgv ? (
+                <span className="scope-badge">Tarifas inc. IGV</span>
+              ) : null}
               <span className="canal-badge">
                 {CANAL_ORIGEN_COTIZACION_LABELS[cotizacion.canalOrigen]}
               </span>
@@ -304,8 +311,11 @@ export function CotizacionDetailView({
                 Detalle de ítems y tarifas pactadas ({cotizacion.items.length})
               </h2>
               <p className="panel-subtitle">
-                Unidades, tarifas comerciales ({cotizacion.moneda} sin IGV), kilometraje libre y
-                proveedor preasignado.
+                {esFlota ? 'Unidades' : 'Ítems'}, tarifas comerciales ({cotizacion.moneda}{' '}
+                {cotizacion.incluyeIgv ? 'inc. IGV' : 'sin IGV'}) y costo interno de proveedor.
+                {cotizacion.totalItemsOpcionales > 0
+                  ? ` Incluye ${cotizacion.totalItemsOpcionales} ${cotizacion.totalItemsOpcionales === 1 ? 'ítem alternativo' : 'ítems alternativos'} que no suman al total.`
+                  : ''}
               </p>
             </div>
             {!isLocked ? (
@@ -329,9 +339,11 @@ export function CotizacionDetailView({
                 <tr>
                   <th scope="col">Ítem / Descripción</th>
                   <th scope="col">Cant. y cobro</th>
-                  <th scope="col">Tarifa y KM</th>
+                  <th scope="col">{esFlota ? 'Tarifa y KM' : 'Tarifa unitaria'}</th>
                   <th scope="col">Proveedor interno</th>
-                  <th scope="col">Subtotal ({cotizacion.moneda})</th>
+                  <th scope="col">
+                    {cotizacion.incluyeIgv ? 'Importe inc. IGV' : 'Subtotal'} ({cotizacion.moneda})
+                  </th>
                   <th scope="col">Acciones</th>
                 </tr>
               </thead>
@@ -340,106 +352,146 @@ export function CotizacionDetailView({
                   <tr className="empty-row">
                     <td colSpan={6} className="empty-cell">
                       Aún no hay ítems en esta cotización. Agregue el primer ítem (puede
-                      autocompletar desde el Tarifario de Servicios).
+                      autocompletar desde los tarifarios vigentes).
                     </td>
                   </tr>
                 ) : (
-                  cotizacion.items.map((item) => (
-                    <tr key={item.idCotizacionItem}>
-                      <th scope="row">
-                        <div className="client-name-block">
-                          <strong>{item.descripcion}</strong>
-                          <small>
-                            {item.tipoUnidad}
-                            {item.rutaOSede ? ` · ${item.rutaOSede}` : ''}
-                            {item.tarifaServicio ? ` · Ref. ${item.tarifaServicio.codigo}` : ''}
-                          </small>
-                        </div>
-                      </th>
-                      <td>
-                        <div className="contact-lines">
-                          <strong>
-                            {item.cantidadUnidades}{' '}
-                            {item.cantidadUnidades === 1 ? 'unidad' : 'unidades'}
-                          </strong>
-                          <span className="cell-sub">
-                            {Number(item.cantidadPeriodos)} ×{' '}
-                            {UNIDAD_COBRO_TARIFA_LABELS[item.unidadCobro]}
-                          </span>
-                        </div>
-                      </td>
-                      <td>
-                        <div className="contact-lines">
-                          <strong className="mono">
-                            {formatMoney(cotizacion.moneda, item.tarifaPactada)}
-                          </strong>
-                          <span className="cell-sub">
-                            {item.kmLibreIncluido !== null
-                              ? `${intFmt.format(item.kmLibreIncluido)} km libres`
-                              : 'KM sin límite'}
-                            {item.tarifaKmExcedente !== null
-                              ? ` · Exc. ${cotizacion.moneda} ${Number(item.tarifaKmExcedente).toFixed(2)}/km`
-                              : ''}
-                          </span>
-                        </div>
-                      </td>
-                      <td>
-                        <div className="contact-lines">
-                          {item.proveedorAsignado ? (
-                            onOpenProveedor ? (
+                  cotizacion.items.map((item) => {
+                    const metaParts = [
+                      item.tipoUnidad,
+                      item.rutaOSede,
+                      item.tarifaServicio ? `Ref. ${item.tarifaServicio.codigo}` : null,
+                      item.tarifaCorrectivo ? `Ref. ${item.tarifaCorrectivo.codigo}` : null,
+                    ].filter(Boolean);
+                    const esPuntual =
+                      item.unidadCobro === 'SERVICIO' || item.unidadCobro === 'UNIDAD';
+                    const periodosNum = Number(item.cantidadPeriodos);
+
+                    return (
+                      <tr
+                        key={item.idCotizacionItem}
+                        className={item.esOpcional ? 'cotizacion-item--opcional' : undefined}
+                      >
+                        <th scope="row">
+                          <div className="client-name-block">
+                            <strong>{item.descripcion}</strong>
+                            {item.esOpcional ? (
+                              <span className="item-opcional-badge">
+                                Opción alternativa (no suma al total)
+                              </span>
+                            ) : null}
+                            {metaParts.length > 0 ? <small>{metaParts.join(' · ')}</small> : null}
+                          </div>
+                        </th>
+                        <td>
+                          <div className="contact-lines">
+                            <strong>
+                              {item.cantidadUnidades}{' '}
+                              {esPuntual
+                                ? item.cantidadUnidades === 1
+                                  ? 'ítem'
+                                  : 'ítems'
+                                : item.cantidadUnidades === 1
+                                  ? 'unidad'
+                                  : 'unidades'}
+                            </strong>
+                            <span className="cell-sub">
+                              {esPuntual && periodosNum === 1
+                                ? UNIDAD_COBRO_TARIFA_LABELS[item.unidadCobro]
+                                : `${periodosNum} × ${UNIDAD_COBRO_TARIFA_LABELS[item.unidadCobro]}`}
+                            </span>
+                          </div>
+                        </td>
+                        <td>
+                          <div className="contact-lines">
+                            <strong className="mono">
+                              {formatMoney(cotizacion.moneda, item.tarifaPactada)}
+                            </strong>
+                            {esFlota ||
+                            item.kmLibreIncluido !== null ||
+                            item.tarifaKmExcedente !== null ? (
+                              <span className="cell-sub">
+                                {item.kmLibreIncluido !== null
+                                  ? `${intFmt.format(item.kmLibreIncluido)} km libres`
+                                  : 'KM sin límite'}
+                                {item.tarifaKmExcedente !== null
+                                  ? ` · Exc. ${cotizacion.moneda} ${Number(item.tarifaKmExcedente).toFixed(2)}/km`
+                                  : ''}
+                              </span>
+                            ) : (
+                              <span className="cell-sub">
+                                {UNIDAD_COBRO_TARIFA_LABELS[item.unidadCobro]}
+                              </span>
+                            )}
+                          </div>
+                        </td>
+                        <td>
+                          <div className="contact-lines">
+                            {item.proveedorAsignado ? (
+                              onOpenProveedor ? (
+                                <button
+                                  type="button"
+                                  className="breadcrumb-link"
+                                  style={{ textAlign: 'left' }}
+                                  onClick={() =>
+                                    onOpenProveedor(item.proveedorAsignado!.idProveedor)
+                                  }
+                                >
+                                  {item.proveedorAsignado.nomProveedor}
+                                </button>
+                              ) : (
+                                <strong>{item.proveedorAsignado.nomProveedor}</strong>
+                              )
+                            ) : (
+                              <span className="text-muted">
+                                {esFlota ? 'Flota propia / Por definir' : 'Interno / Por definir'}
+                              </span>
+                            )}
+                            {item.tarifaProveedorPactada !== null ? (
+                              <span className="cell-sub mono">
+                                Costo: {formatMoney(cotizacion.moneda, item.tarifaProveedorPactada)}
+                                {item.margenLinea !== null
+                                  ? ` · Margen ${formatMoney(cotizacion.moneda, item.margenLinea)}`
+                                  : ''}
+                              </span>
+                            ) : null}
+                          </div>
+                        </td>
+                        <td>
+                          <div className="contact-lines">
+                            <strong className="mono">
+                              {formatMoney(cotizacion.moneda, item.subtotalLinea)}
+                            </strong>
+                            {item.esOpcional ? (
+                              <span className="cell-sub">Referencial</span>
+                            ) : null}
+                          </div>
+                        </td>
+                        <td>
+                          {isLocked ? (
+                            <span className="text-muted">Bloqueado</span>
+                          ) : (
+                            <div className="row-actions">
                               <button
                                 type="button"
-                                className="breadcrumb-link"
-                                style={{ textAlign: 'left' }}
-                                onClick={() => onOpenProveedor(item.proveedorAsignado!.idProveedor)}
+                                className="btn btn--ghost btn--xs"
+                                onClick={() => onEditItem(item)}
                               >
-                                {item.proveedorAsignado.nomProveedor}
+                                Editar
                               </button>
-                            ) : (
-                              <strong>{item.proveedorAsignado.nomProveedor}</strong>
-                            )
-                          ) : (
-                            <span className="text-muted">Flota propia / Por definir</span>
+                              <button
+                                type="button"
+                                className="btn btn--danger-text btn--xs"
+                                onClick={() => onDeleteItem(item)}
+                              >
+                                Quitar
+                              </button>
+                            </div>
                           )}
-                          {item.tarifaProveedorPactada !== null ? (
-                            <span className="cell-sub mono">
-                              Costo: {formatMoney(cotizacion.moneda, item.tarifaProveedorPactada)}
-                              {item.margenLinea !== null
-                                ? ` · Margen ${formatMoney(cotizacion.moneda, item.margenLinea)}`
-                                : ''}
-                            </span>
-                          ) : null}
-                        </div>
-                      </td>
-                      <td>
-                        <strong className="mono">
-                          {formatMoney(cotizacion.moneda, item.subtotalLinea)}
-                        </strong>
-                      </td>
-                      <td>
-                        {isLocked ? (
-                          <span className="text-muted">Bloqueado</span>
-                        ) : (
-                          <div className="row-actions">
-                            <button
-                              type="button"
-                              className="btn btn--ghost btn--xs"
-                              onClick={() => onEditItem(item)}
-                            >
-                              Editar
-                            </button>
-                            <button
-                              type="button"
-                              className="btn btn--danger-text btn--xs"
-                              onClick={() => onDeleteItem(item)}
-                            >
-                              Quitar
-                            </button>
-                          </div>
-                        )}
-                      </td>
-                    </tr>
-                  ))
+                        </td>
+                      </tr>
+                    );
+                  })
                 )}
               </tbody>
             </table>

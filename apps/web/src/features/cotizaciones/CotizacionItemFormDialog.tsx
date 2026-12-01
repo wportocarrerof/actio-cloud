@@ -1,6 +1,8 @@
 import {
+  CATEGORIA_CORRECTIVO_LABELS,
   MODALIDAD_OPERATIVA_LABELS,
   MODALIDAD_SERVICIO_LABELS,
+  modalidadServicioUsaOperacion,
   TIPOS_UNIDAD_SUGERIDOS,
   UNIDAD_COBRO_TARIFA_LABELS,
   UNIDADES_COBRO_TARIFA,
@@ -9,6 +11,7 @@ import {
   type CreateCotizacionItemInput,
   type ProveedorDto,
   type ServicioDto,
+  type TarifarioCorrectivoDto,
   type TarifarioServicioDto,
   type UnidadCobroTarifa,
   type UpdateCotizacionItemInput,
@@ -23,6 +26,7 @@ interface CotizacionItemFormDialogProps {
   cotizacion: CotizacionDetalleDto;
   item: CotizacionItemDto | null;
   tarifas: TarifarioServicioDto[];
+  tarifasCorrectivos: TarifarioCorrectivoDto[];
   servicios: ServicioDto[];
   proveedores: ProveedorDto[];
   onClose: () => void;
@@ -42,6 +46,7 @@ export function CotizacionItemFormDialog({
   cotizacion,
   item,
   tarifas,
+  tarifasCorrectivos,
   servicios,
   proveedores,
   onClose,
@@ -49,8 +54,10 @@ export function CotizacionItemFormDialog({
 }: CotizacionItemFormDialogProps) {
   const isEdit = Boolean(item);
   const formRef = useRef<HTMLFormElement>(null);
+  const esFlota = modalidadServicioUsaOperacion(cotizacion.modalidadServicio);
 
   const [idTarifaServicio, setIdTarifaServicio] = useState('');
+  const [idTarifaCorrectivo, setIdTarifaCorrectivo] = useState('');
   const [idServicio, setIdServicio] = useState('');
   const [idProveedorAsignado, setIdProveedorAsignado] = useState('');
   const [tipoUnidad, setTipoUnidad] = useState('');
@@ -63,7 +70,9 @@ export function CotizacionItemFormDialog({
   const [tarifaKmExcedente, setTarifaKmExcedente] = useState('');
   const [tarifaProveedorPactada, setTarifaProveedorPactada] = useState('');
   const [rutaOSede, setRutaOSede] = useState('');
+  const [esOpcional, setEsOpcional] = useState(false);
   const [observaciones, setObservaciones] = useState('');
+  const [currencyHint, setCurrencyHint] = useState<string | null>(null);
 
   const [submitting, setSubmitting] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
@@ -82,6 +91,7 @@ export function CotizacionItemFormDialog({
   const rutaId = useId();
   const proveedorId = useId();
   const tarifaProvId = useId();
+  const opcionalId = useId();
   const obsId = useId();
 
   useFormValidationAria(formRef, open);
@@ -100,15 +110,26 @@ export function CotizacionItemFormDialog({
     });
   }, [tarifas, cotizacion.moneda, cotizacion.modalidadServicio]);
 
+  const sortedCorrectivos = useMemo(() => {
+    const activeCorr = tarifasCorrectivos.filter((c) => c.activo);
+    return [...activeCorr].sort((a, b) => {
+      const scoreA = a.monedaCosto === cotizacion.moneda ? 1 : 0;
+      const scoreB = b.monedaCosto === cotizacion.moneda ? 1 : 0;
+      return scoreB - scoreA;
+    });
+  }, [tarifasCorrectivos, cotizacion.moneda]);
+
   useEffect(() => {
     if (!open) return;
     setFormError(null);
+    setCurrencyHint(null);
 
     if (item) {
       setIdTarifaServicio(item.idTarifaServicio ?? '');
+      setIdTarifaCorrectivo(item.idTarifaCorrectivo ?? '');
       setIdServicio(item.idServicio ?? '');
       setIdProveedorAsignado(item.idProveedorAsignado ?? '');
-      setTipoUnidad(item.tipoUnidad);
+      setTipoUnidad(item.tipoUnidad ?? '');
       setDescripcion(item.descripcion);
       setCantidadUnidades(String(item.cantidadUnidades));
       setCantidadPeriodos(String(Number(item.cantidadPeriodos)));
@@ -118,44 +139,99 @@ export function CotizacionItemFormDialog({
       setTarifaKmExcedente(item.tarifaKmExcedente ?? '');
       setTarifaProveedorPactada(item.tarifaProveedorPactada ?? '');
       setRutaOSede(item.rutaOSede ?? '');
+      setEsOpcional(item.esOpcional);
       setObservaciones(item.observaciones ?? '');
     } else {
       setIdTarifaServicio('');
+      setIdTarifaCorrectivo('');
       setIdServicio('');
       setIdProveedorAsignado('');
       setTipoUnidad('');
       setDescripcion('');
       setCantidadUnidades('1');
       setCantidadPeriodos('1');
-      setUnidadCobro(cotizacion.modalidadServicio === 'SPOT' ? 'DIARIO' : 'MENSUAL');
+      const defaultUnidad: UnidadCobroTarifa =
+        cotizacion.modalidadServicio === 'IMPLEMENTACION' ||
+        cotizacion.modalidadServicio === 'CORRECTIVO'
+          ? 'SERVICIO'
+          : cotizacion.modalidadServicio === 'SPOT'
+            ? 'DIARIO'
+            : 'MENSUAL';
+      setUnidadCobro(defaultUnidad);
       setTarifaPactada('');
       setKmLibreIncluido('');
       setTarifaKmExcedente('');
       setTarifaProveedorPactada('');
       setRutaOSede(cotizacion.operacion?.ciudadSede ?? '');
+      setEsOpcional(false);
       setObservaciones('');
     }
   }, [open, item, cotizacion.modalidadServicio, cotizacion.operacion?.ciudadSede]);
 
-  const handleTarifaSelect = (selectedId: string) => {
-    setIdTarifaServicio(selectedId);
-    if (!selectedId) return;
-    const found = tarifas.find((t) => t.idTarifaServicio === selectedId);
-    if (!found) return;
+  const tarifaSelectValue = idTarifaServicio
+    ? `srv:${idTarifaServicio}`
+    : idTarifaCorrectivo
+      ? `corr:${idTarifaCorrectivo}`
+      : '';
 
-    setTipoUnidad(found.tipoUnidad);
-    setUnidadCobro(found.unidadCobro);
-    setTarifaPactada(found.tarifaBase);
-    setKmLibreIncluido(found.kmIncluido !== null ? String(found.kmIncluido) : '');
-    setTarifaKmExcedente(found.tarifaKmAdicional ?? '');
-    setRutaOSede(found.ciudadRuta);
-    if (found.idServicio) {
-      setIdServicio(found.idServicio);
+  const handleTarifaSelect = (selectedVal: string) => {
+    setCurrencyHint(null);
+    if (!selectedVal) {
+      setIdTarifaServicio('');
+      setIdTarifaCorrectivo('');
+      return;
     }
-    const kmTxt = found.kmIncluido ? ` (${found.kmIncluido.toLocaleString('es-PE')} km libres)` : '';
-    setDescripcion(
-      `Alquiler ${found.tipoUnidad} — ${MODALIDAD_OPERATIVA_LABELS[found.modalidadOperativa]}${kmTxt}`,
-    );
+
+    if (selectedVal.startsWith('srv:')) {
+      const selectedId = selectedVal.slice(4);
+      setIdTarifaServicio(selectedId);
+      setIdTarifaCorrectivo('');
+      const found = tarifas.find((t) => t.idTarifaServicio === selectedId);
+      if (!found) return;
+
+      setTipoUnidad(found.tipoUnidad);
+      setUnidadCobro(found.unidadCobro);
+      setKmLibreIncluido(found.kmIncluido !== null ? String(found.kmIncluido) : '');
+      setTarifaKmExcedente(found.tarifaKmAdicional ?? '');
+      setRutaOSede(found.ciudadRuta);
+      if (found.idServicio) {
+        setIdServicio(found.idServicio);
+      }
+      const kmTxt = found.kmIncluido ? ` (${found.kmIncluido.toLocaleString('es-PE')} km libres)` : '';
+      setDescripcion(
+        `Alquiler ${found.tipoUnidad} — ${MODALIDAD_OPERATIVA_LABELS[found.modalidadOperativa]}${kmTxt}`,
+      );
+      if (found.moneda === cotizacion.moneda) {
+        setTarifaPactada(found.tarifaBase);
+      } else {
+        setCurrencyHint(
+          `La tarifa seleccionada está en ${found.moneda} (${found.tarifaBase}) y esta cotización está en ${cotizacion.moneda}. Ingrese el importe convertido manualmente.`,
+        );
+      }
+      return;
+    }
+
+    if (selectedVal.startsWith('corr:')) {
+      const selectedId = selectedVal.slice(5);
+      setIdTarifaCorrectivo(selectedId);
+      setIdTarifaServicio('');
+      const found = tarifasCorrectivos.find((c) => c.idTarifaCorrectivo === selectedId);
+      if (!found) return;
+
+      setDescripcion(found.descripcion);
+      setUnidadCobro('UNIDAD');
+      setCantidadPeriodos('1');
+      setKmLibreIncluido('');
+      setTarifaKmExcedente('');
+      if (found.monedaCosto === cotizacion.moneda) {
+        setTarifaPactada(found.precioReferencialVenta);
+        setTarifaProveedorPactada(found.costoReferencial);
+      } else {
+        setCurrencyHint(
+          `El ítem del tarifario está en ${found.monedaCosto} (costo ${found.costoReferencial} → venta ref. ${found.precioReferencialVenta}) y la cotización está en ${cotizacion.moneda}. Ingrese los montos convertidos con el tipo de cambio acordado.`,
+        );
+      }
+    }
   };
 
   // Previsualización en vivo (el cálculo autoritativo lo hace el backend)
@@ -174,15 +250,21 @@ export function CotizacionItemFormDialog({
       rate >= 0;
 
     const subtotal = validBase ? Math.round(unids * periods * rate * 100) / 100 : null;
+    const ventaNeta =
+      subtotal !== null
+        ? cotizacion.incluyeIgv
+          ? Math.round((subtotal / 1.18) * 100) / 100
+          : subtotal
+        : null;
     const costoProv =
       validBase && provRate !== null && Number.isFinite(provRate) && provRate >= 0
         ? Math.round(unids * periods * provRate * 100) / 100
         : null;
     const margen =
-      subtotal !== null && costoProv !== null ? Math.round((subtotal - costoProv) * 100) / 100 : null;
+      ventaNeta !== null && costoProv !== null ? Math.round((ventaNeta - costoProv) * 100) / 100 : null;
 
     return { subtotal, costoProv, margen };
-  }, [cantidadUnidades, cantidadPeriodos, tarifaPactada, tarifaProveedorPactada]);
+  }, [cantidadUnidades, cantidadPeriodos, tarifaPactada, tarifaProveedorPactada, cotizacion.incluyeIgv]);
 
   const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -198,9 +280,10 @@ export function CotizacionItemFormDialog({
     try {
       const payload: CreateCotizacionItemInput = {
         idTarifaServicio: idTarifaServicio || null,
+        idTarifaCorrectivo: idTarifaCorrectivo || null,
         idServicio: idServicio || null,
         idProveedorAsignado: idProveedorAsignado || null,
-        tipoUnidad: tipoUnidad.trim(),
+        tipoUnidad: tipoUnidad.trim() || null,
         descripcion: descripcion.trim(),
         cantidadUnidades: Number(cantidadUnidades),
         cantidadPeriodos: Number(cantidadPeriodos),
@@ -211,6 +294,7 @@ export function CotizacionItemFormDialog({
         tarifaProveedorPactada:
           tarifaProveedorPactada.trim() !== '' ? Number(tarifaProveedorPactada) : null,
         rutaOSede: rutaOSede.trim() || null,
+        esOpcional,
         observaciones: observaciones.trim() || null,
       };
 
@@ -226,11 +310,37 @@ export function CotizacionItemFormDialog({
     }
   };
 
+  const esCobroPuntual = unidadCobro === 'SERVICIO' || unidadCobro === 'UNIDAD';
+  const showKmFields = esFlota || kmLibreIncluido !== '' || tarifaKmExcedente !== '';
+
+  const serviciosGroup = (
+    <optgroup label="Tarifario de Servicios (Alquiler y Rutas)">
+      {sortedTarifas.map((t) => (
+        <option key={t.idTarifaServicio} value={`srv:${t.idTarifaServicio}`}>
+          [{t.codigo}] {t.tipoUnidad} · {MODALIDAD_SERVICIO_LABELS[t.modalidadServicio]} ·{' '}
+          {t.moneda} {t.tarifaBase}/{UNIDAD_COBRO_TARIFA_LABELS[t.unidadCobro]} ({t.ciudadRuta})
+        </option>
+      ))}
+    </optgroup>
+  );
+
+  const correctivosGroup = (
+    <optgroup label="Tarifario de Implementos y Correctivos">
+      {sortedCorrectivos.map((c) => (
+        <option key={c.idTarifaCorrectivo} value={`corr:${c.idTarifaCorrectivo}`}>
+          [{c.codigo}] {CATEGORIA_CORRECTIVO_LABELS[c.categoria]} · {c.descripcion} ·{' '}
+          {c.monedaCosto} {c.precioReferencialVenta} (costo {c.costoReferencial})
+        </option>
+      ))}
+    </optgroup>
+  );
+
   return (
     <ModalDialog
       open={open}
+      size="lg"
       title={isEdit ? 'Editar ítem de cotización' : 'Agregar ítem a la cotización'}
-      subtitle={`Cotización ${cotizacion.codigoCotizacion} · Moneda: ${cotizacion.moneda} (tarifas sin IGV)`}
+      subtitle={`Cotización ${cotizacion.codigoCotizacion} · Moneda: ${cotizacion.moneda} (${cotizacion.incluyeIgv ? 'tarifas incluyen IGV' : 'tarifas sin IGV'})`}
       onClose={onClose}
     >
       <form ref={formRef} className="form-grid" onSubmit={(e) => void handleSubmit(e)} noValidate>
@@ -240,54 +350,61 @@ export function CotizacionItemFormDialog({
           </div>
         ) : null}
 
+        {currencyHint ? (
+          <div className="alert alert--warning" role="status">
+            {currencyHint}
+          </div>
+        ) : null}
+
         <div className="field">
-          <label htmlFor={tarifaId}>Autocompletar desde Tarifario de Servicios (opcional)</label>
+          <label htmlFor={tarifaId}>Autocompletar desde Tarifarios (opcional)</label>
           <span className="field-hint">
-            Seleccione una tarifa vigente para prellenar unidad, precio base, KM libre y ruta.
+            Seleccione una tarifa de servicios o un ítem del tarifario de implementos/correctivos
+            para prellenar descripción, tarifa de venta y costo interno.
           </span>
           <select
             id={tarifaId}
-            name="idTarifaServicio"
-            value={idTarifaServicio}
+            name="tarifaReferencia"
+            value={tarifaSelectValue}
             onChange={(e) => handleTarifaSelect(e.target.value)}
           >
             <option value="">Ingreso manual (sin tarifa referenciada)</option>
-            {sortedTarifas.map((t) => (
-              <option key={t.idTarifaServicio} value={t.idTarifaServicio}>
-                [{t.codigo}] {t.tipoUnidad} · {MODALIDAD_SERVICIO_LABELS[t.modalidadServicio]} ·{' '}
-                {t.moneda} {t.tarifaBase}/{UNIDAD_COBRO_TARIFA_LABELS[t.unidadCobro]} ({t.ciudadRuta}
-                )
-              </option>
-            ))}
+            {esFlota ? (
+              <>
+                {serviciosGroup}
+                {correctivosGroup}
+              </>
+            ) : (
+              <>
+                {correctivosGroup}
+                {serviciosGroup}
+              </>
+            )}
           </select>
         </div>
 
         <div className="form-row-2">
           <div className="field">
-            <label htmlFor={tipoUnidadId}>
-              Tipo de unidad <span aria-hidden="true">*</span>
-            </label>
+            <label htmlFor={tipoUnidadId}>Unidad / Placa de referencia (opcional)</label>
             <input
               id={tipoUnidadId}
               name="tipoUnidad"
               type="text"
               list={tipoUnidadListId}
-              required
-              minLength={2}
               maxLength={60}
               value={tipoUnidad}
               onChange={(e) => setTipoUnidad(e.target.value)}
-              placeholder="Ej. Camioneta Pickup"
-              data-error={`${tipoUnidadId}-err`}
+              placeholder={
+                esFlota
+                  ? 'Ej. Camioneta Pickup · CBU-760'
+                  : 'Ej. Mitsubishi L200 - CBU-760, Varias o vacío'
+              }
             />
             <datalist id={tipoUnidadListId}>
               {TIPOS_UNIDAD_SUGERIDOS.map((u) => (
                 <option key={u} value={u} />
               ))}
             </datalist>
-            <span id={`${tipoUnidadId}-err`} className="error-msg">
-              Indique el tipo de unidad (mínimo 2 caracteres).
-            </span>
           </div>
 
           <div className="field">
@@ -323,7 +440,11 @@ export function CotizacionItemFormDialog({
             maxLength={240}
             value={descripcion}
             onChange={(e) => setDescripcion(e.target.value)}
-            placeholder="Ej. Alquiler de unidad Toyota Hilux 4x4 — Máquina Seca (5,000 km mensuales)"
+            placeholder={
+              esFlota
+                ? 'Ej. Alquiler de unidad Toyota Hilux 4x4 — Máquina Seca (5,000 km mensuales)'
+                : 'Ej. Equipo e instalación de radio móvil digital Motorola APX 2500 + antena + bracket'
+            }
             data-error={`${descripcionId}-err`}
           />
           <span id={`${descripcionId}-err`} className="error-msg">
@@ -334,7 +455,7 @@ export function CotizacionItemFormDialog({
         <div className="form-row-3">
           <div className="field">
             <label htmlFor={cantidadUnidId}>
-              Unidades <span aria-hidden="true">*</span>
+              {esCobroPuntual ? 'Cantidad' : 'Unidades'} <span aria-hidden="true">*</span>
             </label>
             <input
               id={cantidadUnidId}
@@ -349,13 +470,13 @@ export function CotizacionItemFormDialog({
               data-error={`${cantidadUnidId}-err`}
             />
             <span id={`${cantidadUnidId}-err`} className="error-msg">
-              Mínimo 1 unidad.
+              Mínimo 1.
             </span>
           </div>
 
           <div className="field">
             <label htmlFor={cantidadPerId}>
-              Periodos <span aria-hidden="true">*</span>
+              {esCobroPuntual ? 'Factor / Periodos' : 'Periodos'} <span aria-hidden="true">*</span>
             </label>
             <input
               id={cantidadPerId}
@@ -367,8 +488,14 @@ export function CotizacionItemFormDialog({
               required
               value={cantidadPeriodos}
               onChange={(e) => setCantidadPeriodos(e.target.value)}
+              aria-describedby={esCobroPuntual ? `${cantidadPerId}-hint` : undefined}
               data-error={`${cantidadPerId}-err`}
             />
+            {esCobroPuntual ? (
+              <span id={`${cantidadPerId}-hint`} className="field-hint">
+                Deje 1 para cobro único.
+              </span>
+            ) : null}
             <span id={`${cantidadPerId}-err`} className="error-msg">
               Debe ser mayor a 0.
             </span>
@@ -394,7 +521,7 @@ export function CotizacionItemFormDialog({
           </div>
         </div>
 
-        <div className="form-row-3">
+        <div className={showKmFields ? 'form-row-3' : 'form-row-2'}>
           <div className="field">
             <label htmlFor={tarifaPactadaId}>
               Tarifa pactada ({cotizacion.moneda}) <span aria-hidden="true">*</span>
@@ -416,47 +543,83 @@ export function CotizacionItemFormDialog({
             </span>
           </div>
 
-          <div className="field">
-            <label htmlFor={kmLibreId}>KM libre incluido</label>
-            <input
-              id={kmLibreId}
-              name="kmLibreIncluido"
-              type="number"
-              min={0}
-              step={1}
-              value={kmLibreIncluido}
-              onChange={(e) => setKmLibreIncluido(e.target.value)}
-              placeholder="Ej. 5000"
-            />
-          </div>
+          {showKmFields ? (
+            <>
+              <div className="field">
+                <label htmlFor={kmLibreId}>KM libre incluido</label>
+                <input
+                  id={kmLibreId}
+                  name="kmLibreIncluido"
+                  type="number"
+                  min={0}
+                  step={1}
+                  value={kmLibreIncluido}
+                  onChange={(e) => setKmLibreIncluido(e.target.value)}
+                  placeholder="Ej. 5000"
+                />
+              </div>
 
-          <div className="field">
-            <label htmlFor={kmExcedenteId}>Tarifa KM adicional</label>
-            <input
-              id={kmExcedenteId}
-              name="tarifaKmExcedente"
-              type="number"
-              min={0}
-              step="0.0001"
-              value={tarifaKmExcedente}
-              onChange={(e) => setTarifaKmExcedente(e.target.value)}
-              placeholder="Ej. 1.20"
-            />
-          </div>
+              <div className="field">
+                <label htmlFor={kmExcedenteId}>Tarifa KM adicional</label>
+                <input
+                  id={kmExcedenteId}
+                  name="tarifaKmExcedente"
+                  type="number"
+                  min={0}
+                  step="0.0001"
+                  value={tarifaKmExcedente}
+                  onChange={(e) => setTarifaKmExcedente(e.target.value)}
+                  placeholder="Ej. 1.20"
+                />
+              </div>
+            </>
+          ) : (
+            <div className="field">
+              <label htmlFor={rutaId}>Sede / lugar de ejecución</label>
+              <input
+                id={rutaId}
+                name="rutaOSede"
+                type="text"
+                maxLength={150}
+                value={rutaOSede}
+                onChange={(e) => setRutaOSede(e.target.value)}
+                placeholder="Ej. Arequipa / Taller ACTIO"
+              />
+            </div>
+          )}
         </div>
 
-        <div className="field">
-          <label htmlFor={rutaId}>Ruta o sede de ejecución</label>
+        {showKmFields ? (
+          <div className="field">
+            <label htmlFor={rutaId}>Ruta o sede de ejecución</label>
+            <input
+              id={rutaId}
+              name="rutaOSede"
+              type="text"
+              maxLength={150}
+              value={rutaOSede}
+              onChange={(e) => setRutaOSede(e.target.value)}
+              placeholder="Ej. Arequipa — Matarani / Sede Lima"
+            />
+          </div>
+        ) : null}
+
+        <label className="checkbox-card" htmlFor={opcionalId}>
           <input
-            id={rutaId}
-            name="rutaOSede"
-            type="text"
-            maxLength={150}
-            value={rutaOSede}
-            onChange={(e) => setRutaOSede(e.target.value)}
-            placeholder="Ej. Arequipa — Matarani / Sede Lima"
+            id={opcionalId}
+            name="esOpcional"
+            type="checkbox"
+            checked={esOpcional}
+            onChange={(e) => setEsOpcional(e.target.checked)}
           />
-        </div>
+          <span>
+            <strong>Ítem alternativo / opcional (no suma al total)</strong>
+            <span className="field-hint">
+              Útil para presentar opciones comparativas en la misma propuesta (ej. dos modelos de
+              radio o alternativa Todo Costo vs. Máquina Seca).
+            </span>
+          </span>
+        </label>
 
         <fieldset className="requirements-fieldset">
           <legend>Proveedor asignado y costo interno (no visible al cliente)</legend>
@@ -469,7 +632,9 @@ export function CotizacionItemFormDialog({
                 value={idProveedorAsignado}
                 onChange={(e) => setIdProveedorAsignado(e.target.value)}
               >
-                <option value="">Flota propia / Por definir</option>
+                <option value="">
+                  {esFlota ? 'Flota propia / Por definir' : 'Ejecución interna / Por definir'}
+                </option>
                 {proveedores
                   .filter((p) => p.activo)
                   .map((p) => (
@@ -481,7 +646,7 @@ export function CotizacionItemFormDialog({
             </div>
 
             <div className="field">
-              <label htmlFor={tarifaProvId}>Tarifa proveedor ({cotizacion.moneda})</label>
+              <label htmlFor={tarifaProvId}>Costo interno / proveedor ({cotizacion.moneda}, sin IGV)</label>
               <input
                 id={tarifaProvId}
                 name="tarifaProveedorPactada"
@@ -499,14 +664,17 @@ export function CotizacionItemFormDialog({
         {preview.subtotal !== null ? (
           <div className="calc-preview-bar" aria-live="polite">
             <div>
-              <span className="detail-mini-label">Subtotal ítem (sin IGV)</span>
+              <span className="detail-mini-label">
+                Importe ítem ({cotizacion.incluyeIgv ? 'inc. IGV' : 'sin IGV'})
+                {esOpcional ? ' · Alternativa' : ''}
+              </span>
               <strong className="mono">
                 {cotizacion.moneda} {moneyFmt.format(preview.subtotal)}
               </strong>
             </div>
             {preview.margen !== null ? (
               <div>
-                <span className="detail-mini-label">Margen interno estimado</span>
+                <span className="detail-mini-label">Margen interno neto estimado</span>
                 <strong className={`mono ${preview.margen < 0 ? 'text-danger' : ''}`}>
                   {cotizacion.moneda} {moneyFmt.format(preview.margen)}
                 </strong>

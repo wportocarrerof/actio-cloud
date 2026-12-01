@@ -1,10 +1,12 @@
 import {
   MODALIDAD_OPERATIVA_LABELS,
   MODALIDAD_SERVICIO_LABELS,
+  modalidadServicioUsaOperacion,
   UNIDAD_COBRO_TARIFA_LABELS,
   type CotizacionDetalleDto,
 } from '@actio/shared';
-import { useMemo } from 'react';
+import { useEffect, useMemo } from 'react';
+import { createPortal } from 'react-dom';
 import {
   DocumentCompanyBankAccounts,
   DocumentCompanyFooter,
@@ -57,31 +59,29 @@ export function CotizacionPreviewDialog({
     return items;
   }, [cotizacion.fechaEmision, cotizacion.fechaVigencia]);
 
-  const condicionesGenerales =
-    empresa?.condicionesCotizacion?.trim() || DEFAULT_CONDICIONES_GENERALES;
+  const esFlota = modalidadServicioUsaOperacion(cotizacion.modalidadServicio);
+  const soloAlternativas =
+    cotizacion.items.length > 0 && cotizacion.items.every((item) => item.esOpcional);
+  const tieneAlternativas = cotizacion.items.some((item) => item.esOpcional);
+  const condicionesGenerales = esFlota
+    ? empresa?.condicionesCotizacion?.trim() || DEFAULT_CONDICIONES_GENERALES
+    : null;
 
   const handlePrint = () => {
     window.print();
   };
 
-  return (
-    <ModalDialog
-      open={open}
-      size="lg"
-      title={`Propuesta Económica · ${cotizacion.codigoCotizacion}`}
-      subtitle="Vista formal para el cliente (excluye costos y márgenes internos de proveedores)"
-      onClose={onClose}
-    >
-      <div className="print-toolbar no-print">
-        <span className="text-muted">
-          Use «Imprimir / Guardar PDF» para generar el documento oficial para envío al cliente.
-        </span>
-        <button type="button" className="btn btn--primary btn--sm" onClick={handlePrint}>
-          Imprimir / Guardar PDF
-        </button>
-      </div>
+  useEffect(() => {
+    if (!open) return;
+    const previousTitle = document.title;
+    document.title = `Cotización ${cotizacion.codigoCotizacion} - ${cotizacion.cliente.razonSocial}`;
+    return () => {
+      document.title = previousTitle;
+    };
+  }, [open, cotizacion.codigoCotizacion, cotizacion.cliente.razonSocial]);
 
-      <article className="cotizacion-print-sheet" aria-label="Documento formal de cotización">
+  const sheetContent = (
+    <article className="cotizacion-print-sheet" aria-label="Documento formal de cotización">
         <DocumentCompanyHeader
           company={companyData}
           docTitle="COTIZACIÓN"
@@ -119,8 +119,10 @@ export function CotizacionPreviewDialog({
             <div>
               <dt>Modalidad</dt>
               <dd>
-                {MODALIDAD_SERVICIO_LABELS[cotizacion.modalidadServicio]} —{' '}
-                {MODALIDAD_OPERATIVA_LABELS[cotizacion.modalidadOperativa]}
+                {MODALIDAD_SERVICIO_LABELS[cotizacion.modalidadServicio]}
+                {cotizacion.modalidadOperativa
+                  ? ` — ${MODALIDAD_OPERATIVA_LABELS[cotizacion.modalidadOperativa]}`
+                  : ''}
               </dd>
             </div>
             {cotizacion.periodoServicio ? (
@@ -144,10 +146,15 @@ export function CotizacionPreviewDialog({
             <thead>
               <tr>
                 <th>Cant.</th>
-                <th>Descripción del Servicio / Unidad</th>
+                <th>Descripción del Servicio / Producto</th>
                 <th>Cobro</th>
-                <th className="num">Tarifa ({cotizacion.moneda})</th>
-                <th className="num">Subtotal ({cotizacion.moneda})</th>
+                <th className="num">
+                  Tarifa ({cotizacion.moneda}
+                  {cotizacion.incluyeIgv ? ' inc. IGV' : ''})
+                </th>
+                <th className="num">
+                  {cotizacion.incluyeIgv ? 'Importe' : 'Subtotal'} ({cotizacion.moneda})
+                </th>
               </tr>
             </thead>
             <tbody>
@@ -158,66 +165,106 @@ export function CotizacionPreviewDialog({
                   </td>
                 </tr>
               ) : (
-                cotizacion.items.map((item) => (
-                  <tr key={item.idCotizacionItem}>
-                    <td className="mono" data-label="Cant.">
-                      {String(item.cantidadUnidades).padStart(2, '0')}
-                    </td>
-                    <td data-label="Servicio / Unidad">
-                      <strong>{item.descripcion}</strong>
-                      <div className="print-item-meta">
-                        Tipo: {item.tipoUnidad}
-                        {item.rutaOSede ? ` · Sede/Ruta: ${item.rutaOSede}` : ''}
-                        {item.kmLibreIncluido !== null
-                          ? ` · KM libre: ${intFmt.format(item.kmLibreIncluido)} km`
-                          : ''}
-                        {item.tarifaKmExcedente !== null
-                          ? ` · KM adicional: ${cotizacion.moneda} ${Number(item.tarifaKmExcedente).toFixed(2)}`
-                          : ''}
-                      </div>
-                    </td>
-                    <td data-label="Cobro">
-                      {Number(item.cantidadPeriodos)} × {UNIDAD_COBRO_TARIFA_LABELS[item.unidadCobro]}
-                    </td>
-                    <td className="num mono" data-label={`Tarifa (${cotizacion.moneda})`}>
-                      {moneyFmt.format(Number(item.tarifaPactada))}
-                    </td>
-                    <td className="num mono" data-label={`Subtotal (${cotizacion.moneda})`}>
-                      {moneyFmt.format(Number(item.subtotalLinea))}
-                    </td>
-                  </tr>
-                ))
+                cotizacion.items.map((item) => {
+                  const metaParts = [
+                    item.tipoUnidad ? `Unidad/Ref.: ${item.tipoUnidad}` : null,
+                    item.rutaOSede ? `Sede/Ruta: ${item.rutaOSede}` : null,
+                    item.kmLibreIncluido !== null
+                      ? `KM libre: ${intFmt.format(item.kmLibreIncluido)} km`
+                      : null,
+                    item.tarifaKmExcedente !== null
+                      ? `KM adicional: ${cotizacion.moneda} ${Number(item.tarifaKmExcedente).toFixed(2)}`
+                      : null,
+                  ].filter(Boolean);
+                  const esPuntual =
+                    item.unidadCobro === 'SERVICIO' || item.unidadCobro === 'UNIDAD';
+                  const periodosNum = Number(item.cantidadPeriodos);
+
+                  return (
+                    <tr
+                      key={item.idCotizacionItem}
+                      className={item.esOpcional ? 'print-row--opcional' : undefined}
+                    >
+                      <td className="mono" data-label="Cant.">
+                        {String(item.cantidadUnidades).padStart(2, '0')}
+                      </td>
+                      <td data-label="Servicio / Unidad">
+                        <strong>{item.descripcion}</strong>
+                        {item.esOpcional ? (
+                          <div style={{ marginTop: '0.2rem' }}>
+                            <span className="item-opcional-badge">OPCIÓN ALTERNATIVA</span>
+                          </div>
+                        ) : null}
+                        {metaParts.length > 0 ? (
+                          <div className="print-item-meta">{metaParts.join(' · ')}</div>
+                        ) : null}
+                      </td>
+                      <td data-label="Cobro">
+                        {esPuntual && periodosNum === 1
+                          ? UNIDAD_COBRO_TARIFA_LABELS[item.unidadCobro]
+                          : `${periodosNum} × ${UNIDAD_COBRO_TARIFA_LABELS[item.unidadCobro]}`}
+                      </td>
+                      <td className="num mono" data-label={`Tarifa (${cotizacion.moneda})`}>
+                        {moneyFmt.format(Number(item.tarifaPactada))}
+                      </td>
+                      <td className="num mono" data-label={`Subtotal (${cotizacion.moneda})`}>
+                        {moneyFmt.format(Number(item.subtotalLinea))}
+                        {item.esOpcional ? (
+                          <div className="print-item-meta">Referencial</div>
+                        ) : null}
+                      </td>
+                    </tr>
+                  );
+                })
               )}
             </tbody>
           </table>
         </div>
 
-        <div className="print-totals">
-          <div>
-            <span>Subtotal (sin IGV):</span>
-            <strong className="mono">
-              {cotizacion.moneda} {moneyFmt.format(Number(cotizacion.subtotalEstimado))}
-            </strong>
-          </div>
-          <div>
-            <span>IGV (18%):</span>
-            <strong className="mono">
-              {cotizacion.moneda} {moneyFmt.format(Number(cotizacion.igvEstimado))}
-            </strong>
-          </div>
-          <div className="print-totals-grand">
-            <span>Total estimado (inc. IGV):</span>
-            <strong className="mono">
-              {cotizacion.moneda} {moneyFmt.format(Number(cotizacion.totalEstimado))}
-            </strong>
-          </div>
-        </div>
+        {soloAlternativas ? (
+          <p className="print-note-muted">
+            Propuesta con opciones alternativas referenciales. Los importes mostrados corresponden a
+            cada alternativa por separado y no se suman entre sí.
+          </p>
+        ) : (
+          <>
+            <div className="print-totals">
+              <div>
+                <span>Subtotal (sin IGV):</span>
+                <strong className="mono">
+                  {cotizacion.moneda} {moneyFmt.format(Number(cotizacion.subtotalEstimado))}
+                </strong>
+              </div>
+              <div>
+                <span>IGV (18%):</span>
+                <strong className="mono">
+                  {cotizacion.moneda} {moneyFmt.format(Number(cotizacion.igvEstimado))}
+                </strong>
+              </div>
+              <div className="print-totals-grand">
+                <span>Total estimado (inc. IGV):</span>
+                <strong className="mono">
+                  {cotizacion.moneda} {moneyFmt.format(Number(cotizacion.totalEstimado))}
+                </strong>
+              </div>
+            </div>
+            {tieneAlternativas ? (
+              <p className="print-note-muted">
+                * Los ítems marcados como OPCIÓN ALTERNATIVA son referenciales y no se suman al
+                total estimado.
+              </p>
+            ) : null}
+          </>
+        )}
 
         <h3 className="print-section-title">2.- FORMA DE PAGO Y CONDICIONES COMERCIALES</h3>
         <ul className="print-conditions">
           <li>
             Tarifas expresadas en <strong>{cotizacion.moneda}</strong> —{' '}
-            <strong>NO INCLUYEN IGV (18%)</strong>.
+            <strong>
+              {cotizacion.incluyeIgv ? 'INCLUYEN IGV (18%)' : 'NO INCLUYEN IGV (18%)'}
+            </strong>
+            .
           </li>
           {cotizacion.diasCredito !== null ? (
             <li>
@@ -231,7 +278,7 @@ export function CotizacionPreviewDialog({
             </li>
           ) : null}
           {cotizacion.condicionesPago ? <li>{cotizacion.condicionesPago}</li> : null}
-          <li>{condicionesGenerales}</li>
+          {condicionesGenerales ? <li>{condicionesGenerales}</li> : null}
         </ul>
 
         <DocumentCompanyBankAccounts
@@ -244,6 +291,37 @@ export function CotizacionPreviewDialog({
           fallbackSubtitle="Área Comercial — Propuesta emitida desde Actio Cloud"
         />
       </article>
-    </ModalDialog>
+  );
+
+  return (
+    <>
+      <ModalDialog
+        open={open}
+        size="lg"
+        title={`Propuesta Económica · ${cotizacion.codigoCotizacion}`}
+        subtitle="Vista formal para el cliente (excluye costos y márgenes internos de proveedores)"
+        onClose={onClose}
+      >
+        <div className="print-toolbar no-print">
+          <span className="text-muted">
+            Use «Imprimir / Guardar PDF» para generar el documento oficial para envío al cliente.
+          </span>
+          <button type="button" className="btn btn--primary btn--sm" onClick={handlePrint}>
+            Imprimir / Guardar PDF
+          </button>
+        </div>
+
+        {sheetContent}
+      </ModalDialog>
+
+      {open
+        ? createPortal(
+            <div className="print-portal-root" aria-hidden="true">
+              {sheetContent}
+            </div>,
+            document.body,
+          )
+        : null}
+    </>
   );
 }

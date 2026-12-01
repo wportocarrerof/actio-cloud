@@ -138,5 +138,85 @@ describe('domain/cotizaciones — reglas de negocio y validaciones', () => {
     expect(parsed.tarifaPactada).toBe(2200);
     expect(parsed.kmLibreIncluido).toBe(4500);
     expect(parsed.tarifaKmExcedente).toBe(0.45);
+    expect(parsed.esOpcional).toBe(false);
+  });
+
+  it('calcula desglose correcto cuando incluyeIgv = true y excluye ítems alternativos (esOpcional)', () => {
+    const totales = calcularTotalesCotizacion({
+      moneda: 'USD',
+      incluyeIgv: true,
+      items: [
+        {
+          cantidadUnidades: 1,
+          cantidadPeriodos: 1,
+          tarifaPactada: 1180,
+          tarifaProveedorPactada: 750,
+          esOpcional: false,
+        },
+        {
+          cantidadUnidades: 1,
+          cantidadPeriodos: 1,
+          tarifaPactada: 3960,
+          tarifaProveedorPactada: 2800,
+          esOpcional: true,
+        },
+      ],
+    });
+
+    expect(totales.incluyeIgv).toBe(true);
+    expect(totales.totalEstimado).toBe(1180);
+    expect(totales.subtotalEstimado).toBe(1000);
+    expect(totales.igvEstimado).toBe(180);
+    expect(totales.costoProveedorEstimado).toBe(750);
+    expect(totales.margenBrutoEstimado).toBe(250);
+    expect(totales.margenPorcentaje).toBe(25);
+    expect(totales.itemsConProveedor).toBe(1);
+  });
+
+  it('permite modalidadOperativa null en IMPLEMENTACION/SPOT y la exige en REGULAR', () => {
+    const regularSinOp = createCotizacionSchema.safeParse({
+      idCliente: '11111111-1111-4111-8111-111111111111',
+      canalOrigen: 'CORREO',
+      modalidadServicio: 'REGULAR',
+      modalidadOperativa: null,
+      moneda: 'USD',
+      fechaEmision: '2026-12-01',
+    });
+    expect(regularSinOp.success).toBe(false);
+
+    const implSinOp = createCotizacionSchema.safeParse({
+      idCliente: '11111111-1111-4111-8111-111111111111',
+      canalOrigen: 'CORREO',
+      modalidadServicio: 'IMPLEMENTACION',
+      modalidadOperativa: null,
+      moneda: 'USD',
+      incluyeIgv: false,
+      fechaEmision: '2026-12-01',
+    });
+    expect(implSinOp.success).toBe(true);
+
+    const spotTraslado = createCotizacionSchema.safeParse({
+      idCliente: '11111111-1111-4111-8111-111111111111',
+      canalOrigen: 'CORREO',
+      modalidadServicio: 'SPOT',
+      modalidadOperativa: null,
+      moneda: 'PEN',
+      fechaEmision: '2026-12-01',
+    });
+    expect(spotTraslado.success).toBe(true);
+  });
+
+  it('acepta ítems de implementación sin tipoUnidad y con unidadCobro SERVICIO/UNIDAD', () => {
+    const parsed = createCotizacionItemSchema.parse({
+      tipoUnidad: '',
+      descripcion: 'Equipo e instalación de radio móvil digital Motorola APX 2500',
+      unidadCobro: 'SERVICIO',
+      tarifaPactada: 4870,
+      esOpcional: true,
+    });
+
+    expect(parsed.tipoUnidad).toBeNull();
+    expect(parsed.unidadCobro).toBe('SERVICIO');
+    expect(parsed.esOpcional).toBe(true);
   });
 });

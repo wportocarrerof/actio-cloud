@@ -5,6 +5,8 @@ import {
   MODALIDAD_SERVICIO_LABELS,
   MODALIDADES_OPERATIVA,
   MODALIDADES_SERVICIO,
+  modalidadServicioRequiereOperacion,
+  modalidadServicioUsaOperacion,
   MONEDAS,
   type CanalOrigenCotizacion,
   type ClienteDetalleDto,
@@ -32,8 +34,18 @@ interface CotizacionFormDialogProps {
   ) => Promise<void>;
 }
 
-const DEFAULT_CONDICIONES_PAGO =
+const DEFAULT_CONDICIONES_FLOTA =
   'Emisión de OC al iniciar el servicio. Plazo de aprobación de valorización: 48 h culminado el periodo. Tarifa no incluye IGV (18%).';
+
+const DEFAULT_CONDICIONES_IMPLEMENTACION =
+  'Emisión de OC al iniciar el servicio. Conformidad al finalizar la entrega / instalación. Tarifa no incluye IGV (18%).';
+
+function swapIgvSentence(text: string, incluyeIgv: boolean): string {
+  if (incluyeIgv) {
+    return text.replace(/Tarifa no incluye IGV \(18%\)\./i, 'Tarifa incluye IGV (18%).');
+  }
+  return text.replace(/Tarifa incluye IGV \(18%\)\./i, 'Tarifa no incluye IGV (18%).');
+}
 
 function todayIsoDate(): string {
   const d = new Date();
@@ -69,14 +81,16 @@ export function CotizacionFormDialog({
   const [atencionNombre, setAtencionNombre] = useState('');
   const [canalOrigen, setCanalOrigen] = useState<CanalOrigenCotizacion>('CORREO');
   const [modalidadServicio, setModalidadServicio] = useState<ModalidadServicio>('REGULAR');
-  const [modalidadOperativa, setModalidadOperativa] =
-    useState<ModalidadOperativa>('MAQUINA_SECA');
+  const [modalidadOperativa, setModalidadOperativa] = useState<ModalidadOperativa | ''>(
+    'MAQUINA_SECA',
+  );
   const [moneda, setMoneda] = useState<Moneda>('PEN');
+  const [incluyeIgv, setIncluyeIgv] = useState(false);
   const [fechaEmision, setFechaEmision] = useState(todayIsoDate);
   const [fechaVigencia, setFechaVigencia] = useState(() => addDaysIsoDate(15));
   const [periodoServicio, setPeriodoServicio] = useState('');
   const [diasCredito, setDiasCredito] = useState('30');
-  const [condicionesPago, setCondicionesPago] = useState(DEFAULT_CONDICIONES_PAGO);
+  const [condicionesPago, setCondicionesPago] = useState(DEFAULT_CONDICIONES_FLOTA);
   const [observaciones, setObservaciones] = useState('');
 
   const [clienteDetalle, setClienteDetalle] = useState<ClienteDetalleDto | null>(null);
@@ -97,6 +111,7 @@ export function CotizacionFormDialog({
   const modalidadServId = useId();
   const modalidadOpId = useId();
   const monedaId = useId();
+  const incluyeIgvId = useId();
   const emisionId = useId();
   const vigenciaId = useId();
   const periodoId = useId();
@@ -120,8 +135,9 @@ export function CotizacionFormDialog({
       setAtencionNombre(cotizacion.atencionNombre ?? '');
       setCanalOrigen(cotizacion.canalOrigen);
       setModalidadServicio(cotizacion.modalidadServicio);
-      setModalidadOperativa(cotizacion.modalidadOperativa);
+      setModalidadOperativa(cotizacion.modalidadOperativa ?? '');
       setMoneda(cotizacion.moneda);
+      setIncluyeIgv(cotizacion.incluyeIgv);
       setFechaEmision(cotizacion.fechaEmision);
       setFechaVigencia(cotizacion.fechaVigencia ?? '');
       setPeriodoServicio(cotizacion.periodoServicio ?? '');
@@ -138,11 +154,12 @@ export function CotizacionFormDialog({
       setModalidadServicio('REGULAR');
       setModalidadOperativa('MAQUINA_SECA');
       setMoneda('PEN');
+      setIncluyeIgv(false);
       setFechaEmision(todayIsoDate());
       setFechaVigencia(addDaysIsoDate(15));
       setPeriodoServicio('');
       setDiasCredito('30');
-      setCondicionesPago(DEFAULT_CONDICIONES_PAGO);
+      setCondicionesPago(DEFAULT_CONDICIONES_FLOTA);
       setObservaciones('');
     }
   }, [open, cotizacion, clientes]);
@@ -230,6 +247,41 @@ export function CotizacionFormDialog({
     }
   };
 
+  const usaOperacion = modalidadServicioUsaOperacion(modalidadServicio);
+  const requiereOperacion = modalidadServicioRequiereOperacion(modalidadServicio);
+
+  const handleModalidadServicioChange = (nextModalidad: ModalidadServicio) => {
+    setModalidadServicio(nextModalidad);
+    if (!modalidadServicioUsaOperacion(nextModalidad)) {
+      setModalidadOperativa('');
+      if (
+        !isEdit &&
+        (condicionesPago === DEFAULT_CONDICIONES_FLOTA ||
+          condicionesPago === swapIgvSentence(DEFAULT_CONDICIONES_FLOTA, true))
+      ) {
+        setCondicionesPago(swapIgvSentence(DEFAULT_CONDICIONES_IMPLEMENTACION, incluyeIgv));
+      }
+    } else {
+      if (modalidadServicioRequiereOperacion(nextModalidad) && !modalidadOperativa) {
+        setModalidadOperativa('MAQUINA_SECA');
+      }
+      if (
+        !isEdit &&
+        (condicionesPago === DEFAULT_CONDICIONES_IMPLEMENTACION ||
+          condicionesPago === swapIgvSentence(DEFAULT_CONDICIONES_IMPLEMENTACION, true))
+      ) {
+        setCondicionesPago(swapIgvSentence(DEFAULT_CONDICIONES_FLOTA, incluyeIgv));
+      }
+    }
+  };
+
+  const handleIncluyeIgvChange = (checked: boolean) => {
+    setIncluyeIgv(checked);
+    if (!isEdit) {
+      setCondicionesPago((prev) => swapIgvSentence(prev, checked));
+    }
+  };
+
   const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     setFormError(null);
@@ -242,6 +294,11 @@ export function CotizacionFormDialog({
 
     if (codigoTaken) {
       setFormError('El código de cotización ya está en uso. Ingrese otro o déjelo vacío.');
+      return;
+    }
+
+    if (requiereOperacion && !modalidadOperativa) {
+      setFormError('Seleccione la operación (Máquina Seca o Todo Costo) para Alquiler Regular.');
       return;
     }
 
@@ -259,8 +316,9 @@ export function CotizacionFormDialog({
         atencionNombre: atencionNombre.trim() || null,
         canalOrigen,
         modalidadServicio,
-        modalidadOperativa,
+        modalidadOperativa: usaOperacion ? (modalidadOperativa || null) : null,
         moneda,
+        incluyeIgv,
         fechaEmision,
         fechaVigencia: fechaVigencia || null,
         periodoServicio: periodoServicio.trim() || null,
@@ -296,6 +354,7 @@ export function CotizacionFormDialog({
   return (
     <ModalDialog
       open={open}
+      size="lg"
       title={isEdit ? `Editar cotización ${cotizacion?.codigoCotizacion ?? ''}` : 'Nueva cotización'}
       subtitle={
         isEdit
@@ -412,11 +471,6 @@ export function CotizacionFormDialog({
 
           <div className="field">
             <label htmlFor={codigoId}>Código de cotización</label>
-            <span className="field-hint">
-              {isEdit
-                ? 'Código correlativo único.'
-                : 'Déjelo vacío para autogenerar (ej. 2026-G4S-COT-0002).'}
-            </span>
             <input
               id={codigoId}
               name="codigoCotizacion"
@@ -430,8 +484,14 @@ export function CotizacionFormDialog({
               autoCapitalize="characters"
               spellCheck={false}
               required={isEdit}
+              aria-describedby={`${codigoId}-hint`}
               data-error={`${codigoId}-err`}
             />
+            <span id={`${codigoId}-hint`} className="field-hint">
+              {isEdit
+                ? 'Código correlativo único.'
+                : 'Déjelo vacío para autogenerar (ej. 2026-G4S-COT-0002).'}
+            </span>
             <span id={`${codigoId}-err`} className="error-msg">
               Ingrese un código válido (letras, números y guiones).
             </span>
@@ -456,7 +516,7 @@ export function CotizacionFormDialog({
               id={modalidadServId}
               name="modalidadServicio"
               value={modalidadServicio}
-              onChange={(e) => setModalidadServicio(e.target.value as ModalidadServicio)}
+              onChange={(e) => handleModalidadServicioChange(e.target.value as ModalidadServicio)}
               required
             >
               {MODALIDADES_SERVICIO.map((m) => (
@@ -469,21 +529,37 @@ export function CotizacionFormDialog({
 
           <div className="field">
             <label htmlFor={modalidadOpId}>
-              Operación <span aria-hidden="true">*</span>
+              Operación {requiereOperacion ? <span aria-hidden="true">*</span> : null}
             </label>
             <select
               id={modalidadOpId}
               name="modalidadOperativa"
-              value={modalidadOperativa}
-              onChange={(e) => setModalidadOperativa(e.target.value as ModalidadOperativa)}
-              required
+              value={usaOperacion ? modalidadOperativa : ''}
+              onChange={(e) => setModalidadOperativa(e.target.value as ModalidadOperativa | '')}
+              required={requiereOperacion}
+              disabled={!usaOperacion}
+              aria-describedby={`${modalidadOpId}-hint`}
             >
-              {MODALIDADES_OPERATIVA.map((m) => (
-                <option key={m} value={m}>
-                  {MODALIDAD_OPERATIVA_LABELS[m]}
-                </option>
-              ))}
+              {!usaOperacion ? (
+                <option value="">No aplica</option>
+              ) : (
+                <>
+                  {!requiereOperacion ? (
+                    <option value="">No aplica (ej. traslado)</option>
+                  ) : null}
+                  {MODALIDADES_OPERATIVA.map((m) => (
+                    <option key={m} value={m}>
+                      {MODALIDAD_OPERATIVA_LABELS[m]}
+                    </option>
+                  ))}
+                </>
+              )}
             </select>
+            {!usaOperacion ? (
+              <span id={`${modalidadOpId}-hint`} className="field-hint">
+                No aplica para {MODALIDAD_SERVICIO_LABELS[modalidadServicio].toLowerCase()}.
+              </span>
+            ) : null}
           </div>
 
           <div className="field">
@@ -505,6 +581,23 @@ export function CotizacionFormDialog({
             </select>
           </div>
         </div>
+
+        <label className="checkbox-card" htmlFor={incluyeIgvId}>
+          <input
+            id={incluyeIgvId}
+            name="incluyeIgv"
+            type="checkbox"
+            checked={incluyeIgv}
+            onChange={(e) => handleIncluyeIgvChange(e.target.checked)}
+          />
+          <span>
+            <strong>Las tarifas ingresadas ya incluyen IGV (18%)</strong>
+            <span className="field-hint">
+              Desmarque si las tarifas se cotizan más IGV (estándar). Si se marca, el sistema
+              desglosa automáticamente la base imponible y el IGV.
+            </span>
+          </span>
+        </label>
 
         <div className="form-row-3">
           <div className="field">

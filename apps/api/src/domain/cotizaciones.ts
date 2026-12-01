@@ -193,20 +193,30 @@ const optionalCodigoCotizacionSchema = z.preprocess(
     .optional(),
 );
 
+const optionalNullableModalidadOperativa = z.preprocess(
+  (val) => {
+    if (val === undefined) return undefined;
+    if (val === null) return null;
+    if (typeof val === 'string') {
+      const trimmed = val.trim();
+      return trimmed.length > 0 ? trimmed : null;
+    }
+    return val;
+  },
+  z.enum(MODALIDADES_OPERATIVA).nullable().optional(),
+);
+
 // ============================================================================
 // ÍTEMS DE COTIZACIÓN
 // ============================================================================
 
 export const createCotizacionItemSchema = z.object({
   idTarifaServicio: optionalNullableUuid,
+  idTarifaCorrectivo: optionalNullableUuid,
   idServicio: optionalNullableUuid,
   idProveedorAsignado: optionalNullableUuid,
   orden: positiveIntSchema('El orden', 999).optional(),
-  tipoUnidad: z
-    .string()
-    .trim()
-    .min(2, 'El tipo de unidad es obligatorio (mín. 2 caracteres).')
-    .max(60, 'Máximo 60 caracteres.'),
+  tipoUnidad: optionalNullableText(60),
   descripcion: z
     .string()
     .trim()
@@ -220,21 +230,18 @@ export const createCotizacionItemSchema = z.object({
   tarifaKmExcedente: optionalNullableMoneySchema('La tarifa por km excedente', 4),
   tarifaProveedorPactada: optionalNullableMoneySchema('La tarifa pactada de proveedor', 2),
   rutaOSede: optionalNullableText(150),
+  esOpcional: z.boolean().optional().default(false),
   observaciones: optionalNullableText(600),
 });
 
 export const updateCotizacionItemSchema = z
   .object({
     idTarifaServicio: optionalNullableUuid,
+    idTarifaCorrectivo: optionalNullableUuid,
     idServicio: optionalNullableUuid,
     idProveedorAsignado: optionalNullableUuid,
     orden: positiveIntSchema('El orden', 999).optional(),
-    tipoUnidad: z
-      .string()
-      .trim()
-      .min(2, 'El tipo de unidad es obligatorio (mín. 2 caracteres).')
-      .max(60, 'Máximo 60 caracteres.')
-      .optional(),
+    tipoUnidad: optionalNullableText(60),
     descripcion: z
       .string()
       .trim()
@@ -249,6 +256,7 @@ export const updateCotizacionItemSchema = z
     tarifaKmExcedente: optionalNullableMoneySchema('La tarifa por km excedente', 4),
     tarifaProveedorPactada: optionalNullableMoneySchema('La tarifa pactada de proveedor', 2),
     rutaOSede: optionalNullableText(150),
+    esOpcional: z.boolean().optional(),
     observaciones: optionalNullableText(600),
   })
   .refine((data) => Object.values(data).some((v) => v !== undefined), {
@@ -268,8 +276,9 @@ export const createCotizacionSchema = z
     atencionNombre: optionalNullableText(150),
     canalOrigen: z.enum(CANALES_ORIGEN_COTIZACION),
     modalidadServicio: z.enum(MODALIDADES_SERVICIO),
-    modalidadOperativa: z.enum(MODALIDADES_OPERATIVA),
+    modalidadOperativa: optionalNullableModalidadOperativa,
     moneda: z.enum(MONEDAS),
+    incluyeIgv: z.boolean().optional().default(false),
     fechaEmision: requiredIsoDate('La fecha de emisión'),
     fechaVigencia: optionalNullableIsoDate('La fecha de vigencia'),
     periodoServicio: optionalNullableText(160),
@@ -279,6 +288,13 @@ export const createCotizacionSchema = z
     items: z.array(createCotizacionItemSchema).max(50, 'Máximo 50 ítems por cotización.').optional(),
   })
   .superRefine((val, ctx) => {
+    if (val.modalidadServicio === 'REGULAR' && !val.modalidadOperativa) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ['modalidadOperativa'],
+        message: 'Seleccione la operación (Máquina Seca o Todo Costo) para Alquiler Regular.',
+      });
+    }
     if (val.fechaVigencia) {
       const emision = parseIsoDateUtc(val.fechaEmision);
       const vigencia = parseIsoDateUtc(val.fechaVigencia);
@@ -309,8 +325,9 @@ export const updateCotizacionSchema = z
     atencionNombre: optionalNullableText(150),
     canalOrigen: z.enum(CANALES_ORIGEN_COTIZACION).optional(),
     modalidadServicio: z.enum(MODALIDADES_SERVICIO).optional(),
-    modalidadOperativa: z.enum(MODALIDADES_OPERATIVA).optional(),
+    modalidadOperativa: optionalNullableModalidadOperativa,
     moneda: z.enum(MONEDAS).optional(),
+    incluyeIgv: z.boolean().optional(),
     fechaEmision: requiredIsoDate('La fecha de emisión').optional(),
     fechaVigencia: optionalNullableIsoDate('La fecha de vigencia'),
     periodoServicio: optionalNullableText(160),
@@ -382,10 +399,12 @@ export interface ItemCotizacionResumenCalculo {
   cantidadPeriodos: number;
   tarifaPactada: number;
   tarifaProveedorPactada: number | null;
+  esOpcional?: boolean;
 }
 
 export interface TotalesCotizacionCalculados {
   moneda: Moneda;
+  incluyeIgv: boolean;
   subtotalEstimado: number;
   igvEstimado: number;
   totalEstimado: number;
@@ -398,22 +417,31 @@ export interface TotalesCotizacionCalculados {
 /**
  * Calcula subtotal, IGV (18%), total estimado y margen comercial interno
  * respetando una única moneda (`PEN` o `USD`).
+ *
+ * - Los ítems marcados con `esOpcional = true` se excluyen del total comercial y del costo interno.
+ * - Si `incluyeIgv = true`, las tarifas ingresadas ya incluyen IGV y se desglosa la base imponible.
  */
 export function calcularTotalesCotizacion(params: {
   moneda: Moneda;
+  incluyeIgv?: boolean;
   items: readonly ItemCotizacionResumenCalculo[];
 }): TotalesCotizacionCalculados {
-  let subtotalCentavos = 0;
+  const incluyeIgv = params.incluyeIgv ?? false;
+  let sumaLineasCentavos = 0;
   let costoProveedorCentavos = 0;
   let itemsConProveedor = 0;
 
   for (const item of params.items) {
+    if (item.esOpcional) {
+      continue;
+    }
+
     const subtotalLinea = calcularSubtotalItemCotizacion({
       cantidadUnidades: item.cantidadUnidades,
       cantidadPeriodos: item.cantidadPeriodos,
       tarifaPactada: item.tarifaPactada,
     });
-    subtotalCentavos += Math.round(subtotalLinea * 100);
+    sumaLineasCentavos += Math.round(subtotalLinea * 100);
 
     const costoLinea = calcularCostoProveedorItem({
       cantidadUnidades: item.cantidadUnidades,
@@ -426,9 +454,21 @@ export function calcularTotalesCotizacion(params: {
     }
   }
 
-  const subtotalEstimado = subtotalCentavos / 100;
-  const igvEstimado = roundMoney(subtotalEstimado * IGV_PORCENTAJE);
-  const totalEstimado = roundMoney(subtotalEstimado + igvEstimado);
+  const sumaLineas = sumaLineasCentavos / 100;
+  let subtotalEstimado: number;
+  let igvEstimado: number;
+  let totalEstimado: number;
+
+  if (incluyeIgv) {
+    totalEstimado = sumaLineas;
+    subtotalEstimado = roundMoney(totalEstimado / (1 + IGV_PORCENTAJE));
+    igvEstimado = roundMoney(totalEstimado - subtotalEstimado);
+  } else {
+    subtotalEstimado = sumaLineas;
+    igvEstimado = roundMoney(subtotalEstimado * IGV_PORCENTAJE);
+    totalEstimado = roundMoney(subtotalEstimado + igvEstimado);
+  }
+
   const costoProveedorEstimado = costoProveedorCentavos / 100;
   const margenBrutoEstimado = roundMoney(subtotalEstimado - costoProveedorEstimado);
   const margenPorcentaje =
@@ -438,6 +478,7 @@ export function calcularTotalesCotizacion(params: {
 
   return {
     moneda: params.moneda,
+    incluyeIgv,
     subtotalEstimado,
     igvEstimado,
     totalEstimado,
