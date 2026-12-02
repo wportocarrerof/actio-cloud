@@ -111,6 +111,46 @@ function mapTarifarioServicio(row: {
   };
 }
 
+async function generateCodigoServicio(tx: Prisma.TransactionClient): Promise<string> {
+  const prefix = 'SRV-';
+  await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext('servicios:SRV-'))`;
+
+  const rows = await tx.$queryRaw<Array<{ max_seq: number | null }>>`
+    SELECT MAX(
+      CASE
+        WHEN substring(codigo FROM char_length(${prefix}) + 1) ~ '^[0-9]+$'
+        THEN substring(codigo FROM char_length(${prefix}) + 1)::integer
+        ELSE 0
+      END
+    ) AS max_seq
+    FROM public.servicios
+    WHERE codigo LIKE ${prefix + '%'}
+  `;
+
+  const nextSeq = (rows[0]?.max_seq ?? 0) + 1;
+  return `${prefix}${String(nextSeq).padStart(3, '0')}`;
+}
+
+async function generateCodigoTarifarioServicio(tx: Prisma.TransactionClient): Promise<string> {
+  const prefix = 'TAR-';
+  await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext('tarifario_servicios:TAR-'))`;
+
+  const rows = await tx.$queryRaw<Array<{ max_seq: number | null }>>`
+    SELECT MAX(
+      CASE
+        WHEN substring(codigo FROM char_length(${prefix}) + 1) ~ '^[0-9]+$'
+        THEN substring(codigo FROM char_length(${prefix}) + 1)::integer
+        ELSE 0
+      END
+    ) AS max_seq
+    FROM public.tarifario_servicios
+    WHERE codigo LIKE ${prefix + '%'}
+  `;
+
+  const nextSeq = (rows[0]?.max_seq ?? 0) + 1;
+  return `${prefix}${String(nextSeq).padStart(3, '0')}`;
+}
+
 async function getServicioOrThrow(idServicio: string) {
   const existing = await prisma.servicio.findFirst({
     where: { idServicio },
@@ -228,27 +268,55 @@ export const serviciosTarifariosService = {
   },
 
   async createServicio(input: CreateServicioParsed, actorId: string | null): Promise<ServicioDto> {
-    await ensureServicioUniqueness({
-      codigo: input.codigo,
-      nombreServicio: input.nombreServicio,
-    });
+    const created = await rawPrisma.$transaction(async (tx) => {
+      const codigo = input.codigo ?? (await generateCodigoServicio(tx));
 
-    const created = await prisma.servicio.create({
-      data: {
-        codigo: input.codigo,
-        nombreServicio: input.nombreServicio,
-        categoria: input.categoria,
-        unidadMedida: input.unidadMedida,
-        vinculoUnidad: input.vinculoUnidad,
-        requiereKm: input.requiereKm,
-        aplicaModalidad: input.aplicaModalidad,
-        esTercerizable: input.esTercerizable,
-        descripcion: input.descripcion ?? null,
-        activo: input.activo,
-        idCreadoPor: actorId,
-        idActualizadoPor: actorId,
-      },
-      include: SERVICIO_COUNTERS_INCLUDE,
+      const dupCodigo = await tx.servicio.findFirst({
+        where: { codigo: { equals: codigo, mode: 'insensitive' }, eliminadoEn: null },
+        select: { idServicio: true },
+      });
+      if (dupCodigo) {
+        throw new AppError(
+          409,
+          'DUPLICATE_SERVICIO_CODIGO',
+          `Ya existe un servicio activo con el código ${codigo}.`,
+          { codigo: ['Este código de servicio ya está en uso.'] },
+        );
+      }
+
+      const dupNombre = await tx.servicio.findFirst({
+        where: {
+          nombreServicio: { equals: input.nombreServicio, mode: 'insensitive' },
+          eliminadoEn: null,
+        },
+        select: { idServicio: true },
+      });
+      if (dupNombre) {
+        throw new AppError(
+          409,
+          'DUPLICATE_SERVICIO_NOMBRE',
+          `Ya existe un servicio activo con el nombre "${input.nombreServicio}".`,
+          { nombreServicio: ['Ya existe otro servicio con este nombre.'] },
+        );
+      }
+
+      return tx.servicio.create({
+        data: {
+          codigo,
+          nombreServicio: input.nombreServicio,
+          categoria: input.categoria,
+          unidadMedida: input.unidadMedida,
+          vinculoUnidad: input.vinculoUnidad,
+          requiereKm: input.requiereKm,
+          aplicaModalidad: input.aplicaModalidad,
+          esTercerizable: input.esTercerizable,
+          descripcion: input.descripcion ?? null,
+          activo: input.activo,
+          idCreadoPor: actorId,
+          idActualizadoPor: actorId,
+        },
+        include: SERVICIO_COUNTERS_INCLUDE,
+      });
     });
 
     return mapServicio(created);
@@ -406,7 +474,6 @@ export const serviciosTarifariosService = {
     input: CreateTarifarioServicioParsed,
     actorId: string | null,
   ): Promise<TarifarioServicioDto> {
-    await ensureTarifarioServicioCodigoUnique(input.codigo);
     const servicio = await getServicioOrThrow(input.idServicio);
 
     const usaFlota = servicioUsaCamposFlota(servicio);
@@ -425,40 +492,57 @@ export const serviciosTarifariosService = {
     }
     const vigenteHasta = input.vigenteHasta ? parseIsoDateUtc(input.vigenteHasta) : null;
 
-    const created = await prisma.tarifarioServicio.create({
-      data: {
-        codigo: input.codigo,
-        idServicio: input.idServicio,
-        descripcion: input.descripcion,
-        unidadCobro: input.unidadCobro,
-        moneda: input.moneda,
-        tarifaBase: input.tarifaBase.toFixed(2),
-        monedaCosto: input.monedaCosto ?? null,
-        costoReferencial:
-          input.costoReferencial !== undefined && input.costoReferencial !== null
-            ? input.costoReferencial.toFixed(2)
-            : null,
-        margenMarkupPct:
-          input.margenMarkupPct !== undefined && input.margenMarkupPct !== null
-            ? input.margenMarkupPct.toFixed(2)
-            : null,
-        tipoUnidad: usaFlota ? (input.tipoUnidad ?? null) : null,
-        modalidadServicio: usaFlota ? (input.modalidadServicio ?? null) : null,
-        modalidadOperativa: usaFlota ? (input.modalidadOperativa ?? null) : null,
-        ciudadRuta: input.ciudadRuta ?? null,
-        kmIncluido: usaFlota ? (input.kmIncluido ?? null) : null,
-        tarifaKmAdicional:
-          usaFlota && input.tarifaKmAdicional !== undefined && input.tarifaKmAdicional !== null
-            ? input.tarifaKmAdicional.toFixed(4)
-            : null,
-        vigenteDesde,
-        vigenteHasta,
-        observaciones: input.observaciones ?? null,
-        activo: input.activo,
-        idCreadoPor: actorId,
-        idActualizadoPor: actorId,
-      },
-      include: TARIFARIO_SERVICIO_INCLUDE,
+    const created = await rawPrisma.$transaction(async (tx) => {
+      const codigo = input.codigo ?? (await generateCodigoTarifarioServicio(tx));
+
+      const dup = await tx.tarifarioServicio.findFirst({
+        where: { codigo: { equals: codigo, mode: 'insensitive' }, eliminadoEn: null },
+        select: { idTarifaServicio: true },
+      });
+      if (dup) {
+        throw new AppError(
+          409,
+          'DUPLICATE_TARIFARIO_SERVICIO',
+          `Ya existe una tarifa de venta activa con el código ${codigo}.`,
+          { codigo: ['Este código de tarifa ya está registrado.'] },
+        );
+      }
+
+      return tx.tarifarioServicio.create({
+        data: {
+          codigo,
+          idServicio: input.idServicio,
+          descripcion: input.descripcion,
+          unidadCobro: input.unidadCobro,
+          moneda: input.moneda,
+          tarifaBase: input.tarifaBase.toFixed(2),
+          monedaCosto: input.monedaCosto ?? null,
+          costoReferencial:
+            input.costoReferencial !== undefined && input.costoReferencial !== null
+              ? input.costoReferencial.toFixed(2)
+              : null,
+          margenMarkupPct:
+            input.margenMarkupPct !== undefined && input.margenMarkupPct !== null
+              ? input.margenMarkupPct.toFixed(2)
+              : null,
+          tipoUnidad: usaFlota ? (input.tipoUnidad ?? null) : null,
+          modalidadServicio: usaFlota ? (input.modalidadServicio ?? null) : null,
+          modalidadOperativa: usaFlota ? (input.modalidadOperativa ?? null) : null,
+          ciudadRuta: input.ciudadRuta ?? null,
+          kmIncluido: usaFlota ? (input.kmIncluido ?? null) : null,
+          tarifaKmAdicional:
+            usaFlota && input.tarifaKmAdicional !== undefined && input.tarifaKmAdicional !== null
+              ? input.tarifaKmAdicional.toFixed(4)
+              : null,
+          vigenteDesde,
+          vigenteHasta,
+          observaciones: input.observaciones ?? null,
+          activo: input.activo,
+          idCreadoPor: actorId,
+          idActualizadoPor: actorId,
+        },
+        include: TARIFARIO_SERVICIO_INCLUDE,
+      });
     });
 
     return mapTarifarioServicio(created);

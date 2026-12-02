@@ -143,6 +143,31 @@ describe('Rutas Submódulo 1.4 — Servicios y Tarifario Único de Venta', () =>
     });
   });
 
+  it('POST /api/servicios permite crear un servicio sin enviar código (autogenerado)', async () => {
+    const spy = vi
+      .spyOn(serviciosTarifariosService, 'createServicio')
+      .mockResolvedValue({ ...mockServicio, codigo: 'SRV-001' });
+    const app = await createTestApp();
+
+    const res = await app.inject({
+      method: 'POST',
+      url: '/api/servicios',
+      payload: {
+        nombreServicio: 'Cochera Temporal',
+        categoria: 'ADICIONAL',
+        unidadMedida: 'DIA',
+        vinculoUnidad: 'OPCIONAL',
+      },
+    });
+    await app.close();
+
+    expect(res.statusCode).toBe(201);
+    expect(spy).toHaveBeenCalledTimes(1);
+    expect(spy.mock.calls[0]?.[0]?.codigo).toBeUndefined();
+    expect(spy.mock.calls[0]?.[0]?.nombreServicio).toBe('Cochera Temporal');
+    expect(res.json<ServicioDto>().codigo).toBe('SRV-001');
+  });
+
   it('POST /api/servicios crea un servicio en el catálogo maestro', async () => {
     const spy = vi
       .spyOn(serviciosTarifariosService, 'createServicio')
@@ -228,6 +253,33 @@ describe('Rutas Submódulo 1.4 — Servicios y Tarifario Único de Venta', () =>
     expect(res.statusCode).toBe(200);
     expect(spy).toHaveBeenCalledWith({ codigo: 'TAR-NEW' });
     expect(res.json<TarifarioDisponibilidadDto>().codigoDisponible).toBe(true);
+  });
+
+  it('POST /api/tarifarios/servicios permite crear tarifa sin enviar código (autogenerado)', async () => {
+    const spy = vi
+      .spyOn(serviciosTarifariosService, 'createTarifarioServicio')
+      .mockResolvedValue({ ...mockTarifaNoFlota, codigo: 'TAR-001' });
+    const app = await createTestApp();
+
+    const res = await app.inject({
+      method: 'POST',
+      url: '/api/tarifarios/servicios',
+      payload: {
+        idServicio: SERVICIO_ALIM_ID,
+        descripcion: 'Botiquín normado MTC',
+        unidadCobro: 'UNIDAD',
+        moneda: 'PEN',
+        tarifaBase: 81.25,
+        vigenteDesde: '2026-01-01',
+      },
+    });
+    await app.close();
+
+    expect(res.statusCode).toBe(201);
+    expect(spy).toHaveBeenCalledTimes(1);
+    expect(spy.mock.calls[0]?.[0]?.codigo).toBeUndefined();
+    expect(spy.mock.calls[0]?.[0]?.descripcion).toBe('Botiquín normado MTC');
+    expect(res.json<TarifarioServicioDto>().codigo).toBe('TAR-001');
   });
 
   it('POST /api/tarifarios/servicios permite crear tarifa no-flota (implemento/comida) sin campos de vehículo', async () => {

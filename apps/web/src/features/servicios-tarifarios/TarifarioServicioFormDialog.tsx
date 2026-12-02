@@ -22,7 +22,7 @@ import {
 } from '@actio/shared';
 import { useEffect, useId, useMemo, useRef, useState, type FormEvent } from 'react';
 import { ModalDialog } from '../../components/ModalDialog';
-import { api, ApiClientError } from '../../lib/api';
+import { ApiClientError } from '../../lib/api';
 import { useFormValidationAria } from '../../lib/useFormValidationAria';
 
 interface TarifarioServicioFormDialogProps {
@@ -35,10 +35,6 @@ interface TarifarioServicioFormDialogProps {
     data: CreateTarifarioServicioInput | UpdateTarifarioServicioInput,
   ) => Promise<void>;
 }
-
-type CheckState = 'idle' | 'checking' | 'available' | 'taken';
-
-const CODIGO_REGEX = /^[A-Z0-9][A-Z0-9-]{1,29}$/;
 
 function todayIsoLocal(): string {
   const now = new Date();
@@ -89,13 +85,12 @@ export function TarifarioServicioFormDialog({
 }: TarifarioServicioFormDialogProps) {
   const formRef = useRef<HTMLFormElement>(null);
   const servicioSelectRef = useRef<HTMLSelectElement>(null);
-  const codigoInputRef = useRef<HTMLInputElement>(null);
+  const descripcionInputRef = useRef<HTMLInputElement>(null);
   const vigenteHastaRef = useRef<HTMLInputElement>(null);
   const monedaCostoRef = useRef<HTMLSelectElement>(null);
   const idPrefix = useId();
 
   const [idServicio, setIdServicio] = useState('');
-  const [codigo, setCodigo] = useState('');
   const [descripcion, setDescripcion] = useState('');
   const [unidadCobro, setUnidadCobro] = useState<UnidadCobroTarifa>('MENSUAL');
   const [moneda, setMoneda] = useState<Moneda>('PEN');
@@ -120,7 +115,6 @@ export function TarifarioServicioFormDialog({
   const [observaciones, setObservaciones] = useState('');
   const [activo, setActivo] = useState(true);
 
-  const [codigoStatus, setCodigoStatus] = useState<CheckState>('idle');
   const [busy, setBusy] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
@@ -149,14 +143,11 @@ export function TarifarioServicioFormDialog({
   useEffect(() => {
     if (!open) return;
     setErrorMessage(null);
-    setCodigoStatus('idle');
-    codigoInputRef.current?.setCustomValidity('');
     vigenteHastaRef.current?.setCustomValidity('');
     monedaCostoRef.current?.setCustomValidity('');
 
     if (tarifa) {
       setIdServicio(tarifa.idServicio);
-      setCodigo(tarifa.codigo);
       setDescripcion(tarifa.descripcion);
       setUnidadCobro(tarifa.unidadCobro);
       setMoneda(tarifa.moneda);
@@ -176,7 +167,7 @@ export function TarifarioServicioFormDialog({
       setVigenteHasta(tarifa.vigenteHasta ?? '');
       setObservaciones(tarifa.observaciones ?? '');
       setActivo(tarifa.activo);
-      requestAnimationFrame(() => codigoInputRef.current?.focus());
+      requestAnimationFrame(() => descripcionInputRef.current?.focus());
     } else {
       const preselected = defaultServicioId
         ? servicios.find((s) => s.idServicio === defaultServicioId) ?? null
@@ -186,7 +177,6 @@ export function TarifarioServicioFormDialog({
         preselected?.categoria === 'CORRECTIVO' || preselected?.codigo === 'IMPL';
 
       setIdServicio(preselected?.idServicio ?? '');
-      setCodigo('');
       setDescripcion('');
       setUnidadCobro(
         preselected ? defaultUnidadCobroFromServicio(preselected.unidadMedida) : 'SERVICIO',
@@ -221,7 +211,7 @@ export function TarifarioServicioFormDialog({
     if (nextFlota) {
       if (!tipoUnidad) setTipoUnidad('Camioneta Pickup');
       if (!modalidadServicio) {
-        setModalidadServicio(srv.codigo === 'ALQ-SPOT' ? 'SPOT' : 'REGULAR');
+        setModalidadServicio(srv.codigo === 'TRAS-UNI' ? 'SPOT' : 'REGULAR');
       }
       if (!modalidadOperativa) setModalidadOperativa('MAQUINA_SECA');
     } else {
@@ -235,41 +225,6 @@ export function TarifarioServicioFormDialog({
       setUsarCostoMarkup(true);
     }
   };
-
-  useEffect(() => {
-    if (!open) return;
-    const normalized = codigo.trim().toUpperCase().replace(/\s+/g, '-');
-    if (!CODIGO_REGEX.test(normalized) || (tarifa && normalized === tarifa.codigo)) {
-      setCodigoStatus('idle');
-      codigoInputRef.current?.setCustomValidity('');
-      return;
-    }
-
-    const controller = new AbortController();
-    setCodigoStatus('checking');
-    const timer = window.setTimeout(() => {
-      api
-        .checkTarifarioServicioDisponibilidad(
-          { codigo: normalized, excludeId: tarifa?.idTarifaServicio },
-          controller.signal,
-        )
-        .then((res) => {
-          if (res.codigoDisponible) {
-            setCodigoStatus('available');
-            codigoInputRef.current?.setCustomValidity('');
-          } else {
-            setCodigoStatus('taken');
-            codigoInputRef.current?.setCustomValidity('Este código de tarifa ya existe.');
-          }
-        })
-        .catch(() => setCodigoStatus('idle'));
-    }, 280);
-
-    return () => {
-      window.clearTimeout(timer);
-      controller.abort();
-    };
-  }, [open, codigo, tarifa]);
 
   useEffect(() => {
     if (!open || !vigenteHastaRef.current) return;
@@ -308,7 +263,6 @@ export function TarifarioServicioFormDialog({
     if (!form || !form.reportValidity()) return;
 
     const payload: CreateTarifarioServicioInput = {
-      codigo: codigo.trim().toUpperCase().replace(/\s+/g, '-'),
       idServicio,
       descripcion: descripcion.trim(),
       unidadCobro,
@@ -359,7 +313,11 @@ export function TarifarioServicioFormDialog({
       size="lg"
       onClose={onClose}
       title={tarifa ? 'Editar tarifa de venta' : 'Nueva tarifa de venta al cliente'}
-      subtitle="Elige primero el servicio base; el formulario mostrará automáticamente solo los campos que corresponden a ese servicio."
+      subtitle={
+        tarifa
+          ? `Código ${tarifa.codigo} · Actualiza el precio comercial, condiciones o vigencia.`
+          : 'Elige el servicio base; el código de tarifa se genera automáticamente al guardar.'
+      }
     >
       <form ref={formRef} onSubmit={handleSubmit} className="form-grid" noValidate>
         {errorMessage && (
@@ -368,80 +326,44 @@ export function TarifarioServicioFormDialog({
           </div>
         )}
 
-        <div className="form-row-2">
-          <div className="field">
-            <label htmlFor={`${idPrefix}-servicio`}>Servicio del catálogo *</label>
-            <select
-              ref={servicioSelectRef}
-              id={`${idPrefix}-servicio`}
-              name="idServicio"
-              value={idServicio}
-              onChange={(e) => handleServicioChange(e.target.value)}
-              required
-              aria-describedby={`${idPrefix}-srv-hint`}
-            >
-              <option value="" disabled>
-                Seleccione un servicio...
-              </option>
-              {serviciosByCategory.map((group) => (
-                <optgroup key={group.categoria} label={group.label}>
-                  {group.items.map((s) => (
-                    <option key={s.idServicio} value={s.idServicio}>
-                      {s.nombreServicio} ({s.codigo})
-                    </option>
-                  ))}
-                </optgroup>
-              ))}
-            </select>
-            <span id={`${idPrefix}-srv-hint`} className="field-hint">
-              {selectedServicio
-                ? usaFlota
-                  ? 'Servicio de flota: habilita tipo de vehículo, modalidad y kilometraje.'
-                  : 'Servicio estándar: solo requiere descripción comercial y precio de venta.'
-                : 'Define qué tipo de tarifa vas a crear.'}
-            </span>
-            <span className="error-msg">Debe seleccionar un servicio del catálogo.</span>
-          </div>
-
-          <div className="field">
-            <label htmlFor={`${idPrefix}-codigo`}>Código de tarifa *</label>
-            <input
-              ref={codigoInputRef}
-              id={`${idPrefix}-codigo`}
-              name="codigo"
-              type="text"
-              value={codigo}
-              onChange={(e) => {
-                setCodigo(e.target.value.toUpperCase());
-                e.target.setCustomValidity('');
-              }}
-              placeholder={usaFlota ? 'Ej. TAR-REG-PKP-AQP' : 'Ej. TAR-ALIM-01, IMP-BOT-01'}
-              required
-              minLength={2}
-              maxLength={30}
-              pattern="[A-Za-z0-9][A-Za-z0-9\-\s]{1,29}"
-              autoCorrect="off"
-              autoCapitalize="characters"
-              spellCheck={false}
-              className={codigoStatus === 'taken' ? 'input--taken' : undefined}
-            />
-            <span className="error-msg">
-              {codigoStatus === 'taken'
-                ? 'Este código ya está registrado en otra tarifa activa.'
-                : 'Ingrese entre 2 y 30 caracteres alfanuméricos o guion.'}
-            </span>
-            {codigoStatus === 'checking' && (
-              <span className="field-status field-status--muted">Verificando código...</span>
-            )}
-            {codigoStatus === 'available' && (
-              <span className="field-status field-status--ok">Código disponible</span>
-            )}
-          </div>
+        <div className="field">
+          <label htmlFor={`${idPrefix}-servicio`}>Servicio del catálogo *</label>
+          <select
+            ref={servicioSelectRef}
+            id={`${idPrefix}-servicio`}
+            name="idServicio"
+            value={idServicio}
+            onChange={(e) => handleServicioChange(e.target.value)}
+            required
+            aria-describedby={`${idPrefix}-srv-hint`}
+          >
+            <option value="" disabled>
+              Seleccione un servicio...
+            </option>
+            {serviciosByCategory.map((group) => (
+              <optgroup key={group.categoria} label={group.label}>
+                {group.items.map((s) => (
+                  <option key={s.idServicio} value={s.idServicio}>
+                    {s.nombreServicio} ({s.codigo})
+                  </option>
+                ))}
+              </optgroup>
+            ))}
+          </select>
+          <span id={`${idPrefix}-srv-hint`} className="field-hint">
+            {selectedServicio
+              ? usaFlota
+                ? 'Servicio de flota: habilita tipo de vehículo, modalidad y kilometraje.'
+                : 'Servicio estándar: solo requiere descripción comercial y precio de venta.'
+              : 'Define qué tipo de tarifa vas a crear.'}
+          </span>
+          <span className="error-msg">Debe seleccionar un servicio del catálogo.</span>
         </div>
 
         <div className="field">
           <label htmlFor={`${idPrefix}-descripcion`}>Descripción comercial de la tarifa *</label>
           <input
+            ref={descripcionInputRef}
             id={`${idPrefix}-descripcion`}
             name="descripcion"
             type="text"

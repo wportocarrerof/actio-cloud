@@ -545,7 +545,7 @@ export interface ServicioDisponibilidadDto {
 }
 
 export interface CreateServicioInput {
-  codigo: string;
+  codigo?: string | null;
   nombreServicio: string;
   categoria?: CategoriaServicio;
   unidadMedida?: UnidadMedida;
@@ -602,7 +602,7 @@ export interface TarifarioServicioDto {
 }
 
 export interface CreateTarifarioServicioInput {
-  codigo: string;
+  codigo?: string | null;
   idServicio: string;
   descripcion: string;
   unidadCobro: UnidadCobroTarifa;

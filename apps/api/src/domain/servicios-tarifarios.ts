@@ -18,6 +18,26 @@ export function normalizeCodigoMaestro(raw: string): string {
   return raw.trim().toUpperCase().replace(/\s+/g, '-');
 }
 
+function optionalCodigoMaestroSchema(fieldLabel: string) {
+  return z.preprocess(
+    (val) => {
+      if (val === undefined || val === null) return undefined;
+      if (typeof val === 'string') {
+        const trimmed = val.trim();
+        return trimmed.length > 0 ? normalizeCodigoMaestro(trimmed) : undefined;
+      }
+      return val;
+    },
+    z
+      .string()
+      .refine(
+        (v) => CODIGO_MAESTRO_REGEX.test(v),
+        `${fieldLabel} debe tener entre 2 y 30 caracteres (letras, números y guion).`,
+      )
+      .optional(),
+  );
+}
+
 export { formatDateOnlyIso, parseIsoDateUtc };
 
 function optionalNullableText(maxLength: number) {
@@ -254,13 +274,7 @@ export const servicioDisponibilidadQuerySchema = z
   });
 
 export const createServicioSchema = z.object({
-  codigo: z
-    .string()
-    .transform(normalizeCodigoMaestro)
-    .refine(
-      (v) => CODIGO_MAESTRO_REGEX.test(v),
-      'El código debe tener entre 2 y 30 caracteres (letras, números y guion).',
-    ),
+  codigo: optionalCodigoMaestroSchema('El código'),
   nombreServicio: z
     .string()
     .trim()
@@ -344,13 +358,7 @@ export const listTarifarioServiciosQuerySchema = z.object({
 });
 
 const baseTarifarioServicioSchema = z.object({
-  codigo: z
-    .string()
-    .transform(normalizeCodigoMaestro)
-    .refine(
-      (v) => CODIGO_MAESTRO_REGEX.test(v),
-      'El código de tarifa debe tener entre 2 y 30 caracteres (letras, números y guion).',
-    ),
+  codigo: optionalCodigoMaestroSchema('El código de tarifa'),
   idServicio: z.string().uuid('Debe seleccionar un servicio válido del catálogo.'),
   descripcion: z
     .string()

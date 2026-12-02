@@ -26,8 +26,6 @@ interface ServicioFormDialogProps {
 
 type CheckState = 'idle' | 'checking' | 'available' | 'taken';
 
-const CODIGO_REGEX = /^[A-Z0-9][A-Z0-9-]{1,29}$/;
-
 export function ServicioFormDialog({
   open,
   servicio,
@@ -35,11 +33,9 @@ export function ServicioFormDialog({
   onSubmit,
 }: ServicioFormDialogProps) {
   const formRef = useRef<HTMLFormElement>(null);
-  const codigoInputRef = useRef<HTMLInputElement>(null);
   const nombreInputRef = useRef<HTMLInputElement>(null);
   const idPrefix = useId();
 
-  const [codigo, setCodigo] = useState('');
   const [nombreServicio, setNombreServicio] = useState('');
   const [categoria, setCategoria] = useState<CategoriaServicio>('ADICIONAL');
   const [unidadMedida, setUnidadMedida] = useState<UnidadMedida>('SERVICIO');
@@ -50,7 +46,6 @@ export function ServicioFormDialog({
   const [descripcion, setDescripcion] = useState('');
   const [activo, setActivo] = useState(true);
 
-  const [codigoStatus, setCodigoStatus] = useState<CheckState>('idle');
   const [nombreStatus, setNombreStatus] = useState<CheckState>('idle');
   const [busy, setBusy] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
@@ -60,13 +55,10 @@ export function ServicioFormDialog({
   useEffect(() => {
     if (!open) return;
     setErrorMessage(null);
-    setCodigoStatus('idle');
     setNombreStatus('idle');
-    codigoInputRef.current?.setCustomValidity('');
     nombreInputRef.current?.setCustomValidity('');
 
     if (servicio) {
-      setCodigo(servicio.codigo);
       setNombreServicio(servicio.nombreServicio);
       setCategoria(servicio.categoria);
       setUnidadMedida(servicio.unidadMedida);
@@ -77,7 +69,6 @@ export function ServicioFormDialog({
       setDescripcion(servicio.descripcion ?? '');
       setActivo(servicio.activo);
     } else {
-      setCodigo('');
       setNombreServicio('');
       setCategoria('ADICIONAL');
       setUnidadMedida('SERVICIO');
@@ -89,43 +80,8 @@ export function ServicioFormDialog({
       setActivo(true);
     }
 
-    requestAnimationFrame(() => codigoInputRef.current?.focus());
+    requestAnimationFrame(() => nombreInputRef.current?.focus());
   }, [open, servicio]);
-
-  useEffect(() => {
-    if (!open) return;
-    const normalized = codigo.trim().toUpperCase().replace(/\s+/g, '-');
-    if (!CODIGO_REGEX.test(normalized) || (servicio && normalized === servicio.codigo)) {
-      setCodigoStatus('idle');
-      codigoInputRef.current?.setCustomValidity('');
-      return;
-    }
-
-    const controller = new AbortController();
-    setCodigoStatus('checking');
-    const timer = window.setTimeout(() => {
-      api
-        .checkServicioDisponibilidad(
-          { codigo: normalized, excludeId: servicio?.idServicio },
-          controller.signal,
-        )
-        .then((res) => {
-          if (res.codigoDisponible) {
-            setCodigoStatus('available');
-            codigoInputRef.current?.setCustomValidity('');
-          } else {
-            setCodigoStatus('taken');
-            codigoInputRef.current?.setCustomValidity('Este código ya está registrado.');
-          }
-        })
-        .catch(() => setCodigoStatus('idle'));
-    }, 280);
-
-    return () => {
-      window.clearTimeout(timer);
-      controller.abort();
-    };
-  }, [open, codigo, servicio]);
 
   useEffect(() => {
     if (!open) return;
@@ -171,7 +127,6 @@ export function ServicioFormDialog({
     if (!form || !form.reportValidity()) return;
 
     const payload: CreateServicioInput = {
-      codigo: codigo.trim().toUpperCase().replace(/\s+/g, '-'),
       nombreServicio: nombreServicio.trim(),
       categoria,
       unidadMedida,
@@ -204,7 +159,11 @@ export function ServicioFormDialog({
       open={open}
       onClose={onClose}
       title={servicio ? 'Editar servicio del catálogo' : 'Nuevo servicio en el catálogo'}
-      subtitle="Define las reglas operativas de facturación y tercerización del servicio."
+      subtitle={
+        servicio
+          ? `Código ${servicio.codigo} · Define las reglas operativas de facturación y tercerización del servicio.`
+          : 'El código del servicio se genera automáticamente al guardar.'
+      }
     >
       <form ref={formRef} onSubmit={handleSubmit} className="form-grid" noValidate>
         {errorMessage && (
@@ -215,37 +174,30 @@ export function ServicioFormDialog({
 
         <div className="form-row-2">
           <div className="field">
-            <label htmlFor={`${idPrefix}-codigo`}>Código *</label>
+            <label htmlFor={`${idPrefix}-nombre`}>Nombre del servicio *</label>
             <input
-              ref={codigoInputRef}
-              id={`${idPrefix}-codigo`}
-              name="codigo"
+              ref={nombreInputRef}
+              id={`${idPrefix}-nombre`}
+              name="nombreServicio"
               type="text"
-              value={codigo}
+              value={nombreServicio}
               onChange={(e) => {
-                setCodigo(e.target.value.toUpperCase());
+                setNombreServicio(e.target.value);
                 e.target.setCustomValidity('');
               }}
-              placeholder="Ej. ALQ-REG, LAV-ESP"
+              placeholder="Ej. Alquiler de vehículo"
               required
               minLength={2}
-              maxLength={30}
-              pattern="[A-Za-z0-9][A-Za-z0-9\-\s]{1,29}"
-              autoCorrect="off"
-              autoCapitalize="characters"
-              spellCheck={false}
-              className={codigoStatus === 'taken' ? 'input--taken' : undefined}
+              maxLength={120}
+              className={nombreStatus === 'taken' ? 'input--taken' : undefined}
             />
             <span className="error-msg">
-              {codigoStatus === 'taken'
-                ? 'Este código ya está registrado en otro servicio activo.'
-                : 'Ingrese entre 2 y 30 caracteres alfanuméricos o guion.'}
+              {nombreStatus === 'taken'
+                ? 'Ya existe otro servicio activo con este nombre.'
+                : 'El nombre del servicio es obligatorio (mínimo 2 caracteres).'}
             </span>
-            {codigoStatus === 'checking' && (
-              <span className="field-status field-status--muted">Verificando código...</span>
-            )}
-            {codigoStatus === 'available' && (
-              <span className="field-status field-status--ok">Código disponible</span>
+            {nombreStatus === 'checking' && (
+              <span className="field-status field-status--muted">Verificando nombre...</span>
             )}
           </div>
 
@@ -265,34 +217,6 @@ export function ServicioFormDialog({
               ))}
             </select>
           </div>
-        </div>
-
-        <div className="field">
-          <label htmlFor={`${idPrefix}-nombre`}>Nombre del servicio *</label>
-          <input
-            ref={nombreInputRef}
-            id={`${idPrefix}-nombre`}
-            name="nombreServicio"
-            type="text"
-            value={nombreServicio}
-            onChange={(e) => {
-              setNombreServicio(e.target.value);
-              e.target.setCustomValidity('');
-            }}
-            placeholder="Ej. Alquiler Unidad Regular"
-            required
-            minLength={2}
-            maxLength={120}
-            className={nombreStatus === 'taken' ? 'input--taken' : undefined}
-          />
-          <span className="error-msg">
-            {nombreStatus === 'taken'
-              ? 'Ya existe otro servicio activo con este nombre.'
-              : 'El nombre del servicio es obligatorio (mínimo 2 caracteres).'}
-          </span>
-          {nombreStatus === 'checking' && (
-            <span className="field-status field-status--muted">Verificando nombre...</span>
-          )}
         </div>
 
         <div className="form-row-2">
