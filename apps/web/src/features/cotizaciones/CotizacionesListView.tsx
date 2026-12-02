@@ -257,7 +257,7 @@ export function CotizacionesListView({
                 onSearchChange(e.target.value);
                 setPage(1);
               }}
-              placeholder="Buscar por código, cliente, operación / sede, atención o período / alcance..."
+              placeholder="Buscar código, cliente, sede o período..."
               autoCorrect="off"
               autoCapitalize="none"
               spellCheck={false}
