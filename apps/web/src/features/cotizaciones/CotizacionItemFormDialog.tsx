@@ -385,7 +385,7 @@ export function CotizacionItemFormDialog({
 
         <div className="form-row-2">
           <div className="field">
-            <label htmlFor={tipoUnidadId}>Unidad / Placa de referencia (opcional)</label>
+            <label htmlFor={tipoUnidadId}>Unidad / Referencia</label>
             <input
               id={tipoUnidadId}
               name="tipoUnidad"
@@ -429,7 +429,7 @@ export function CotizacionItemFormDialog({
 
         <div className="field">
           <label htmlFor={descripcionId}>
-            Descripción del producto / servicio <span aria-hidden="true">*</span>
+            Descripción del servicio / producto <span aria-hidden="true">*</span>
           </label>
           <input
             id={descripcionId}
@@ -503,7 +503,7 @@ export function CotizacionItemFormDialog({
 
           <div className="field">
             <label htmlFor={unidadCobroId}>
-              Unidad de cobro <span aria-hidden="true">*</span>
+              Cobro <span aria-hidden="true">*</span>
             </label>
             <select
               id={unidadCobroId}
@@ -524,7 +524,8 @@ export function CotizacionItemFormDialog({
         <div className={showKmFields ? 'form-row-3' : 'form-row-2'}>
           <div className="field">
             <label htmlFor={tarifaPactadaId}>
-              Tarifa pactada ({cotizacion.moneda}) <span aria-hidden="true">*</span>
+              Tarifa ({cotizacion.moneda}
+              {cotizacion.incluyeIgv ? ' inc. IGV' : ''}) <span aria-hidden="true">*</span>
             </label>
             <input
               id={tarifaPactadaId}
@@ -546,7 +547,7 @@ export function CotizacionItemFormDialog({
           {showKmFields ? (
             <>
               <div className="field">
-                <label htmlFor={kmLibreId}>KM libre incluido</label>
+                <label htmlFor={kmLibreId}>KM libre</label>
                 <input
                   id={kmLibreId}
                   name="kmLibreIncluido"
@@ -560,7 +561,7 @@ export function CotizacionItemFormDialog({
               </div>
 
               <div className="field">
-                <label htmlFor={kmExcedenteId}>Tarifa KM adicional</label>
+                <label htmlFor={kmExcedenteId}>KM adicional</label>
                 <input
                   id={kmExcedenteId}
                   name="tarifaKmExcedente"
@@ -575,7 +576,7 @@ export function CotizacionItemFormDialog({
             </>
           ) : (
             <div className="field">
-              <label htmlFor={rutaId}>Sede / lugar de ejecución</label>
+              <label htmlFor={rutaId}>Sede / Ruta</label>
               <input
                 id={rutaId}
                 name="rutaOSede"
@@ -591,7 +592,7 @@ export function CotizacionItemFormDialog({
 
         {showKmFields ? (
           <div className="field">
-            <label htmlFor={rutaId}>Ruta o sede de ejecución</label>
+            <label htmlFor={rutaId}>Sede / Ruta</label>
             <input
               id={rutaId}
               name="rutaOSede"
@@ -613,7 +614,7 @@ export function CotizacionItemFormDialog({
             onChange={(e) => setEsOpcional(e.target.checked)}
           />
           <span>
-            <strong>Ítem alternativo / opcional (no suma al total)</strong>
+            <strong>Opción alternativa (no suma al total)</strong>
             <span className="field-hint">
               Útil para presentar opciones comparativas en la misma propuesta (ej. dos modelos de
               radio o alternativa Todo Costo vs. Máquina Seca).

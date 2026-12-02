@@ -247,7 +247,7 @@ export function CotizacionesListView({
         <search className="toolbar">
           <div className="search-field">
             <label htmlFor={searchId} className="visually-hidden">
-              Buscar cotizaciones por código, cliente, sede o período
+              Buscar cotizaciones por código, cliente, sede o período / alcance
             </label>
             <input
               id={searchId}
@@ -257,7 +257,7 @@ export function CotizacionesListView({
                 onSearchChange(e.target.value);
                 setPage(1);
               }}
-              placeholder="Buscar por código, cliente, sede, atención o período..."
+              placeholder="Buscar por código, cliente, operación / sede, atención o período / alcance..."
               autoCorrect="off"
               autoCapitalize="none"
               spellCheck={false}
@@ -308,7 +308,7 @@ export function CotizacionesListView({
 
           <div className="filter-select">
             <label htmlFor={canalId} className="visually-hidden">
-              Filtrar por canal de origen
+              Filtrar por canal de solicitud
             </label>
             <select
               id={canalId}

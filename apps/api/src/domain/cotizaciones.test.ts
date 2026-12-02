@@ -219,4 +219,32 @@ describe('domain/cotizaciones — reglas de negocio y validaciones', () => {
     expect(parsed.unidadCobro).toBe('SERVICIO');
     expect(parsed.esOpcional).toBe(true);
   });
+
+  it('acepta condicionesPago extensas con saltos de línea hasta 10000 caracteres', () => {
+    const textoExtenso = `${'• Condición comercial de ejemplo.\n'.repeat(120)}Fin.`;
+    expect(textoExtenso.length).toBeGreaterThan(1500);
+
+    const ok = createCotizacionSchema.safeParse({
+      idCliente: '11111111-1111-4111-8111-111111111111',
+      canalOrigen: 'WHATSAPP',
+      modalidadServicio: 'IMPLEMENTACION',
+      moneda: 'USD',
+      fechaEmision: '2026-12-01',
+      condicionesPago: textoExtenso,
+    });
+    expect(ok.success).toBe(true);
+    if (ok.success) {
+      expect(ok.data.condicionesPago).toBe(textoExtenso);
+    }
+
+    const excedido = createCotizacionSchema.safeParse({
+      idCliente: '11111111-1111-4111-8111-111111111111',
+      canalOrigen: 'WHATSAPP',
+      modalidadServicio: 'IMPLEMENTACION',
+      moneda: 'USD',
+      fechaEmision: '2026-12-01',
+      condicionesPago: 'a'.repeat(10001),
+    });
+    expect(excedido.success).toBe(false);
+  });
 });

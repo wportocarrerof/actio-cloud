@@ -23,9 +23,12 @@ import { ModalDialog } from '../../components/ModalDialog';
 import { ApiClientError, api } from '../../lib/api';
 import { useFormValidationAria } from '../../lib/useFormValidationAria';
 
+export type CotizacionEditSection = 'all' | 'cabecera' | 'condiciones' | 'interno';
+
 interface CotizacionFormDialogProps {
   open: boolean;
   cotizacion: CotizacionDto | null;
+  section?: CotizacionEditSection;
   clientes: ClienteDto[];
   onClose: () => void;
   onSubmit: (
@@ -67,11 +70,18 @@ function addDaysIsoDate(days: number): string {
 export function CotizacionFormDialog({
   open,
   cotizacion,
+  section = 'all',
   clientes,
   onClose,
   onSubmit,
 }: CotizacionFormDialogProps) {
   const isEdit = Boolean(cotizacion);
+  const activeSection: CotizacionEditSection = isEdit ? section : 'all';
+  const showCabecera = activeSection === 'all' || activeSection === 'cabecera';
+  const showCondiciones = activeSection === 'all' || activeSection === 'condiciones';
+  const showInterno = activeSection === 'all' || activeSection === 'interno';
+  const showSectionHeadings = activeSection === 'all';
+
   const formRef = useRef<HTMLFormElement>(null);
 
   const [codigoCotizacion, setCodigoCotizacion] = useState('');
@@ -164,9 +174,9 @@ export function CotizacionFormDialog({
     }
   }, [open, cotizacion, clientes]);
 
-  // Cargar operaciones y contactos del cliente seleccionado
+  // Cargar operaciones y contactos del cliente seleccionado solo cuando la cabecera es visible
   useEffect(() => {
-    if (!open || !idCliente) {
+    if (!open || !showCabecera || !idCliente) {
       setClienteDetalle(null);
       return;
     }
@@ -189,11 +199,11 @@ export function CotizacionFormDialog({
       });
 
     return () => controller.abort();
-  }, [open, idCliente]);
+  }, [open, showCabecera, idCliente]);
 
-  // Verificar disponibilidad de código si el usuario escribió uno
+  // Verificar disponibilidad de código si la cabecera es visible y el usuario escribió uno
   useEffect(() => {
-    if (!open) return;
+    if (!open || !showCabecera) return;
     const trimmed = codigoCotizacion.trim().toUpperCase();
     if (trimmed.length < 3) {
       setCodigoTaken(null);
@@ -229,7 +239,7 @@ export function CotizacionFormDialog({
       window.clearTimeout(timer);
       controller.abort();
     };
-  }, [open, codigoCotizacion, cotizacion]);
+  }, [open, showCabecera, codigoCotizacion, cotizacion]);
 
   const handleClienteChange = (nextClienteId: string) => {
     setIdCliente(nextClienteId);
@@ -292,54 +302,80 @@ export function CotizacionFormDialog({
       return;
     }
 
-    if (codigoTaken) {
-      setFormError('El código de cotización ya está en uso. Ingrese otro o déjelo vacío.');
-      return;
-    }
+    if (showCabecera) {
+      if (codigoTaken) {
+        setFormError('El código de cotización ya está en uso. Ingrese otro o déjelo vacío.');
+        return;
+      }
 
-    if (requiereOperacion && !modalidadOperativa) {
-      setFormError('Seleccione la operación (Máquina Seca o Todo Costo) para Alquiler Regular.');
-      return;
-    }
+      if (requiereOperacion && !modalidadOperativa) {
+        setFormError(
+          'Seleccione la modalidad operativa (Máquina Seca o Todo Costo) para Alquiler Regular.',
+        );
+        return;
+      }
 
-    if (fechaVigencia && fechaVigencia < fechaEmision) {
-      setFormError('La fecha de vigencia no puede ser anterior a la fecha de emisión.');
-      return;
+      if (fechaVigencia && fechaVigencia < fechaEmision) {
+        setFormError('La vigencia no puede ser anterior a la fecha de emisión.');
+        return;
+      }
     }
 
     setSubmitting(true);
     try {
-      const basePayload = {
-        idCliente,
-        idOperacion: idOperacion || null,
-        idContacto: idContacto || null,
-        atencionNombre: atencionNombre.trim() || null,
-        canalOrigen,
-        modalidadServicio,
-        modalidadOperativa: usaOperacion ? (modalidadOperativa || null) : null,
-        moneda,
-        incluyeIgv,
-        fechaEmision,
-        fechaVigencia: fechaVigencia || null,
-        periodoServicio: periodoServicio.trim() || null,
-        diasCredito: diasCredito.trim() !== '' ? Number(diasCredito) : null,
-        condicionesPago: condicionesPago.trim() || null,
-        observaciones: observaciones.trim() || null,
-      };
-
-      if (isEdit) {
-        const updatePayload: UpdateCotizacionInput = {
-          ...basePayload,
-          ...(codigoCotizacion.trim() ? { codigoCotizacion: codigoCotizacion.trim() } : {}),
-        };
-        await onSubmit(updatePayload, true);
-      } else {
+      if (!isEdit) {
         const createPayload: CreateCotizacionInput = {
-          ...basePayload,
           codigoCotizacion: codigoCotizacion.trim() || null,
+          idCliente,
+          idOperacion: idOperacion || null,
+          idContacto: idContacto || null,
+          atencionNombre: atencionNombre.trim() || null,
+          canalOrigen,
+          modalidadServicio,
+          modalidadOperativa: usaOperacion ? (modalidadOperativa || null) : null,
+          moneda,
+          incluyeIgv,
+          fechaEmision,
+          fechaVigencia: fechaVigencia || null,
+          periodoServicio: periodoServicio.trim() || null,
+          diasCredito: diasCredito.trim() !== '' ? Number(diasCredito) : null,
+          condicionesPago: condicionesPago.trim() || null,
+          observaciones: observaciones.trim() || null,
         };
         await onSubmit(createPayload, false);
+        return;
       }
+
+      const updatePayload: UpdateCotizacionInput = {};
+
+      if (showCabecera) {
+        if (codigoCotizacion.trim()) {
+          updatePayload.codigoCotizacion = codigoCotizacion.trim();
+        }
+        updatePayload.idCliente = idCliente;
+        updatePayload.idOperacion = idOperacion || null;
+        updatePayload.idContacto = idContacto || null;
+        updatePayload.atencionNombre = atencionNombre.trim() || null;
+        updatePayload.modalidadServicio = modalidadServicio;
+        updatePayload.modalidadOperativa = usaOperacion ? (modalidadOperativa || null) : null;
+        updatePayload.fechaEmision = fechaEmision;
+        updatePayload.fechaVigencia = fechaVigencia || null;
+        updatePayload.periodoServicio = periodoServicio.trim() || null;
+      }
+
+      if (showCondiciones) {
+        updatePayload.moneda = moneda;
+        updatePayload.incluyeIgv = incluyeIgv;
+        updatePayload.diasCredito = diasCredito.trim() !== '' ? Number(diasCredito) : null;
+        updatePayload.condicionesPago = condicionesPago.trim() || null;
+      }
+
+      if (showInterno) {
+        updatePayload.canalOrigen = canalOrigen;
+        updatePayload.observaciones = observaciones.trim() || null;
+      }
+
+      await onSubmit(updatePayload, true);
     } catch (error) {
       setFormError(
         error instanceof ApiClientError
@@ -351,16 +387,34 @@ export function CotizacionFormDialog({
     }
   };
 
+  const modalTitle = !isEdit
+    ? 'Nueva cotización'
+    : activeSection === 'cabecera'
+      ? `Editar cabecera · ${cotizacion?.codigoCotizacion ?? ''}`
+      : activeSection === 'condiciones'
+        ? `Editar forma de pago · ${cotizacion?.codigoCotizacion ?? ''}`
+        : activeSection === 'interno'
+          ? `Editar control interno · ${cotizacion?.codigoCotizacion ?? ''}`
+          : `Editar cotización ${cotizacion?.codigoCotizacion ?? ''}`;
+
+  const modalSubtitle = !isEdit
+    ? 'Registre los datos comerciales y luego agregue los ítems de unidades o servicios desde el tarifario.'
+    : activeSection === 'cabecera'
+      ? 'Actualice el cliente, sede, contacto, modalidad, fechas y período / alcance de la propuesta.'
+      : activeSection === 'condiciones'
+        ? 'Actualice moneda, tratamiento de IGV, crédito y condiciones comerciales visibles al cliente.'
+        : activeSection === 'interno'
+          ? 'Actualice el canal de solicitud y las observaciones internas (no visibles al cliente).'
+          : 'Actualice los datos comerciales de la propuesta.';
+
+  const modalSize = activeSection === 'interno' ? 'md' : 'lg';
+
   return (
     <ModalDialog
       open={open}
-      size="lg"
-      title={isEdit ? `Editar cotización ${cotizacion?.codigoCotizacion ?? ''}` : 'Nueva cotización'}
-      subtitle={
-        isEdit
-          ? 'Actualice las condiciones comerciales de la propuesta.'
-          : 'Registre los datos comerciales y luego agregue los ítems de unidades o servicios desde el tarifario.'
-      }
+      size={modalSize}
+      title={modalTitle}
+      subtitle={modalSubtitle}
       onClose={onClose}
     >
       <form ref={formRef} className="form-grid" onSubmit={(e) => void handleSubmit(e)} noValidate>
@@ -370,323 +424,359 @@ export function CotizacionFormDialog({
           </div>
         ) : null}
 
-        <div className="form-row-2">
-          <div className="field">
-            <label htmlFor={clienteId}>
-              Cliente <span aria-hidden="true">*</span>
-            </label>
-            <select
-              id={clienteId}
-              name="idCliente"
-              value={idCliente}
-              onChange={(e) => handleClienteChange(e.target.value)}
-              required
-              data-error={`${clienteId}-err`}
-            >
-              <option value="">Seleccione un cliente...</option>
-              {clientes.map((c) => (
-                <option key={c.idCliente} value={c.idCliente}>
-                  [{c.codigoPrefijo}] {c.razonSocial}
-                </option>
-              ))}
-            </select>
-            <span id={`${clienteId}-err`} className="error-msg">
-              Seleccione el cliente que solicita la cotización.
-            </span>
-          </div>
-
-          <div className="field">
-            <label htmlFor={operacionId}>Operación / Sede</label>
-            <select
-              id={operacionId}
-              name="idOperacion"
-              value={idOperacion}
-              onChange={(e) => setIdOperacion(e.target.value)}
-              disabled={!idCliente || loadingCliente}
-            >
-              <option value="">
-                {loadingCliente ? 'Cargando sedes...' : 'Sin sede específica (general)'}
-              </option>
-              {(clienteDetalle?.operaciones ?? []).map((op) => (
-                <option key={op.idOperacion} value={op.idOperacion}>
-                  {op.nombreOperacion} · {op.ciudadSede}
-                </option>
-              ))}
-            </select>
-          </div>
-        </div>
-
-        <div className="form-row-2">
-          <div className="field">
-            <label htmlFor={contactoId}>Contacto registrado</label>
-            <select
-              id={contactoId}
-              name="idContacto"
-              value={idContacto}
-              onChange={(e) => handleContactoChange(e.target.value)}
-              disabled={!idCliente || loadingCliente}
-            >
-              <option value="">Opcional / contacto externo</option>
-              {(clienteDetalle?.contactos ?? []).map((ct) => (
-                <option key={ct.idContacto} value={ct.idContacto}>
-                  {ct.nombre} ({ct.tipoContacto})
-                </option>
-              ))}
-            </select>
-          </div>
-
-          <div className="field">
-            <label htmlFor={atencionId}>Atención a (nombre / cargo)</label>
-            <input
-              id={atencionId}
-              name="atencionNombre"
-              type="text"
-              maxLength={150}
-              value={atencionNombre}
-              onChange={(e) => setAtencionNombre(e.target.value)}
-              placeholder="Ej. Srta. Fiorella Peña — Contratos"
-            />
-          </div>
-        </div>
-
-        <div className="form-row-2">
-          <div className="field">
-            <label htmlFor={canalId}>
-              Canal de solicitud <span aria-hidden="true">*</span>
-            </label>
-            <select
-              id={canalId}
-              name="canalOrigen"
-              value={canalOrigen}
-              onChange={(e) => setCanalOrigen(e.target.value as CanalOrigenCotizacion)}
-              required
-            >
-              {CANALES_ORIGEN_COTIZACION.map((ch) => (
-                <option key={ch} value={ch}>
-                  {CANAL_ORIGEN_COTIZACION_LABELS[ch]}
-                </option>
-              ))}
-            </select>
-          </div>
-
-          <div className="field">
-            <label htmlFor={codigoId}>Código de cotización</label>
-            <input
-              id={codigoId}
-              name="codigoCotizacion"
-              type="text"
-              maxLength={40}
-              value={codigoCotizacion}
-              onChange={(e) => setCodigoCotizacion(e.target.value.toUpperCase())}
-              className={codigoTaken ? 'input--taken mono' : 'mono'}
-              placeholder="Autogenerado si se deja vacío"
-              autoCorrect="off"
-              autoCapitalize="characters"
-              spellCheck={false}
-              required={isEdit}
-              aria-describedby={`${codigoId}-hint`}
-              data-error={`${codigoId}-err`}
-            />
-            <span id={`${codigoId}-hint`} className="field-hint">
-              {isEdit
-                ? 'Código correlativo único.'
-                : 'Déjelo vacío para autogenerar (ej. 2026-G4S-COT-0002).'}
-            </span>
-            <span id={`${codigoId}-err`} className="error-msg">
-              Ingrese un código válido (letras, números y guiones).
-            </span>
-            {checkingCodigo ? (
-              <span className="field-status field-status--muted">Verificando disponibilidad...</span>
-            ) : codigoTaken === true ? (
-              <span className="field-status field-status--error">
-                Este código ya pertenece a otra cotización activa.
-              </span>
-            ) : codigoTaken === false && codigoCotizacion.trim().length >= 3 ? (
-              <span className="field-status field-status--ok">Código disponible.</span>
+        {showCabecera ? (
+          <>
+            {showSectionHeadings ? (
+              <h3 className="form-section-heading">Cabecera de la propuesta</h3>
             ) : null}
-          </div>
-        </div>
 
-        <div className="form-row-3">
-          <div className="field">
-            <label htmlFor={modalidadServId}>
-              Plan / Modalidad <span aria-hidden="true">*</span>
-            </label>
-            <select
-              id={modalidadServId}
-              name="modalidadServicio"
-              value={modalidadServicio}
-              onChange={(e) => handleModalidadServicioChange(e.target.value as ModalidadServicio)}
-              required
-            >
-              {MODALIDADES_SERVICIO.map((m) => (
-                <option key={m} value={m}>
-                  {MODALIDAD_SERVICIO_LABELS[m]}
-                </option>
-              ))}
-            </select>
-          </div>
-
-          <div className="field">
-            <label htmlFor={modalidadOpId}>
-              Operación {requiereOperacion ? <span aria-hidden="true">*</span> : null}
-            </label>
-            <select
-              id={modalidadOpId}
-              name="modalidadOperativa"
-              value={usaOperacion ? modalidadOperativa : ''}
-              onChange={(e) => setModalidadOperativa(e.target.value as ModalidadOperativa | '')}
-              required={requiereOperacion}
-              disabled={!usaOperacion}
-              aria-describedby={`${modalidadOpId}-hint`}
-            >
-              {!usaOperacion ? (
-                <option value="">No aplica</option>
-              ) : (
-                <>
-                  {!requiereOperacion ? (
-                    <option value="">No aplica (ej. traslado)</option>
-                  ) : null}
-                  {MODALIDADES_OPERATIVA.map((m) => (
-                    <option key={m} value={m}>
-                      {MODALIDAD_OPERATIVA_LABELS[m]}
+            <div className="form-row-2">
+              <div className="field">
+                <label htmlFor={clienteId}>
+                  Cliente <span aria-hidden="true">*</span>
+                </label>
+                <select
+                  id={clienteId}
+                  name="idCliente"
+                  value={idCliente}
+                  onChange={(e) => handleClienteChange(e.target.value)}
+                  required
+                  data-error={`${clienteId}-err`}
+                >
+                  <option value="">Seleccione un cliente...</option>
+                  {clientes.map((c) => (
+                    <option key={c.idCliente} value={c.idCliente}>
+                      [{c.codigoPrefijo}] {c.razonSocial}
                     </option>
                   ))}
-                </>
-              )}
-            </select>
-            {!usaOperacion ? (
-              <span id={`${modalidadOpId}-hint`} className="field-hint">
-                No aplica para {MODALIDAD_SERVICIO_LABELS[modalidadServicio].toLowerCase()}.
+                </select>
+                <span id={`${clienteId}-err`} className="error-msg">
+                  Seleccione el cliente que solicita la cotización.
+                </span>
+              </div>
+
+              <div className="field">
+                <label htmlFor={operacionId}>Operación / Sede</label>
+                <select
+                  id={operacionId}
+                  name="idOperacion"
+                  value={idOperacion}
+                  onChange={(e) => setIdOperacion(e.target.value)}
+                  disabled={!idCliente || loadingCliente}
+                >
+                  <option value="">
+                    {loadingCliente ? 'Cargando sedes...' : 'Sin sede específica (general)'}
+                  </option>
+                  {(clienteDetalle?.operaciones ?? []).map((op) => (
+                    <option key={op.idOperacion} value={op.idOperacion}>
+                      {op.nombreOperacion} · {op.ciudadSede}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            </div>
+
+            <div className="form-row-2">
+              <div className="field">
+                <label htmlFor={contactoId}>Contacto registrado</label>
+                <select
+                  id={contactoId}
+                  name="idContacto"
+                  value={idContacto}
+                  onChange={(e) => handleContactoChange(e.target.value)}
+                  disabled={!idCliente || loadingCliente}
+                >
+                  <option value="">Opcional / contacto externo</option>
+                  {(clienteDetalle?.contactos ?? []).map((ct) => (
+                    <option key={ct.idContacto} value={ct.idContacto}>
+                      {ct.nombre} ({ct.tipoContacto})
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div className="field">
+                <label htmlFor={atencionId}>Atención</label>
+                <input
+                  id={atencionId}
+                  name="atencionNombre"
+                  type="text"
+                  maxLength={150}
+                  value={atencionNombre}
+                  onChange={(e) => setAtencionNombre(e.target.value)}
+                  placeholder="Ej. Srta. Fiorella Peña — Contratos"
+                />
+              </div>
+            </div>
+
+            <div className="form-row-3">
+              <div className="field">
+                <label htmlFor={codigoId}>Código de cotización</label>
+                <input
+                  id={codigoId}
+                  name="codigoCotizacion"
+                  type="text"
+                  maxLength={40}
+                  value={codigoCotizacion}
+                  onChange={(e) => setCodigoCotizacion(e.target.value.toUpperCase())}
+                  className={codigoTaken ? 'input--taken mono' : 'mono'}
+                  placeholder="Autogenerado si se deja vacío"
+                  autoCorrect="off"
+                  autoCapitalize="characters"
+                  spellCheck={false}
+                  required={isEdit}
+                  aria-describedby={`${codigoId}-hint`}
+                  data-error={`${codigoId}-err`}
+                />
+                <span id={`${codigoId}-hint`} className="field-hint">
+                  {isEdit
+                    ? 'Código correlativo único.'
+                    : 'Déjelo vacío para autogenerar (ej. 2026-G4S-COT-0002).'}
+                </span>
+                <span id={`${codigoId}-err`} className="error-msg">
+                  Ingrese un código válido (letras, números y guiones).
+                </span>
+                {checkingCodigo ? (
+                  <span className="field-status field-status--muted">
+                    Verificando disponibilidad...
+                  </span>
+                ) : codigoTaken === true ? (
+                  <span className="field-status field-status--error">
+                    Este código ya pertenece a otra cotización activa.
+                  </span>
+                ) : codigoTaken === false && codigoCotizacion.trim().length >= 3 ? (
+                  <span className="field-status field-status--ok">Código disponible.</span>
+                ) : null}
+              </div>
+
+              <div className="field">
+                <label htmlFor={emisionId}>
+                  Emisión <span aria-hidden="true">*</span>
+                </label>
+                <input
+                  id={emisionId}
+                  name="fechaEmision"
+                  type="date"
+                  value={fechaEmision}
+                  onChange={(e) => setFechaEmision(e.target.value)}
+                  required
+                  data-error={`${emisionId}-err`}
+                />
+                <span id={`${emisionId}-err`} className="error-msg">
+                  Indique la fecha de emisión.
+                </span>
+              </div>
+
+              <div className="field">
+                <label htmlFor={vigenciaId}>Vigencia</label>
+                <input
+                  id={vigenciaId}
+                  name="fechaVigencia"
+                  type="date"
+                  min={fechaEmision || undefined}
+                  value={fechaVigencia}
+                  onChange={(e) => setFechaVigencia(e.target.value)}
+                />
+              </div>
+            </div>
+
+            <div className="form-row-2">
+              <div className="field">
+                <label htmlFor={modalidadServId}>
+                  Modalidad <span aria-hidden="true">*</span>
+                </label>
+                <select
+                  id={modalidadServId}
+                  name="modalidadServicio"
+                  value={modalidadServicio}
+                  onChange={(e) =>
+                    handleModalidadServicioChange(e.target.value as ModalidadServicio)
+                  }
+                  required
+                >
+                  {MODALIDADES_SERVICIO.map((m) => (
+                    <option key={m} value={m}>
+                      {MODALIDAD_SERVICIO_LABELS[m]}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div className="field">
+                <label htmlFor={modalidadOpId}>
+                  Modalidad operativa {requiereOperacion ? <span aria-hidden="true">*</span> : null}
+                </label>
+                <select
+                  id={modalidadOpId}
+                  name="modalidadOperativa"
+                  value={usaOperacion ? modalidadOperativa : ''}
+                  onChange={(e) => setModalidadOperativa(e.target.value as ModalidadOperativa | '')}
+                  required={requiereOperacion}
+                  disabled={!usaOperacion}
+                  aria-describedby={`${modalidadOpId}-hint`}
+                >
+                  {!usaOperacion ? (
+                    <option value="">No aplica</option>
+                  ) : (
+                    <>
+                      {!requiereOperacion ? (
+                        <option value="">No aplica (ej. traslado)</option>
+                      ) : null}
+                      {MODALIDADES_OPERATIVA.map((m) => (
+                        <option key={m} value={m}>
+                          {MODALIDAD_OPERATIVA_LABELS[m]}
+                        </option>
+                      ))}
+                    </>
+                  )}
+                </select>
+                {!usaOperacion ? (
+                  <span id={`${modalidadOpId}-hint`} className="field-hint">
+                    No aplica para {MODALIDAD_SERVICIO_LABELS[modalidadServicio].toLowerCase()}.
+                  </span>
+                ) : null}
+              </div>
+            </div>
+
+            <div className="field">
+              <label htmlFor={periodoId}>Período / Alcance</label>
+              <span className="field-hint">
+                Referencia comercial visible en la propuesta (ej. JUNIO A DICIEMBRE – SEDE LIMA).
               </span>
+              <input
+                id={periodoId}
+                name="periodoServicio"
+                type="text"
+                maxLength={160}
+                value={periodoServicio}
+                onChange={(e) => setPeriodoServicio(e.target.value)}
+                placeholder="Ej. DICIEMBRE 2026 A MAYO 2027 — OPERACIÓN SUR"
+              />
+            </div>
+          </>
+        ) : null}
+
+        {showCondiciones ? (
+          <>
+            {showSectionHeadings ? (
+              <h3 className="form-section-heading">Forma de pago y condiciones comerciales</h3>
             ) : null}
-          </div>
 
-          <div className="field">
-            <label htmlFor={monedaId}>
-              Moneda <span aria-hidden="true">*</span>
+            <div className="form-row-2">
+              <div className="field">
+                <label htmlFor={monedaId}>
+                  Moneda <span aria-hidden="true">*</span>
+                </label>
+                <select
+                  id={monedaId}
+                  name="moneda"
+                  value={moneda}
+                  onChange={(e) => setMoneda(e.target.value as Moneda)}
+                  required
+                >
+                  {MONEDAS.map((m) => (
+                    <option key={m} value={m}>
+                      {m === 'PEN' ? 'PEN (Soles)' : 'USD (Dólares)'}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div className="field">
+                <label htmlFor={creditoId}>Crédito (días)</label>
+                <input
+                  id={creditoId}
+                  name="diasCredito"
+                  type="number"
+                  min={0}
+                  max={365}
+                  step={1}
+                  value={diasCredito}
+                  onChange={(e) => setDiasCredito(e.target.value)}
+                  placeholder="Ej. 30"
+                />
+              </div>
+            </div>
+
+            <label className="checkbox-card" htmlFor={incluyeIgvId}>
+              <input
+                id={incluyeIgvId}
+                name="incluyeIgv"
+                type="checkbox"
+                checked={incluyeIgv}
+                onChange={(e) => handleIncluyeIgvChange(e.target.checked)}
+              />
+              <span>
+                <strong>Las tarifas ingresadas ya incluyen IGV (18%)</strong>
+                <span className="field-hint">
+                  Desmarque si las tarifas se cotizan más IGV (estándar). Si se marca, el sistema
+                  desglosa automáticamente la base imponible y el IGV.
+                </span>
+              </span>
             </label>
-            <select
-              id={monedaId}
-              name="moneda"
-              value={moneda}
-              onChange={(e) => setMoneda(e.target.value as Moneda)}
-              required
-            >
-              {MONEDAS.map((m) => (
-                <option key={m} value={m}>
-                  {m === 'PEN' ? 'PEN (Soles)' : 'USD (Dólares)'}
-                </option>
-              ))}
-            </select>
-          </div>
-        </div>
 
-        <label className="checkbox-card" htmlFor={incluyeIgvId}>
-          <input
-            id={incluyeIgvId}
-            name="incluyeIgv"
-            type="checkbox"
-            checked={incluyeIgv}
-            onChange={(e) => handleIncluyeIgvChange(e.target.checked)}
-          />
-          <span>
-            <strong>Las tarifas ingresadas ya incluyen IGV (18%)</strong>
-            <span className="field-hint">
-              Desmarque si las tarifas se cotizan más IGV (estándar). Si se marca, el sistema
-              desglosa automáticamente la base imponible y el IGV.
-            </span>
-          </span>
-        </label>
+            <div className="field">
+              <label htmlFor={condicionesId}>Forma de pago y condiciones comerciales</label>
+              <textarea
+                id={condicionesId}
+                name="condicionesPago"
+                className="textarea--lg"
+                rows={8}
+                maxLength={10000}
+                value={condicionesPago}
+                onChange={(e) => setCondicionesPago(e.target.value)}
+              />
+            </div>
+          </>
+        ) : null}
 
-        <div className="form-row-3">
-          <div className="field">
-            <label htmlFor={emisionId}>
-              Fecha de emisión <span aria-hidden="true">*</span>
-            </label>
-            <input
-              id={emisionId}
-              name="fechaEmision"
-              type="date"
-              value={fechaEmision}
-              onChange={(e) => setFechaEmision(e.target.value)}
-              required
-              data-error={`${emisionId}-err`}
-            />
-            <span id={`${emisionId}-err`} className="error-msg">
-              Indique la fecha de emisión.
-            </span>
-          </div>
+        {showInterno ? (
+          <>
+            {showSectionHeadings ? (
+              <h3 className="form-section-heading">Control comercial interno</h3>
+            ) : null}
 
-          <div className="field">
-            <label htmlFor={vigenciaId}>Válida hasta</label>
-            <input
-              id={vigenciaId}
-              name="fechaVigencia"
-              type="date"
-              min={fechaEmision || undefined}
-              value={fechaVigencia}
-              onChange={(e) => setFechaVigencia(e.target.value)}
-            />
-          </div>
+            <div className="field">
+              <label htmlFor={canalId}>
+                Canal de solicitud <span aria-hidden="true">*</span>
+              </label>
+              <select
+                id={canalId}
+                name="canalOrigen"
+                value={canalOrigen}
+                onChange={(e) => setCanalOrigen(e.target.value as CanalOrigenCotizacion)}
+                required
+              >
+                {CANALES_ORIGEN_COTIZACION.map((ch) => (
+                  <option key={ch} value={ch}>
+                    {CANAL_ORIGEN_COTIZACION_LABELS[ch]}
+                  </option>
+                ))}
+              </select>
+            </div>
 
-          <div className="field">
-            <label htmlFor={creditoId}>Crédito (días)</label>
-            <input
-              id={creditoId}
-              name="diasCredito"
-              type="number"
-              min={0}
-              max={365}
-              step={1}
-              value={diasCredito}
-              onChange={(e) => setDiasCredito(e.target.value)}
-              placeholder="Ej. 30"
-            />
-          </div>
-        </div>
-
-        <div className="field">
-          <label htmlFor={periodoId}>Fechas / Período del servicio</label>
-          <span className="field-hint">
-            Referencia comercial visible en la propuesta (ej. JUNIO A DICIEMBRE – SEDE LIMA).
-          </span>
-          <input
-            id={periodoId}
-            name="periodoServicio"
-            type="text"
-            maxLength={160}
-            value={periodoServicio}
-            onChange={(e) => setPeriodoServicio(e.target.value)}
-            placeholder="Ej. DICIEMBRE 2026 A MAYO 2027 — OPERACIÓN SUR"
-          />
-        </div>
-
-        <div className="field">
-          <label htmlFor={condicionesId}>Forma de pago y condiciones comerciales</label>
-          <textarea
-            id={condicionesId}
-            name="condicionesPago"
-            maxLength={1500}
-            value={condicionesPago}
-            onChange={(e) => setCondicionesPago(e.target.value)}
-          />
-        </div>
-
-        <div className="field">
-          <label htmlFor={obsId}>Observaciones internas</label>
-          <textarea
-            id={obsId}
-            name="observaciones"
-            maxLength={1500}
-            value={observaciones}
-            onChange={(e) => setObservaciones(e.target.value)}
-            placeholder="Notas de negociación, alcance o requisitos del cliente..."
-          />
-        </div>
+            <div className="field">
+              <label htmlFor={obsId}>Observaciones internas</label>
+              <textarea
+                id={obsId}
+                name="observaciones"
+                rows={4}
+                maxLength={1500}
+                value={observaciones}
+                onChange={(e) => setObservaciones(e.target.value)}
+                placeholder="Notas de negociación, alcance o requisitos del cliente..."
+              />
+            </div>
+          </>
+        ) : null}
 
         <div className="form-actions">
-          <button type="button" className="btn btn--secondary" onClick={onClose} disabled={submitting}>
+          <button
+            type="button"
+            className="btn btn--secondary"
+            onClick={onClose}
+            disabled={submitting}
+          >
             Cancelar
           </button>
           <button type="submit" className="btn btn--primary" disabled={submitting}>

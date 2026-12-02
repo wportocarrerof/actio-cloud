@@ -282,7 +282,7 @@ export const createCotizacionSchema = z
     fechaEmision: requiredIsoDate('La fecha de emisión'),
     fechaVigencia: optionalNullableIsoDate('La fecha de vigencia'),
     periodoServicio: optionalNullableText(160),
-    condicionesPago: optionalNullableText(1500),
+    condicionesPago: optionalNullableText(10000),
     diasCredito: optionalNullableInt('Los días de crédito', 365),
     observaciones: optionalNullableText(1500),
     items: z.array(createCotizacionItemSchema).max(50, 'Máximo 50 ítems por cotización.').optional(),
@@ -331,7 +331,7 @@ export const updateCotizacionSchema = z
     fechaEmision: requiredIsoDate('La fecha de emisión').optional(),
     fechaVigencia: optionalNullableIsoDate('La fecha de vigencia'),
     periodoServicio: optionalNullableText(160),
-    condicionesPago: optionalNullableText(1500),
+    condicionesPago: optionalNullableText(10000),
     diasCredito: optionalNullableInt('Los días de crédito', 365),
     observaciones: optionalNullableText(1500),
   })

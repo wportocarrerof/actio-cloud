@@ -19,9 +19,8 @@ import { ConfirmDialog } from '../../components/ConfirmDialog';
 import { ApiClientError, api } from '../../lib/api';
 import { CotizacionDetailView } from './CotizacionDetailView';
 import { CotizacionEstadoDialog } from './CotizacionEstadoDialog';
-import { CotizacionFormDialog } from './CotizacionFormDialog';
+import { CotizacionFormDialog, type CotizacionEditSection } from './CotizacionFormDialog';
 import { CotizacionItemFormDialog } from './CotizacionItemFormDialog';
-import { CotizacionPreviewDialog } from './CotizacionPreviewDialog';
 import {
   CotizacionesListView,
   type CanalFiltro,
@@ -90,12 +89,12 @@ export function CotizacionesPage({ onOpenCliente, onOpenProveedor }: Cotizacione
   // Modales
   const [headerModalOpen, setHeaderModalOpen] = useState(false);
   const [editingHeader, setEditingHeader] = useState<CotizacionDto | null>(null);
+  const [editSection, setEditSection] = useState<CotizacionEditSection>('all');
 
   const [itemModalOpen, setItemModalOpen] = useState(false);
   const [editingItem, setEditingItem] = useState<CotizacionItemDto | null>(null);
 
   const [estadoDialogTarget, setEstadoDialogTarget] = useState<EstadoCotizacion | null>(null);
-  const [previewOpen, setPreviewOpen] = useState(false);
 
   const [deleteTarget, setDeleteTarget] = useState<DeleteTarget | null>(null);
   const [deleteBusy, setDeleteBusy] = useState(false);
@@ -255,15 +254,25 @@ export function CotizacionesPage({ onOpenCliente, onOpenProveedor }: Cotizacione
         editingHeader.idCotizacion,
         payload as UpdateCotizacionInput,
       );
+      const updatedSection = editSection;
       setHeaderModalOpen(false);
       setEditingHeader(null);
+      setEditSection('all');
       listDirtyRef.current = true;
       if (activeId === updated.idCotizacion) {
         setDetalle(updated);
       } else {
         void loadCotizaciones();
       }
-      showToast(`Cotización ${updated.codigoCotizacion} actualizada.`);
+      const sectionMsg =
+        updatedSection === 'cabecera'
+          ? `Cabecera de ${updated.codigoCotizacion} actualizada.`
+          : updatedSection === 'condiciones'
+            ? `Forma de pago y condiciones de ${updated.codigoCotizacion} actualizadas.`
+            : updatedSection === 'interno'
+              ? `Control interno de ${updated.codigoCotizacion} actualizado.`
+              : `Cotización ${updated.codigoCotizacion} actualizada.`;
+      showToast(sectionMsg);
     } else {
       const created = await api.createCotizacion(payload as CreateCotizacionInput);
       setHeaderModalOpen(false);
@@ -384,8 +393,19 @@ export function CotizacionesPage({ onOpenCliente, onOpenProveedor }: Cotizacione
             cotizacion={detalle}
             loading={loadingDetail}
             onBack={() => backToList(false)}
-            onEditHeader={() => {
+            onEditCabecera={() => {
               setEditingHeader(detalle);
+              setEditSection('cabecera');
+              setHeaderModalOpen(true);
+            }}
+            onEditCondiciones={() => {
+              setEditingHeader(detalle);
+              setEditSection('condiciones');
+              setHeaderModalOpen(true);
+            }}
+            onEditInterno={() => {
+              setEditingHeader(detalle);
+              setEditSection('interno');
               setHeaderModalOpen(true);
             }}
             onDeleteCotizacion={() => {
@@ -393,7 +413,6 @@ export function CotizacionesPage({ onOpenCliente, onOpenProveedor }: Cotizacione
               setDeleteTarget({ kind: 'cotizacion', item: detalle });
             }}
             onDuplicateCotizacion={() => void handleDuplicate(detalle)}
-            onOpenPreview={() => setPreviewOpen(true)}
             onRequestEstadoChange={(nextEstado) => setEstadoDialogTarget(nextEstado)}
             onCreateItem={() => {
               setEditingItem(null);
@@ -447,11 +466,13 @@ export function CotizacionesPage({ onOpenCliente, onOpenProveedor }: Cotizacione
           onMonedaFiltroChange={setMonedaFiltro}
           onCreateCotizacion={() => {
             setEditingHeader(null);
+            setEditSection('all');
             setHeaderModalOpen(true);
           }}
           onSelectCotizacion={(cot) => openDetail(cot.idCotizacion)}
           onEditCotizacion={(cot) => {
             setEditingHeader(cot);
+            setEditSection('all');
             setHeaderModalOpen(true);
           }}
           onDuplicateCotizacion={(cot) => void handleDuplicate(cot)}
@@ -465,10 +486,12 @@ export function CotizacionesPage({ onOpenCliente, onOpenProveedor }: Cotizacione
       <CotizacionFormDialog
         open={headerModalOpen}
         cotizacion={editingHeader}
+        section={editSection}
         clientes={clientes}
         onClose={() => {
           setHeaderModalOpen(false);
           setEditingHeader(null);
+          setEditSection('all');
         }}
         onSubmit={handleSaveHeader}
       />
@@ -496,12 +519,6 @@ export function CotizacionesPage({ onOpenCliente, onOpenProveedor }: Cotizacione
             targetEstado={estadoDialogTarget}
             onClose={() => setEstadoDialogTarget(null)}
             onConfirm={handleConfirmEstado}
-          />
-
-          <CotizacionPreviewDialog
-            open={previewOpen}
-            cotizacion={detalle}
-            onClose={() => setPreviewOpen(false)}
           />
         </>
       ) : null}
