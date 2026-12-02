@@ -62,6 +62,7 @@ const mockProveedorServicio: ProveedorServicioDto = {
     descripcion: null,
     activo: true,
   },
+  descripcionTarifa: 'Subarriendo camioneta Pickup 4x4',
   moneda: 'USD',
   costoReferencial: '95.00',
   unidadMedida: 'DIA',
@@ -216,7 +217,7 @@ describe('Rutas Submódulo 1.2 — Proveedores y Cuentas Bancarias', () => {
     expect(spy).toHaveBeenCalledWith(CUENTA_ID, null);
   });
 
-  it('POST /api/proveedores/:idProveedor/servicios asigna servicio y responde 201', async () => {
+  it('POST /api/proveedores/:idProveedor/servicios registra tarifa de compra y responde 201', async () => {
     vi.spyOn(proveedoresService, 'createServicioProveedor').mockResolvedValue(mockProveedorServicio);
     const app = await createTestApp();
 
@@ -225,6 +226,7 @@ describe('Rutas Submódulo 1.2 — Proveedores y Cuentas Bancarias', () => {
       url: `/api/proveedores/${PROVEEDOR_ID}/servicios`,
       payload: {
         idServicio: SERVICIO_ID,
+        descripcionTarifa: 'Subarriendo camioneta Pickup 4x4',
         moneda: 'USD',
         costoReferencial: 95,
         unidadMedida: 'DIA',
@@ -234,6 +236,9 @@ describe('Rutas Submódulo 1.2 — Proveedores y Cuentas Bancarias', () => {
 
     expect(res.statusCode).toBe(201);
     expect(res.json<ProveedorServicioDto>().servicio.codigo).toBe('ALQ-REG');
+    expect(res.json<ProveedorServicioDto>().descripcionTarifa).toBe(
+      'Subarriendo camioneta Pickup 4x4',
+    );
   });
 
   it('POST /api/proveedores/:idProveedor/servicios rechaza costo sin moneda con 400', async () => {
@@ -244,6 +249,7 @@ describe('Rutas Submódulo 1.2 — Proveedores y Cuentas Bancarias', () => {
       url: `/api/proveedores/${PROVEEDOR_ID}/servicios`,
       payload: {
         idServicio: SERVICIO_ID,
+        descripcionTarifa: 'Alquiler diario sedán',
         costoReferencial: 120,
       },
     });

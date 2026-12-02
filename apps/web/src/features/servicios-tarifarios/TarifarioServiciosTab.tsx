@@ -1,38 +1,39 @@
 import {
+  CATEGORIA_SERVICIO_LABELS,
+  CATEGORIAS_SERVICIO,
   ESTADO_VIGENCIA_TARIFA_LABELS,
   MODALIDAD_OPERATIVA_LABELS,
   MODALIDAD_SERVICIO_LABELS,
-  MODALIDADES_OPERATIVA,
-  MODALIDADES_SERVICIO,
   MONEDAS,
+  servicioUsaCamposFlota,
   UNIDAD_COBRO_TARIFA_LABELS,
-  type ModalidadOperativa,
-  type ModalidadServicio,
+  type CategoriaServicio,
   type Moneda,
+  type ServicioDto,
   type TarifarioServicioDto,
 } from '@actio/shared';
 import { useId, useMemo, useState } from 'react';
 import { formatDateDisplay } from '../../lib/dates';
 
-type SortColumn = 'codigo' | 'unidad' | 'tarifa' | 'vigencia' | 'activo';
+type SortColumn = 'codigo' | 'alcance' | 'tarifa' | 'vigencia' | 'activo';
 type SortDirection = 'ascending' | 'descending';
 
-export type ModalidadServicioFiltro = 'all' | ModalidadServicio;
-export type ModalidadOperativaFiltro = 'all' | ModalidadOperativa;
+export type CategoriaServicioFiltro = 'all' | CategoriaServicio;
 export type MonedaFiltro = 'all' | Moneda;
 export type EstadoActivoFiltro = 'all' | 'true' | 'false';
 
 interface TarifarioServiciosTabProps {
   tarifas: TarifarioServicioDto[];
+  servicios: ServicioDto[];
   loading: boolean;
   search: string;
-  modalidadFiltro: ModalidadServicioFiltro;
-  operativaFiltro: ModalidadOperativaFiltro;
+  categoriaFiltro: CategoriaServicioFiltro;
+  servicioFiltro: string;
   monedaFiltro: MonedaFiltro;
   activoFiltro: EstadoActivoFiltro;
   onSearchChange: (value: string) => void;
-  onModalidadFiltroChange: (value: ModalidadServicioFiltro) => void;
-  onOperativaFiltroChange: (value: ModalidadOperativaFiltro) => void;
+  onCategoriaFiltroChange: (value: CategoriaServicioFiltro) => void;
+  onServicioFiltroChange: (value: string) => void;
   onMonedaFiltroChange: (value: MonedaFiltro) => void;
   onActivoFiltroChange: (value: EstadoActivoFiltro) => void;
   onEdit: (tarifa: TarifarioServicioDto) => void;
@@ -43,26 +44,31 @@ interface TarifarioServiciosTabProps {
 const PAGE_SIZE_OPTIONS = [10, 20, 50] as const;
 const textCollator = new Intl.Collator('es', { numeric: true, sensitivity: 'base' });
 const intFormatter = new Intl.NumberFormat('es-PE');
+const moneyFmt = new Intl.NumberFormat('es-PE', {
+  minimumFractionDigits: 2,
+  maximumFractionDigits: 2,
+});
 
 const SORT_LABELS: Record<SortColumn, string> = {
-  codigo: 'Código',
-  unidad: 'Unidad y ruta',
-  tarifa: 'Tarifa base',
+  codigo: 'Tarifa',
+  alcance: 'Categoría / Alcance',
+  tarifa: 'Precio de venta',
   vigencia: 'Vigencia',
   activo: 'Estado',
 };
 
 export function TarifarioServiciosTab({
   tarifas,
+  servicios,
   loading,
   search,
-  modalidadFiltro,
-  operativaFiltro,
+  categoriaFiltro,
+  servicioFiltro,
   monedaFiltro,
   activoFiltro,
   onSearchChange,
-  onModalidadFiltroChange,
-  onOperativaFiltroChange,
+  onCategoriaFiltroChange,
+  onServicioFiltroChange,
   onMonedaFiltroChange,
   onActivoFiltroChange,
   onEdit,
@@ -78,10 +84,18 @@ export function TarifarioServiciosTab({
   const captionId = useId();
   const pageSizeId = useId();
   const searchId = useId();
-  const modServId = useId();
-  const modOpId = useId();
+  const catId = useId();
+  const srvId = useId();
   const monedaId = useId();
   const estadoId = useId();
+
+  const serviciosDisponibles = useMemo(() => {
+    const base =
+      categoriaFiltro === 'all'
+        ? servicios
+        : servicios.filter((s) => s.categoria === categoriaFiltro);
+    return [...base].sort((a, b) => textCollator.compare(a.nombreServicio, b.nombreServicio));
+  }, [servicios, categoriaFiltro]);
 
   const sortedTarifas = useMemo(() => {
     const factor = sortDirection === 'ascending' ? 1 : -1;
@@ -89,10 +103,13 @@ export function TarifarioServiciosTab({
       switch (sortColumn) {
         case 'codigo':
           return factor * textCollator.compare(a.codigo, b.codigo);
-        case 'unidad':
+        case 'alcance':
           return (
             factor *
-            textCollator.compare(`${a.tipoUnidad} ${a.ciudadRuta}`, `${b.tipoUnidad} ${b.ciudadRuta}`)
+            textCollator.compare(
+              `${a.servicio.categoria} ${a.tipoUnidad ?? ''} ${a.ciudadRuta ?? ''}`,
+              `${b.servicio.categoria} ${b.tipoUnidad ?? ''} ${b.ciudadRuta ?? ''}`,
+            )
           );
         case 'tarifa':
           return factor * (Number(a.tarifaBase) - Number(b.tarifaBase));
@@ -135,7 +152,7 @@ export function TarifarioServiciosTab({
       <search className="toolbar toolbar--inline">
         <div className="search-field">
           <label htmlFor={searchId} className="visually-hidden">
-            Buscar tarifas por código, tipo de unidad o ciudad
+            Buscar tarifas por código, descripción, servicio, unidad o ruta
           </label>
           <input
             id={searchId}
@@ -145,7 +162,7 @@ export function TarifarioServiciosTab({
               onSearchChange(e.target.value);
               setPage(1);
             }}
-            placeholder="Buscar por código, tipo de unidad, ciudad o ruta..."
+            placeholder="Buscar por código, descripción, servicio, unidad o ruta..."
             autoCorrect="off"
             autoCapitalize="none"
             spellCheck={false}
@@ -153,42 +170,42 @@ export function TarifarioServiciosTab({
         </div>
 
         <div className="filter-select">
-          <label htmlFor={modServId} className="visually-hidden">
-            Filtrar por modalidad comercial
+          <label htmlFor={catId} className="visually-hidden">
+            Filtrar por categoría de servicio
           </label>
           <select
-            id={modServId}
-            value={modalidadFiltro}
+            id={catId}
+            value={categoriaFiltro}
             onChange={(e) => {
-              onModalidadFiltroChange(e.target.value as ModalidadServicioFiltro);
+              onCategoriaFiltroChange(e.target.value as CategoriaServicioFiltro);
               setPage(1);
             }}
           >
-            <option value="all">Regular y Spot</option>
-            {MODALIDADES_SERVICIO.map((m) => (
-              <option key={m} value={m}>
-                {MODALIDAD_SERVICIO_LABELS[m]}
+            <option value="all">Todas las categorías</option>
+            {CATEGORIAS_SERVICIO.map((c) => (
+              <option key={c} value={c}>
+                {CATEGORIA_SERVICIO_LABELS[c]}
               </option>
             ))}
           </select>
         </div>
 
         <div className="filter-select">
-          <label htmlFor={modOpId} className="visually-hidden">
-            Filtrar por modalidad operativa
+          <label htmlFor={srvId} className="visually-hidden">
+            Filtrar por servicio base
           </label>
           <select
-            id={modOpId}
-            value={operativaFiltro}
+            id={srvId}
+            value={servicioFiltro}
             onChange={(e) => {
-              onOperativaFiltroChange(e.target.value as ModalidadOperativaFiltro);
+              onServicioFiltroChange(e.target.value);
               setPage(1);
             }}
           >
-            <option value="all">Todas las modalidades op.</option>
-            {MODALIDADES_OPERATIVA.map((m) => (
-              <option key={m} value={m}>
-                {MODALIDAD_OPERATIVA_LABELS[m]}
+            <option value="">Todos los servicios</option>
+            {serviciosDisponibles.map((s) => (
+              <option key={s.idServicio} value={s.idServicio}>
+                {s.nombreServicio}
               </option>
             ))}
           </select>
@@ -196,7 +213,7 @@ export function TarifarioServiciosTab({
 
         <div className="filter-select">
           <label htmlFor={monedaId} className="visually-hidden">
-            Filtrar por moneda
+            Filtrar por moneda de venta
           </label>
           <select
             id={monedaId}
@@ -250,24 +267,23 @@ export function TarifarioServiciosTab({
       >
         <table className="data-table data-table--tarifario-servicios">
           <caption id={captionId} className="visually-hidden">
-            Tarifario comercial de servicios de alquiler
+            Tarifario único de venta al cliente
           </caption>
           <thead>
             <tr>
               <th scope="col" aria-sort={getAriaSort('codigo')}>
                 <button type="button" className="sort-btn" onClick={() => handleSort('codigo')}>
-                  Código / Servicio <span className="sort-indicator" aria-hidden="true" />
+                  Tarifa / Servicio <span className="sort-indicator" aria-hidden="true" />
                 </button>
               </th>
-              <th scope="col" aria-sort={getAriaSort('unidad')}>
-                <button type="button" className="sort-btn" onClick={() => handleSort('unidad')}>
-                  Unidad y ruta <span className="sort-indicator" aria-hidden="true" />
+              <th scope="col" aria-sort={getAriaSort('alcance')}>
+                <button type="button" className="sort-btn" onClick={() => handleSort('alcance')}>
+                  Categoría / Alcance <span className="sort-indicator" aria-hidden="true" />
                 </button>
               </th>
-              <th scope="col">Modalidad</th>
               <th scope="col" aria-sort={getAriaSort('tarifa')}>
                 <button type="button" className="sort-btn" onClick={() => handleSort('tarifa')}>
-                  Tarifa y KM <span className="sort-indicator" aria-hidden="true" />
+                  Precio de venta <span className="sort-indicator" aria-hidden="true" />
                 </button>
               </th>
               <th scope="col" aria-sort={getAriaSort('vigencia')}>
@@ -286,113 +302,137 @@ export function TarifarioServiciosTab({
           <tbody>
             {paginated.length === 0 ? (
               <tr className="empty-row">
-                <td colSpan={7} className="empty-cell">
+                <td colSpan={6} className="empty-cell">
                   {loading
-                    ? 'Cargando tarifario comercial...'
+                    ? 'Cargando tarifario de venta...'
                     : 'No se encontraron tarifas con los filtros seleccionados.'}
                 </td>
               </tr>
             ) : (
-              paginated.map((t) => (
-                <tr key={t.idTarifaServicio}>
-                  <th scope="row">
-                    <div className="client-name-block">
-                      <strong className="mono">{t.codigo}</strong>
-                      <small>{t.servicio ? t.servicio.nombreServicio : 'Tarifa general'}</small>
-                    </div>
-                  </th>
-                  <td>
-                    <div className="contact-lines">
-                      <strong>{t.tipoUnidad}</strong>
-                      <span className="text-muted">{t.ciudadRuta}</span>
-                    </div>
-                  </td>
-                  <td>
-                    <div className="contact-lines">
-                      <div className="req-list">
-                        <span
-                          className={`tipo-badge tipo-badge--${t.modalidadServicio === 'REGULAR' ? 'OP' : 'COM'}`}
-                        >
-                          {MODALIDAD_SERVICIO_LABELS[t.modalidadServicio]}
-                        </span>
-                        <span className="scope-badge">
-                          {MODALIDAD_OPERATIVA_LABELS[t.modalidadOperativa]}
+              paginated.map((t) => {
+                const esFlota = servicioUsaCamposFlota(t.servicio);
+                return (
+                  <tr key={t.idTarifaServicio}>
+                    <th scope="row">
+                      <div className="client-name-block">
+                        <strong>{t.descripcion}</strong>
+                        <small>
+                          <span className="mono">{t.codigo}</span> · {t.servicio.nombreServicio}
+                        </small>
+                      </div>
+                    </th>
+                    <td>
+                      <div className="contact-lines">
+                        <div className="req-list">
+                          <span className={`categoria-badge categoria-badge--${t.servicio.categoria}`}>
+                            {CATEGORIA_SERVICIO_LABELS[t.servicio.categoria]}
+                          </span>
+                          {t.modalidadServicio ? (
+                            <span
+                              className={`tipo-badge tipo-badge--${t.modalidadServicio === 'REGULAR' ? 'OP' : 'COM'}`}
+                            >
+                              {MODALIDAD_SERVICIO_LABELS[t.modalidadServicio]}
+                            </span>
+                          ) : null}
+                          {t.modalidadOperativa ? (
+                            <span className="scope-badge">
+                              {MODALIDAD_OPERATIVA_LABELS[t.modalidadOperativa]}
+                            </span>
+                          ) : null}
+                        </div>
+                        <span className="cell-sub">
+                          {esFlota
+                            ? [t.tipoUnidad, t.ciudadRuta].filter(Boolean).join(' · ') ||
+                              'Flota estándar'
+                            : t.ciudadRuta || 'Aplicación general'}
                         </span>
                       </div>
-                      <span className="cell-sub">
-                        Cobro {UNIDAD_COBRO_TARIFA_LABELS[t.unidadCobro].toLowerCase()}
-                      </span>
-                    </div>
-                  </td>
-                  <td>
-                    <div className="contact-lines">
-                      <span>
-                        <span className={`moneda-badge moneda-badge--${t.moneda}`}>{t.moneda}</span>{' '}
-                        <strong className="mono">{t.tarifaBase}</strong>
-                      </span>
-                      <span className="cell-sub">
-                        {t.kmIncluido !== null
-                          ? `${intFormatter.format(t.kmIncluido)} km inc.`
-                          : 'KM ilimitado'}
-                        {t.tarifaKmAdicional
-                          ? ` · +${t.moneda} ${Number(t.tarifaKmAdicional).toFixed(2)}/km`
-                          : ''}
-                      </span>
-                    </div>
-                  </td>
-                  <td>
-                    <div className="contact-lines">
+                    </td>
+                    <td>
+                      <div className="contact-lines">
+                        <span>
+                          <span className={`moneda-badge moneda-badge--${t.moneda}`}>
+                            {t.moneda}
+                          </span>{' '}
+                          <strong className="mono">{moneyFmt.format(Number(t.tarifaBase))}</strong>{' '}
+                          <span className="cell-sub">
+                            / {UNIDAD_COBRO_TARIFA_LABELS[t.unidadCobro].toLowerCase()}
+                          </span>
+                        </span>
+                        {esFlota ? (
+                          <span className="cell-sub">
+                            {t.kmIncluido !== null
+                              ? `${intFormatter.format(t.kmIncluido)} km inc.`
+                              : 'KM ilimitado'}
+                            {t.tarifaKmAdicional
+                              ? ` · +${t.moneda} ${Number(t.tarifaKmAdicional).toFixed(2)}/km`
+                              : ''}
+                          </span>
+                        ) : t.costoReferencial && t.monedaCosto ? (
+                          <span className="cell-sub">
+                            Ref. costo {t.monedaCosto}{' '}
+                            {moneyFmt.format(Number(t.costoReferencial))}
+                            {t.margenMarkupPct
+                              ? ` × ${Number(t.margenMarkupPct).toFixed(0)}%`
+                              : ''}
+                          </span>
+                        ) : null}
+                      </div>
+                    </td>
+                    <td>
+                      <div className="contact-lines">
+                        <span
+                          className={`vigencia-badge vigencia-badge--${
+                            t.estadoVigencia === 'VIGENTE'
+                              ? 'VIGENTE'
+                              : t.estadoVigencia === 'PROGRAMADA'
+                                ? 'POR_VENCER'
+                                : 'VENCIDO'
+                          }`}
+                        >
+                          {ESTADO_VIGENCIA_TARIFA_LABELS[t.estadoVigencia]}
+                        </span>
+                        <span className="cell-sub mono">
+                          {formatDateDisplay(t.vigenteDesde)}{' '}
+                          {t.vigenteHasta ? `→ ${formatDateDisplay(t.vigenteHasta)}` : '→ Indef.'}
+                        </span>
+                      </div>
+                    </td>
+                    <td>
                       <span
-                        className={`vigencia-badge vigencia-badge--${
-                          t.estadoVigencia === 'VIGENTE'
-                            ? 'VIGENTE'
-                            : t.estadoVigencia === 'PROGRAMADA'
-                              ? 'POR_VENCER'
-                              : 'VENCIDO'
-                        }`}
+                        className={`status-pill ${t.activo ? 'status-pill--ok' : 'status-pill--muted'}`}
                       >
-                        {ESTADO_VIGENCIA_TARIFA_LABELS[t.estadoVigencia]}
+                        {t.activo ? 'Activa' : 'Inactiva'}
                       </span>
-                      <span className="cell-sub mono">
-                        {formatDateDisplay(t.vigenteDesde)}{' '}
-                        {t.vigenteHasta ? `→ ${formatDateDisplay(t.vigenteHasta)}` : '→ Indef.'}
-                      </span>
-                    </div>
-                  </td>
-                  <td>
-                    <span
-                      className={`status-pill ${t.activo ? 'status-pill--ok' : 'status-pill--muted'}`}
-                    >
-                      {t.activo ? 'Activa' : 'Inactiva'}
-                    </span>
-                  </td>
-                  <td>
-                    <div className="row-actions">
-                      <button
-                        type="button"
-                        className="btn btn--ghost btn--xs"
-                        onClick={() => onEdit(t)}
-                      >
-                        Editar
-                      </button>
-                      <button
-                        type="button"
-                        className="btn btn--ghost btn--xs"
-                        onClick={() => onToggleActivo(t)}
-                      >
-                        {t.activo ? 'Desactivar' : 'Activar'}
-                      </button>
-                      <button
-                        type="button"
-                        className="btn btn--danger-text btn--xs"
-                        onClick={() => onDelete(t)}
-                      >
-                        Eliminar
-                      </button>
-                    </div>
-                  </td>
-                </tr>
-              ))
+                    </td>
+                    <td>
+                      <div className="row-actions">
+                        <button
+                          type="button"
+                          className="btn btn--ghost btn--xs"
+                          onClick={() => onEdit(t)}
+                        >
+                          Editar
+                        </button>
+                        <button
+                          type="button"
+                          className="btn btn--ghost btn--xs"
+                          onClick={() => onToggleActivo(t)}
+                        >
+                          {t.activo ? 'Desactivar' : 'Activar'}
+                        </button>
+                        <button
+                          type="button"
+                          className="btn btn--danger-text btn--xs"
+                          onClick={() => onDelete(t)}
+                        >
+                          Eliminar
+                        </button>
+                      </div>
+                    </td>
+                  </tr>
+                );
+              })
             )}
           </tbody>
         </table>

@@ -4,7 +4,6 @@ import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
   CanalOrigenCotizacionEnum,
-  CategoriaCorrectivoEnum,
   CategoriaServicioEnum,
   CombustibleEnum,
   EstadoCotizacionEnum,
@@ -229,6 +228,18 @@ async function main(): Promise<void> {
       aplicaModalidad: false,
       esTercerizable: true,
       descripcion: 'Reparación en taller o reposición de implementos por incidencia.',
+    },
+    {
+      codigo: 'IMPL',
+      nombreServicio: 'Implementos y Equipamiento',
+      categoria: CategoriaServicioEnum.ADICIONAL,
+      unidadMedida: UnidadMedidaEnum.UNIDAD,
+      vinculoUnidad: VinculoUnidadEnum.OPCIONAL,
+      requiereKm: false,
+      aplicaModalidad: false,
+      esTercerizable: true,
+      descripcion:
+        'Suministro, instalación o reposición de implementos de seguridad y equipamiento vehicular.',
     },
     {
       codigo: 'HOSP',
@@ -551,10 +562,11 @@ async function main(): Promise<void> {
     }
   }
 
-  // 5b. Servicios que brindan los proveedores (puente N:M proveedor_servicios)
+  // 5b. Tarifas de compra por proveedor (N variantes por proveedor y servicio)
   const provServiciosSeed: Array<{
     idProveedor: string;
     codigoServicio: string;
+    descripcionTarifa: string;
     moneda: MonedaEnum | null;
     costoReferencial: string | null;
     unidadMedida: UnidadMedidaEnum | null;
@@ -563,6 +575,7 @@ async function main(): Promise<void> {
     {
       idProveedor: provFlota.idProveedor,
       codigoServicio: 'ALQ-REG',
+      descripcionTarifa: 'Subarriendo camioneta Pickup 4x4 (diario)',
       moneda: MonedaEnum.USD,
       costoReferencial: '95.0000',
       unidadMedida: UnidadMedidaEnum.DIA,
@@ -570,7 +583,17 @@ async function main(): Promise<void> {
     },
     {
       idProveedor: provFlota.idProveedor,
+      codigoServicio: 'ALQ-REG',
+      descripcionTarifa: 'Subarriendo camioneta Pickup 4x4 (mensual)',
+      moneda: MonedaEnum.USD,
+      costoReferencial: '1750.0000',
+      unidadMedida: UnidadMedidaEnum.MES,
+      observaciones: 'Tarifa mensual pactada para alquiler regular.',
+    },
+    {
+      idProveedor: provFlota.idProveedor,
       codigoServicio: 'ALQ-SPOT',
+      descripcionTarifa: 'Alquiler Spot Máquina Seca Arequipa/Sur',
       moneda: MonedaEnum.PEN,
       costoReferencial: '320.0000',
       unidadMedida: UnidadMedidaEnum.DIA,
@@ -579,6 +602,7 @@ async function main(): Promise<void> {
     {
       idProveedor: provFlota.idProveedor,
       codigoServicio: 'RETEN',
+      descripcionTarifa: 'Unidad retén de contingencia',
       moneda: MonedaEnum.USD,
       costoReferencial: '85.0000',
       unidadMedida: UnidadMedidaEnum.DIA,
@@ -587,6 +611,7 @@ async function main(): Promise<void> {
     {
       idProveedor: provTaller.idProveedor,
       codigoServicio: 'CORR',
+      descripcionTarifa: 'Correctivo según informe técnico de evento',
       moneda: MonedaEnum.PEN,
       costoReferencial: null,
       unidadMedida: UnidadMedidaEnum.SERVICIO,
@@ -595,6 +620,7 @@ async function main(): Promise<void> {
     {
       idProveedor: provTaller.idProveedor,
       codigoServicio: 'LAV',
+      descripcionTarifa: 'Lavado completo salón y chasis',
       moneda: MonedaEnum.PEN,
       costoReferencial: '35.0000',
       unidadMedida: UnidadMedidaEnum.SERVICIO,
@@ -609,6 +635,7 @@ async function main(): Promise<void> {
       where: {
         idProveedor: ps.idProveedor,
         idServicio,
+        descripcionTarifa: { equals: ps.descripcionTarifa, mode: 'insensitive' },
         eliminadoEn: null,
       },
     });
@@ -617,6 +644,7 @@ async function main(): Promise<void> {
         data: {
           idProveedor: ps.idProveedor,
           idServicio,
+          descripcionTarifa: ps.descripcionTarifa,
           moneda: ps.moneda,
           costoReferencial: ps.costoReferencial,
           unidadMedida: ps.unidadMedida,
@@ -779,11 +807,31 @@ async function main(): Promise<void> {
     }
   }
 
-  // 6.5. Tarifarios comerciales de servicios e implementos/correctivos
-  const tarifarioServiciosSeed = [
+  // 6.5. Tarifario Único de Venta (flota, traslados, implementos, correctivos y servicios generales)
+  const tarifarioServiciosSeed: Array<{
+    codigo: string;
+    codigoServicio: string;
+    descripcion: string;
+    unidadCobro: UnidadCobroTarifaEnum;
+    moneda: MonedaEnum;
+    tarifaBase: string;
+    monedaCosto?: MonedaEnum | null;
+    costoReferencial?: string | null;
+    margenMarkupPct?: string | null;
+    tipoUnidad?: string | null;
+    modalidadServicio?: ModalidadServicioEnum | null;
+    modalidadOperativa?: ModalidadOperativaEnum | null;
+    ciudadRuta?: string | null;
+    kmIncluido?: number | null;
+    tarifaKmAdicional?: string | null;
+    vigenteDesde: Date;
+    vigenteHasta: Date | null;
+    observaciones: string;
+  }> = [
     {
       codigo: 'TAR-REG-PKP-AQP',
-      idServicio: serviciosPorCodigo.get('ALQ-REG') ?? null,
+      codigoServicio: 'ALQ-REG',
+      descripcion: 'Camioneta Pickup 4x4 — Máquina Seca (Arequipa Metropolitana)',
       tipoUnidad: 'Camioneta Pickup',
       modalidadServicio: ModalidadServicioEnum.REGULAR,
       modalidadOperativa: ModalidadOperativaEnum.MAQUINA_SECA,
@@ -799,7 +847,8 @@ async function main(): Promise<void> {
     },
     {
       codigo: 'TAR-REG-MIN-LIM',
-      idServicio: serviciosPorCodigo.get('TRANS-PERS') ?? null,
+      codigoServicio: 'TRANS-PERS',
+      descripcion: 'Minibús / Bus — Todo Costo (Lima / Callao Aeropuerto)',
       tipoUnidad: 'Minibús / Bus',
       modalidadServicio: ModalidadServicioEnum.REGULAR,
       modalidadOperativa: ModalidadOperativaEnum.TODO_COSTO,
@@ -815,7 +864,8 @@ async function main(): Promise<void> {
     },
     {
       codigo: 'TAR-SPOT-VAN-AQP',
-      idServicio: serviciosPorCodigo.get('ALQ-SPOT') ?? null,
+      codigoServicio: 'ALQ-SPOT',
+      descripcion: 'Van — Todo Costo (Arequipa - Matarani / Mollendo)',
       tipoUnidad: 'Van',
       modalidadServicio: ModalidadServicioEnum.SPOT,
       modalidadOperativa: ModalidadOperativaEnum.TODO_COSTO,
@@ -831,7 +881,8 @@ async function main(): Promise<void> {
     },
     {
       codigo: 'TAR-SPOT-SUV-CUS',
-      idServicio: serviciosPorCodigo.get('ALQ-SPOT') ?? null,
+      codigoServicio: 'ALQ-SPOT',
+      descripcion: 'SUV — Máquina Seca (Arequipa - Cusco Ida y Vuelta)',
       tipoUnidad: 'SUV',
       modalidadServicio: ModalidadServicioEnum.SPOT,
       modalidadOperativa: ModalidadOperativaEnum.MAQUINA_SECA,
@@ -845,10 +896,82 @@ async function main(): Promise<void> {
       vigenteHasta: null,
       observaciones: 'Tarifa cerrada por ruta interprovincial.',
     },
+    {
+      codigo: 'IMP-BOT-01',
+      codigoServicio: 'IMPL',
+      descripcion: 'Botiquín de primeros auxilios normado MTC',
+      unidadCobro: UnidadCobroTarifaEnum.UNIDAD,
+      moneda: MonedaEnum.PEN,
+      tarifaBase: '81.25',
+      monedaCosto: MonedaEnum.PEN,
+      costoReferencial: '65.00',
+      margenMarkupPct: '125.00',
+      vigenteDesde: new Date('2026-01-01'),
+      vigenteHasta: null,
+      observaciones: 'Reposición por pérdida o vencimiento de insumos.',
+    },
+    {
+      codigo: 'IMP-EXT-06',
+      codigoServicio: 'IMPL',
+      descripcion: 'Extintor PQS 6 kg con soporte y certificado vigente',
+      unidadCobro: UnidadCobroTarifaEnum.UNIDAD,
+      moneda: MonedaEnum.PEN,
+      tarifaBase: '137.50',
+      monedaCosto: MonedaEnum.PEN,
+      costoReferencial: '110.00',
+      margenMarkupPct: '125.00',
+      vigenteDesde: new Date('2026-01-01'),
+      vigenteHasta: null,
+      observaciones: 'Incluye recarga o reposición completa según acta.',
+    },
+    {
+      codigo: 'IMP-FAR-PIR',
+      codigoServicio: 'IMPL',
+      descripcion: 'Faro pirata LED magnético / neblinero de techo',
+      unidadCobro: UnidadCobroTarifaEnum.UNIDAD,
+      moneda: MonedaEnum.PEN,
+      tarifaBase: '175.00',
+      monedaCosto: MonedaEnum.PEN,
+      costoReferencial: '140.00',
+      margenMarkupPct: '125.00',
+      vigenteDesde: new Date('2026-01-01'),
+      vigenteHasta: null,
+      observaciones: 'Requerido para operaciones mineras y nocturnas.',
+    },
+    {
+      codigo: 'REP-PAR-4X4',
+      codigoServicio: 'CORR',
+      descripcion: 'Planchado y pintura de paño / parachoques',
+      unidadCobro: UnidadCobroTarifaEnum.SERVICIO,
+      moneda: MonedaEnum.USD,
+      tarifaBase: '225.00',
+      monedaCosto: MonedaEnum.USD,
+      costoReferencial: '180.00',
+      margenMarkupPct: '125.00',
+      vigenteDesde: new Date('2026-01-01'),
+      vigenteHasta: null,
+      observaciones: 'Costo referencial por paño según cotización de taller homologado.',
+    },
+    {
+      codigo: 'ADI-CON-SEG',
+      codigoServicio: 'IMPL',
+      descripcion: 'Kit de 2 conos de seguridad reflectivos 28" + tacos',
+      unidadCobro: UnidadCobroTarifaEnum.UNIDAD,
+      moneda: MonedaEnum.PEN,
+      tarifaBase: '118.75',
+      monedaCosto: MonedaEnum.PEN,
+      costoReferencial: '95.00',
+      margenMarkupPct: '125.00',
+      vigenteDesde: new Date('2026-01-01'),
+      vigenteHasta: null,
+      observaciones: 'Implementos de seguridad vial estándar.',
+    },
   ];
 
   const tarifariosPorCodigo = new Map<string, string>();
   for (const tar of tarifarioServiciosSeed) {
+    const idServicio = serviciosPorCodigo.get(tar.codigoServicio);
+    if (!idServicio) continue;
     const existing = await prisma.tarifarioServicio.findFirst({
       where: { codigo: tar.codigo, eliminadoEn: null },
     });
@@ -856,75 +979,29 @@ async function main(): Promise<void> {
       existing ??
       (await prisma.tarifarioServicio.create({
         data: {
-          ...tar,
+          codigo: tar.codigo,
+          idServicio,
+          descripcion: tar.descripcion,
+          unidadCobro: tar.unidadCobro,
+          moneda: tar.moneda,
+          tarifaBase: tar.tarifaBase,
+          monedaCosto: tar.monedaCosto ?? null,
+          costoReferencial: tar.costoReferencial ?? null,
+          margenMarkupPct: tar.margenMarkupPct ?? null,
+          tipoUnidad: tar.tipoUnidad ?? null,
+          modalidadServicio: tar.modalidadServicio ?? null,
+          modalidadOperativa: tar.modalidadOperativa ?? null,
+          ciudadRuta: tar.ciudadRuta ?? null,
+          kmIncluido: tar.kmIncluido ?? null,
+          tarifaKmAdicional: tar.tarifaKmAdicional ?? null,
+          vigenteDesde: tar.vigenteDesde,
+          vigenteHasta: tar.vigenteHasta,
+          observaciones: tar.observaciones,
           idCreadoPor: adminId,
           idActualizadoPor: adminId,
         },
       }));
     tarifariosPorCodigo.set(tar.codigo, record.idTarifaServicio);
-  }
-
-  const tarifarioCorrectivosSeed = [
-    {
-      codigo: 'IMP-BOT-01',
-      categoria: CategoriaCorrectivoEnum.IMPLEMENTO,
-      descripcion: 'Botiquín de primeros auxilios normado MTC',
-      monedaCosto: MonedaEnum.PEN,
-      costoReferencial: '65.00',
-      margenMarkupPct: '125.00',
-      observaciones: 'Reposición por pérdida o vencimiento de insumos.',
-    },
-    {
-      codigo: 'IMP-EXT-06',
-      categoria: CategoriaCorrectivoEnum.IMPLEMENTO,
-      descripcion: 'Extintor PQS 6 kg con soporte y certificado vigente',
-      monedaCosto: MonedaEnum.PEN,
-      costoReferencial: '110.00',
-      margenMarkupPct: '125.00',
-      observaciones: 'Incluye recarga o reposición completa según acta.',
-    },
-    {
-      codigo: 'IMP-FAR-PIR',
-      categoria: CategoriaCorrectivoEnum.IMPLEMENTO,
-      descripcion: 'Faro pirata LED magnético / neblinero de techo',
-      monedaCosto: MonedaEnum.PEN,
-      costoReferencial: '140.00',
-      margenMarkupPct: '125.00',
-      observaciones: 'Requerido para operaciones mineras y nocturnas.',
-    },
-    {
-      codigo: 'REP-PAR-4X4',
-      categoria: CategoriaCorrectivoEnum.REPARACION,
-      descripcion: 'Planchado y pintura de paño / parachoques',
-      monedaCosto: MonedaEnum.USD,
-      costoReferencial: '180.00',
-      margenMarkupPct: '125.00',
-      observaciones: 'Costo referencial por paño según cotización de taller homologado.',
-    },
-    {
-      codigo: 'ADI-CON-SEG',
-      categoria: CategoriaCorrectivoEnum.ADICIONAL,
-      descripcion: 'Kit de 2 conos de seguridad reflectivos 28" + tacos',
-      monedaCosto: MonedaEnum.PEN,
-      costoReferencial: '95.00',
-      margenMarkupPct: '125.00',
-      observaciones: 'Implementos de seguridad vial estándar.',
-    },
-  ];
-
-  for (const corr of tarifarioCorrectivosSeed) {
-    const existing = await prisma.tarifarioCorrectivo.findFirst({
-      where: { codigo: corr.codigo, eliminadoEn: null },
-    });
-    if (!existing) {
-      await prisma.tarifarioCorrectivo.create({
-        data: {
-          ...corr,
-          idCreadoPor: adminId,
-          idActualizadoPor: adminId,
-        },
-      });
-    }
   }
 
   // 6.8. Cotizaciones Comerciales semilla (Módulo 2 — Planes Regulares y Spot, PEN y USD)

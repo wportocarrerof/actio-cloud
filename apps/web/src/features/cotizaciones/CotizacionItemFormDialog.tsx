@@ -1,24 +1,26 @@
 import {
-  CATEGORIA_CORRECTIVO_LABELS,
-  MODALIDAD_OPERATIVA_LABELS,
-  MODALIDAD_SERVICIO_LABELS,
+  CATEGORIA_SERVICIO_LABELS,
+  CATEGORIAS_SERVICIO,
   modalidadServicioUsaOperacion,
+  servicioUsaCamposFlota,
   TIPOS_UNIDAD_SUGERIDOS,
   UNIDAD_COBRO_TARIFA_LABELS,
+  UNIDAD_MEDIDA_LABELS,
   UNIDADES_COBRO_TARIFA,
   type CotizacionDetalleDto,
   type CotizacionItemDto,
   type CreateCotizacionItemInput,
   type ProveedorDto,
+  type ProveedorServicioDto,
   type ServicioDto,
-  type TarifarioCorrectivoDto,
   type TarifarioServicioDto,
   type UnidadCobroTarifa,
+  type UnidadDto,
   type UpdateCotizacionItemInput,
 } from '@actio/shared';
 import { useEffect, useId, useMemo, useRef, useState, type FormEvent } from 'react';
 import { ModalDialog } from '../../components/ModalDialog';
-import { ApiClientError } from '../../lib/api';
+import { api, ApiClientError } from '../../lib/api';
 import { useFormValidationAria } from '../../lib/useFormValidationAria';
 
 interface CotizacionItemFormDialogProps {
@@ -26,8 +28,8 @@ interface CotizacionItemFormDialogProps {
   cotizacion: CotizacionDetalleDto;
   item: CotizacionItemDto | null;
   tarifas: TarifarioServicioDto[];
-  tarifasCorrectivos: TarifarioCorrectivoDto[];
   servicios: ServicioDto[];
+  unidades: UnidadDto[];
   proveedores: ProveedorDto[];
   onClose: () => void;
   onSubmit: (
@@ -46,19 +48,19 @@ export function CotizacionItemFormDialog({
   cotizacion,
   item,
   tarifas,
-  tarifasCorrectivos,
   servicios,
+  unidades,
   proveedores,
   onClose,
   onSubmit,
 }: CotizacionItemFormDialogProps) {
   const isEdit = Boolean(item);
   const formRef = useRef<HTMLFormElement>(null);
-  const esFlota = modalidadServicioUsaOperacion(cotizacion.modalidadServicio);
+  const esFlotaCotizacion = modalidadServicioUsaOperacion(cotizacion.modalidadServicio);
 
   const [idTarifaServicio, setIdTarifaServicio] = useState('');
-  const [idTarifaCorrectivo, setIdTarifaCorrectivo] = useState('');
   const [idServicio, setIdServicio] = useState('');
+  const [idUnidad, setIdUnidad] = useState('');
   const [idProveedorAsignado, setIdProveedorAsignado] = useState('');
   const [tipoUnidad, setTipoUnidad] = useState('');
   const [descripcion, setDescripcion] = useState('');
@@ -73,12 +75,17 @@ export function CotizacionItemFormDialog({
   const [esOpcional, setEsOpcional] = useState(false);
   const [observaciones, setObservaciones] = useState('');
   const [currencyHint, setCurrencyHint] = useState<string | null>(null);
+  const [provCurrencyHint, setProvCurrencyHint] = useState<string | null>(null);
+
+  const [provTarifas, setProvTarifas] = useState<ProveedorServicioDto[]>([]);
+  const [loadingProvTarifas, setLoadingProvTarifas] = useState(false);
 
   const [submitting, setSubmitting] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
 
   const tarifaId = useId();
   const servicioId = useId();
+  const unidadId = useId();
   const tipoUnidadId = useId();
   const tipoUnidadListId = useId();
   const descripcionId = useId();
@@ -90,16 +97,18 @@ export function CotizacionItemFormDialog({
   const kmExcedenteId = useId();
   const rutaId = useId();
   const proveedorId = useId();
+  const provTarifaSelectId = useId();
   const tarifaProvId = useId();
   const opcionalId = useId();
   const obsId = useId();
 
   useFormValidationAria(formRef, open);
 
-  // Ordenar tarifas priorizando coincidencia con moneda y modalidad de la cotización
-  const sortedTarifas = useMemo(() => {
-    const activeTarifas = tarifas.filter((t) => t.activo);
-    return [...activeTarifas].sort((a, b) => {
+  // Agrupar tarifas activas del Tarifario Único de Venta por categoría de servicio,
+  // priorizando coincidencia con la moneda y modalidad de la cotización
+  const tarifasGrouped = useMemo(() => {
+    const activeTarifas = tarifas.filter((t) => t.activo || t.idTarifaServicio === item?.idTarifaServicio);
+    const sorted = [...activeTarifas].sort((a, b) => {
       const scoreA =
         (a.moneda === cotizacion.moneda ? 2 : 0) +
         (a.modalidadServicio === cotizacion.modalidadServicio ? 1 : 0);
@@ -108,26 +117,72 @@ export function CotizacionItemFormDialog({
         (b.modalidadServicio === cotizacion.modalidadServicio ? 1 : 0);
       return scoreB - scoreA;
     });
-  }, [tarifas, cotizacion.moneda, cotizacion.modalidadServicio]);
 
-  const sortedCorrectivos = useMemo(() => {
-    const activeCorr = tarifasCorrectivos.filter((c) => c.activo);
-    return [...activeCorr].sort((a, b) => {
-      const scoreA = a.monedaCosto === cotizacion.moneda ? 1 : 0;
-      const scoreB = b.monedaCosto === cotizacion.moneda ? 1 : 0;
-      return scoreB - scoreA;
-    });
-  }, [tarifasCorrectivos, cotizacion.moneda]);
+    const catOrder = esFlotaCotizacion
+      ? CATEGORIAS_SERVICIO
+      : (['CORRECTIVO', 'ADICIONAL', 'GENERAL', 'PERSONAL', 'VIATICOS', 'FLOTA'] as const);
+
+    return catOrder
+      .map((cat) => ({
+        categoria: cat,
+        label: CATEGORIA_SERVICIO_LABELS[cat],
+        items: sorted.filter((t) => t.servicio.categoria === cat),
+      }))
+      .filter((g) => g.items.length > 0);
+  }, [tarifas, item?.idTarifaServicio, cotizacion.moneda, cotizacion.modalidadServicio, esFlotaCotizacion]);
+
+  const unidadesAgrupadas = useMemo(() => {
+    const visibles = unidades.filter((u) => u.activo || u.idUnidad === item?.idUnidad);
+    return {
+      propias: visibles.filter((u) => u.esPropia),
+      terceros: visibles.filter((u) => !u.esPropia),
+    };
+  }, [unidades, item?.idUnidad]);
+
+  const selectedServicio = useMemo(
+    () => servicios.find((s) => s.idServicio === idServicio) ?? null,
+    [servicios, idServicio],
+  );
+
+  // Cargar tarifas de compra del proveedor seleccionado para facilitar el costo interno
+  useEffect(() => {
+    if (!open || !idProveedorAsignado) {
+      setProvTarifas([]);
+      setProvCurrencyHint(null);
+      return;
+    }
+    const controller = new AbortController();
+    setLoadingProvTarifas(true);
+    api
+      .listServiciosProveedor(idProveedorAsignado, controller.signal)
+      .then((rows) => {
+        const activas = rows.filter((r) => r.activo);
+        activas.sort((a, b) => {
+          const matchA = idServicio && a.idServicio === idServicio ? 1 : 0;
+          const matchB = idServicio && b.idServicio === idServicio ? 1 : 0;
+          return matchB - matchA;
+        });
+        setProvTarifas(activas);
+      })
+      .catch(() => {
+        if (!controller.signal.aborted) setProvTarifas([]);
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) setLoadingProvTarifas(false);
+      });
+    return () => controller.abort();
+  }, [open, idProveedorAsignado, idServicio]);
 
   useEffect(() => {
     if (!open) return;
     setFormError(null);
     setCurrencyHint(null);
+    setProvCurrencyHint(null);
 
     if (item) {
       setIdTarifaServicio(item.idTarifaServicio ?? '');
-      setIdTarifaCorrectivo(item.idTarifaCorrectivo ?? '');
       setIdServicio(item.idServicio ?? '');
+      setIdUnidad(item.idUnidad ?? '');
       setIdProveedorAsignado(item.idProveedorAsignado ?? '');
       setTipoUnidad(item.tipoUnidad ?? '');
       setDescripcion(item.descripcion);
@@ -143,8 +198,8 @@ export function CotizacionItemFormDialog({
       setObservaciones(item.observaciones ?? '');
     } else {
       setIdTarifaServicio('');
-      setIdTarifaCorrectivo('');
       setIdServicio('');
+      setIdUnidad('');
       setIdProveedorAsignado('');
       setTipoUnidad('');
       setDescripcion('');
@@ -168,69 +223,74 @@ export function CotizacionItemFormDialog({
     }
   }, [open, item, cotizacion.modalidadServicio, cotizacion.operacion?.ciudadSede]);
 
-  const tarifaSelectValue = idTarifaServicio
-    ? `srv:${idTarifaServicio}`
-    : idTarifaCorrectivo
-      ? `corr:${idTarifaCorrectivo}`
-      : '';
-
-  const handleTarifaSelect = (selectedVal: string) => {
+  const handleTarifaSelect = (selectedId: string) => {
     setCurrencyHint(null);
-    if (!selectedVal) {
-      setIdTarifaServicio('');
-      setIdTarifaCorrectivo('');
-      return;
-    }
+    setIdTarifaServicio(selectedId);
+    if (!selectedId) return;
 
-    if (selectedVal.startsWith('srv:')) {
-      const selectedId = selectedVal.slice(4);
-      setIdTarifaServicio(selectedId);
-      setIdTarifaCorrectivo('');
-      const found = tarifas.find((t) => t.idTarifaServicio === selectedId);
-      if (!found) return;
+    const found = tarifas.find((t) => t.idTarifaServicio === selectedId);
+    if (!found) return;
 
-      setTipoUnidad(found.tipoUnidad);
-      setUnidadCobro(found.unidadCobro);
+    setIdServicio(found.idServicio);
+    setDescripcion(found.descripcion);
+    setUnidadCobro(found.unidadCobro);
+
+    if (servicioUsaCamposFlota(found.servicio)) {
+      setTipoUnidad(found.tipoUnidad ?? '');
       setKmLibreIncluido(found.kmIncluido !== null ? String(found.kmIncluido) : '');
       setTarifaKmExcedente(found.tarifaKmAdicional ?? '');
-      setRutaOSede(found.ciudadRuta);
-      if (found.idServicio) {
-        setIdServicio(found.idServicio);
-      }
-      const kmTxt = found.kmIncluido ? ` (${found.kmIncluido.toLocaleString('es-PE')} km libres)` : '';
-      setDescripcion(
-        `Alquiler ${found.tipoUnidad} — ${MODALIDAD_OPERATIVA_LABELS[found.modalidadOperativa]}${kmTxt}`,
-      );
-      if (found.moneda === cotizacion.moneda) {
-        setTarifaPactada(found.tarifaBase);
-      } else {
-        setCurrencyHint(
-          `La tarifa seleccionada está en ${found.moneda} (${found.tarifaBase}) y esta cotización está en ${cotizacion.moneda}. Ingrese el importe convertido manualmente.`,
-        );
-      }
-      return;
-    }
-
-    if (selectedVal.startsWith('corr:')) {
-      const selectedId = selectedVal.slice(5);
-      setIdTarifaCorrectivo(selectedId);
-      setIdTarifaServicio('');
-      const found = tarifasCorrectivos.find((c) => c.idTarifaCorrectivo === selectedId);
-      if (!found) return;
-
-      setDescripcion(found.descripcion);
-      setUnidadCobro('UNIDAD');
-      setCantidadPeriodos('1');
+    } else {
       setKmLibreIncluido('');
       setTarifaKmExcedente('');
-      if (found.monedaCosto === cotizacion.moneda) {
-        setTarifaPactada(found.precioReferencialVenta);
-        setTarifaProveedorPactada(found.costoReferencial);
-      } else {
-        setCurrencyHint(
-          `El ítem del tarifario está en ${found.monedaCosto} (costo ${found.costoReferencial} → venta ref. ${found.precioReferencialVenta}) y la cotización está en ${cotizacion.moneda}. Ingrese los montos convertidos con el tipo de cambio acordado.`,
-        );
-      }
+    }
+
+    if (found.ciudadRuta) {
+      setRutaOSede(found.ciudadRuta);
+    }
+
+    if (found.moneda === cotizacion.moneda) {
+      setTarifaPactada(found.tarifaBase);
+    } else {
+      setCurrencyHint(
+        `La tarifa seleccionada está en ${found.moneda} (${found.tarifaBase}) y esta cotización está en ${cotizacion.moneda}. Ingrese el importe convertido manualmente.`,
+      );
+    }
+
+    if (found.costoReferencial && found.monedaCosto === cotizacion.moneda) {
+      setTarifaProveedorPactada(found.costoReferencial);
+    }
+  };
+
+  const handleUnidadSelect = (nextUnidadId: string) => {
+    setIdUnidad(nextUnidadId);
+    if (!nextUnidadId) return;
+    const found = unidades.find((u) => u.idUnidad === nextUnidadId);
+    if (!found) return;
+    if (!tipoUnidad.trim()) {
+      setTipoUnidad(found.tipoUnidad);
+    }
+    if (found.idProveedor && !idProveedorAsignado) {
+      setIdProveedorAsignado(found.idProveedor);
+    }
+  };
+
+  const handleProvTarifaApply = (psId: string) => {
+    setProvCurrencyHint(null);
+    if (!psId) return;
+    const found = provTarifas.find((p) => p.idProveedorServicio === psId);
+    if (!found) return;
+    if (!found.costoReferencial || !found.moneda) {
+      setProvCurrencyHint(
+        `La tarifa "${found.descripcionTarifa}" está registrada como "a cotizar" sin monto fijo.`,
+      );
+      return;
+    }
+    if (found.moneda === cotizacion.moneda) {
+      setTarifaProveedorPactada(found.costoReferencial);
+    } else {
+      setProvCurrencyHint(
+        `El proveedor cobra ${found.moneda} ${found.costoReferencial} (${found.descripcionTarifa}) y la cotización está en ${cotizacion.moneda}. Ingrese el costo convertido.`,
+      );
     }
   };
 
@@ -280,8 +340,8 @@ export function CotizacionItemFormDialog({
     try {
       const payload: CreateCotizacionItemInput = {
         idTarifaServicio: idTarifaServicio || null,
-        idTarifaCorrectivo: idTarifaCorrectivo || null,
         idServicio: idServicio || null,
+        idUnidad: idUnidad || null,
         idProveedorAsignado: idProveedorAsignado || null,
         tipoUnidad: tipoUnidad.trim() || null,
         descripcion: descripcion.trim(),
@@ -311,29 +371,15 @@ export function CotizacionItemFormDialog({
   };
 
   const esCobroPuntual = unidadCobro === 'SERVICIO' || unidadCobro === 'UNIDAD';
-  const showKmFields = esFlota || kmLibreIncluido !== '' || tarifaKmExcedente !== '';
-
-  const serviciosGroup = (
-    <optgroup label="Tarifario de Servicios (Alquiler y Rutas)">
-      {sortedTarifas.map((t) => (
-        <option key={t.idTarifaServicio} value={`srv:${t.idTarifaServicio}`}>
-          [{t.codigo}] {t.tipoUnidad} · {MODALIDAD_SERVICIO_LABELS[t.modalidadServicio]} ·{' '}
-          {t.moneda} {t.tarifaBase}/{UNIDAD_COBRO_TARIFA_LABELS[t.unidadCobro]} ({t.ciudadRuta})
-        </option>
-      ))}
-    </optgroup>
-  );
-
-  const correctivosGroup = (
-    <optgroup label="Tarifario de Implementos y Correctivos">
-      {sortedCorrectivos.map((c) => (
-        <option key={c.idTarifaCorrectivo} value={`corr:${c.idTarifaCorrectivo}`}>
-          [{c.codigo}] {CATEGORIA_CORRECTIVO_LABELS[c.categoria]} · {c.descripcion} ·{' '}
-          {c.monedaCosto} {c.precioReferencialVenta} (costo {c.costoReferencial})
-        </option>
-      ))}
-    </optgroup>
-  );
+  const showKmFields =
+    esFlotaCotizacion ||
+    (selectedServicio !== null && servicioUsaCamposFlota(selectedServicio)) ||
+    kmLibreIncluido !== '' ||
+    tarifaKmExcedente !== '';
+  const showUnidadField =
+    esFlotaCotizacion ||
+    idUnidad !== '' ||
+    (selectedServicio !== null && selectedServicio.vinculoUnidad !== 'NO_APLICA');
 
   return (
     <ModalDialog
@@ -357,56 +403,33 @@ export function CotizacionItemFormDialog({
         ) : null}
 
         <div className="field">
-          <label htmlFor={tarifaId}>Autocompletar desde Tarifarios (opcional)</label>
+          <label htmlFor={tarifaId}>Autocompletar desde Tarifario de Venta (opcional)</label>
           <span className="field-hint">
-            Seleccione una tarifa de servicios o un ítem del tarifario de implementos/correctivos
-            para prellenar descripción, tarifa de venta y costo interno.
+            Selecciona una tarifa vigente del tarifario único (flota, lavado, alimentación,
+            implementos o correctivos) para prellenar descripción, precio y condiciones.
           </span>
           <select
             id={tarifaId}
-            name="tarifaReferencia"
-            value={tarifaSelectValue}
+            name="idTarifaServicio"
+            value={idTarifaServicio}
             onChange={(e) => handleTarifaSelect(e.target.value)}
           >
             <option value="">Ingreso manual (sin tarifa referenciada)</option>
-            {esFlota ? (
-              <>
-                {serviciosGroup}
-                {correctivosGroup}
-              </>
-            ) : (
-              <>
-                {correctivosGroup}
-                {serviciosGroup}
-              </>
-            )}
+            {tarifasGrouped.map((group) => (
+              <optgroup key={group.categoria} label={group.label}>
+                {group.items.map((t) => (
+                  <option key={t.idTarifaServicio} value={t.idTarifaServicio}>
+                    [{t.codigo}] {t.descripcion} · {t.moneda} {t.tarifaBase}/
+                    {UNIDAD_COBRO_TARIFA_LABELS[t.unidadCobro]}
+                    {t.ciudadRuta ? ` (${t.ciudadRuta})` : ''}
+                  </option>
+                ))}
+              </optgroup>
+            ))}
           </select>
         </div>
 
         <div className="form-row-2">
-          <div className="field">
-            <label htmlFor={tipoUnidadId}>Unidad / Referencia</label>
-            <input
-              id={tipoUnidadId}
-              name="tipoUnidad"
-              type="text"
-              list={tipoUnidadListId}
-              maxLength={60}
-              value={tipoUnidad}
-              onChange={(e) => setTipoUnidad(e.target.value)}
-              placeholder={
-                esFlota
-                  ? 'Ej. Camioneta Pickup · CBU-760'
-                  : 'Ej. Mitsubishi L200 - CBU-760, Varias o vacío'
-              }
-            />
-            <datalist id={tipoUnidadListId}>
-              {TIPOS_UNIDAD_SUGERIDOS.map((u) => (
-                <option key={u} value={u} />
-              ))}
-            </datalist>
-          </div>
-
           <div className="field">
             <label htmlFor={servicioId}>Servicio del catálogo</label>
             <select
@@ -417,7 +440,7 @@ export function CotizacionItemFormDialog({
             >
               <option value="">Opcional</option>
               {servicios
-                .filter((s) => s.activo)
+                .filter((s) => s.activo || s.idServicio === idServicio)
                 .map((s) => (
                   <option key={s.idServicio} value={s.idServicio}>
                     [{s.codigo}] {s.nombreServicio}
@@ -425,7 +448,68 @@ export function CotizacionItemFormDialog({
                 ))}
             </select>
           </div>
+
+          <div className="field">
+            <label htmlFor={tipoUnidadId}>Tipo de unidad / Referencia</label>
+            <input
+              id={tipoUnidadId}
+              name="tipoUnidad"
+              type="text"
+              list={tipoUnidadListId}
+              maxLength={60}
+              value={tipoUnidad}
+              onChange={(e) => setTipoUnidad(e.target.value)}
+              placeholder={
+                esFlotaCotizacion
+                  ? 'Ej. Camioneta Pickup, SUV, Van'
+                  : 'Ej. Mitsubishi L200, Varias o vacío'
+              }
+            />
+            <datalist id={tipoUnidadListId}>
+              {TIPOS_UNIDAD_SUGERIDOS.map((u) => (
+                <option key={u} value={u} />
+              ))}
+            </datalist>
+          </div>
         </div>
+
+        {showUnidadField ? (
+          <div className="field">
+            <label htmlFor={unidadId}>Unidad / Placa asignada (opcional)</label>
+            <span id={`${unidadId}-hint`} className="field-hint">
+              Si ya sabes qué vehículo atenderá el servicio, elige su placa para mostrarla en la
+              cotización; si aún no está definida, déjalo vacío y Operaciones la asignará después.
+            </span>
+            <select
+              id={unidadId}
+              name="idUnidad"
+              value={idUnidad}
+              onChange={(e) => handleUnidadSelect(e.target.value)}
+              aria-describedby={`${unidadId}-hint`}
+            >
+              <option value="">Sin placa definida aún (se asigna en Operaciones)</option>
+              {unidadesAgrupadas.propias.length > 0 ? (
+                <optgroup label="Flota propia ACTIO">
+                  {unidadesAgrupadas.propias.map((u) => (
+                    <option key={u.idUnidad} value={u.idUnidad}>
+                      {u.placa} · {u.marca} {u.modelo} ({u.tipoUnidad})
+                    </option>
+                  ))}
+                </optgroup>
+              ) : null}
+              {unidadesAgrupadas.terceros.length > 0 ? (
+                <optgroup label="Flota de proveedores">
+                  {unidadesAgrupadas.terceros.map((u) => (
+                    <option key={u.idUnidad} value={u.idUnidad}>
+                      {u.placa} · {u.marca} {u.modelo} ({u.tipoUnidad}
+                      {u.proveedor ? ` · ${u.proveedor.nomProveedor}` : ''})
+                    </option>
+                  ))}
+                </optgroup>
+              ) : null}
+            </select>
+          </div>
+        ) : null}
 
         <div className="field">
           <label htmlFor={descripcionId}>
@@ -441,9 +525,9 @@ export function CotizacionItemFormDialog({
             value={descripcion}
             onChange={(e) => setDescripcion(e.target.value)}
             placeholder={
-              esFlota
+              esFlotaCotizacion
                 ? 'Ej. Alquiler de unidad Toyota Hilux 4x4 — Máquina Seca (5,000 km mensuales)'
-                : 'Ej. Equipo e instalación de radio móvil digital Motorola APX 2500 + antena + bracket'
+                : 'Ej. Equipo e instalación de radio móvil digital Motorola APX 2500 + antena'
             }
             data-error={`${descripcionId}-err`}
           />
@@ -623,42 +707,85 @@ export function CotizacionItemFormDialog({
         </label>
 
         <fieldset className="requirements-fieldset">
-          <legend>Proveedor asignado y costo interno (no visible al cliente)</legend>
-          <div className="form-row-2" style={{ marginTop: '0.45rem' }}>
-            <div className="field">
-              <label htmlFor={proveedorId}>Proveedor preasignado</label>
-              <select
-                id={proveedorId}
-                name="idProveedorAsignado"
-                value={idProveedorAsignado}
-                onChange={(e) => setIdProveedorAsignado(e.target.value)}
-              >
-                <option value="">
-                  {esFlota ? 'Flota propia / Por definir' : 'Ejecución interna / Por definir'}
-                </option>
-                {proveedores
-                  .filter((p) => p.activo)
-                  .map((p) => (
-                    <option key={p.idProveedor} value={p.idProveedor}>
-                      {p.nomProveedor} ({p.docProveedor})
-                    </option>
-                  ))}
-              </select>
+          <legend>Proveedor sugerido y costo interno (no visible al cliente)</legend>
+          <div className="form-grid" style={{ marginTop: '0.45rem' }}>
+            <div className="form-row-2">
+              <div className="field">
+                <label htmlFor={proveedorId}>Proveedor preasignado</label>
+                <select
+                  id={proveedorId}
+                  name="idProveedorAsignado"
+                  value={idProveedorAsignado}
+                  onChange={(e) => {
+                    setIdProveedorAsignado(e.target.value);
+                    setProvCurrencyHint(null);
+                  }}
+                >
+                  <option value="">
+                    {esFlotaCotizacion
+                      ? 'Flota propia / Por definir'
+                      : 'Ejecución interna / Por definir'}
+                  </option>
+                  {proveedores
+                    .filter((p) => p.activo || p.idProveedor === idProveedorAsignado)
+                    .map((p) => (
+                      <option key={p.idProveedor} value={p.idProveedor}>
+                        {p.nomProveedor} ({p.docProveedor})
+                      </option>
+                    ))}
+                </select>
+              </div>
+
+              <div className="field">
+                <label htmlFor={tarifaProvId}>
+                  Costo interno / proveedor ({cotizacion.moneda}, sin IGV)
+                </label>
+                <input
+                  id={tarifaProvId}
+                  name="tarifaProveedorPactada"
+                  type="number"
+                  min={0}
+                  step="0.01"
+                  value={tarifaProveedorPactada}
+                  onChange={(e) => setTarifaProveedorPactada(e.target.value)}
+                  placeholder="Opcional"
+                />
+              </div>
             </div>
 
-            <div className="field">
-              <label htmlFor={tarifaProvId}>Costo interno / proveedor ({cotizacion.moneda}, sin IGV)</label>
-              <input
-                id={tarifaProvId}
-                name="tarifaProveedorPactada"
-                type="number"
-                min={0}
-                step="0.01"
-                value={tarifaProveedorPactada}
-                onChange={(e) => setTarifaProveedorPactada(e.target.value)}
-                placeholder="Opcional"
-              />
-            </div>
+            {idProveedorAsignado && (loadingProvTarifas || provTarifas.length > 0) ? (
+              <div className="field">
+                <label htmlFor={provTarifaSelectId}>
+                  Consultar tarifa de compra del proveedor (opcional)
+                </label>
+                <select
+                  id={provTarifaSelectId}
+                  defaultValue=""
+                  disabled={loadingProvTarifas}
+                  onChange={(e) => handleProvTarifaApply(e.target.value)}
+                >
+                  <option value="">
+                    {loadingProvTarifas
+                      ? 'Cargando tarifas de compra...'
+                      : 'Seleccione una tarifa de compra para prellenar el costo...'}
+                  </option>
+                  {provTarifas.map((ps) => (
+                    <option key={ps.idProveedorServicio} value={ps.idProveedorServicio}>
+                      {ps.descripcionTarifa} ({ps.servicio.nombreServicio}) ·{' '}
+                      {ps.costoReferencial && ps.moneda
+                        ? `${ps.moneda} ${ps.costoReferencial}/${UNIDAD_MEDIDA_LABELS[ps.unidadMedidaEfectiva]}`
+                        : 'A cotizar'}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            ) : null}
+
+            {provCurrencyHint ? (
+              <div className="alert alert--warning" role="status">
+                {provCurrencyHint}
+              </div>
+            ) : null}
           </div>
         </fieldset>
 

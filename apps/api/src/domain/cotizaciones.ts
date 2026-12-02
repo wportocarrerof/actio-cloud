@@ -212,8 +212,8 @@ const optionalNullableModalidadOperativa = z.preprocess(
 
 export const createCotizacionItemSchema = z.object({
   idTarifaServicio: optionalNullableUuid,
-  idTarifaCorrectivo: optionalNullableUuid,
   idServicio: optionalNullableUuid,
+  idUnidad: optionalNullableUuid,
   idProveedorAsignado: optionalNullableUuid,
   orden: positiveIntSchema('El orden', 999).optional(),
   tipoUnidad: optionalNullableText(60),
@@ -237,8 +237,8 @@ export const createCotizacionItemSchema = z.object({
 export const updateCotizacionItemSchema = z
   .object({
     idTarifaServicio: optionalNullableUuid,
-    idTarifaCorrectivo: optionalNullableUuid,
     idServicio: optionalNullableUuid,
+    idUnidad: optionalNullableUuid,
     idProveedorAsignado: optionalNullableUuid,
     orden: positiveIntSchema('El orden', 999).optional(),
     tipoUnidad: optionalNullableText(60),

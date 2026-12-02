@@ -352,6 +352,9 @@ function CotizacionDocumentSheet({
             ) : (
               cotizacion.items.map((item) => {
                 const metaParts = [
+                  item.unidad
+                    ? `Placa: ${item.unidad.placa} (${item.unidad.marca} ${item.unidad.modelo})`
+                    : null,
                   item.tipoUnidad ? `Unidad / Referencia: ${item.tipoUnidad}` : null,
                   item.rutaOSede ? `Sede / Ruta: ${item.rutaOSede}` : null,
                   item.kmLibreIncluido !== null

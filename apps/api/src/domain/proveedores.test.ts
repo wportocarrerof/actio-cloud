@@ -64,19 +64,29 @@ describe('domain/proveedores — validaciones Zod', () => {
     expect(parsed.activo).toBeUndefined();
   });
 
-  it('exige moneda cuando se especifica costoReferencial en proveedor_servicios', () => {
+  it('exige descripcionTarifa y moneda cuando se especifica costoReferencial en proveedor_servicios', () => {
+    const sinDescripcion = createProveedorServicioSchema.safeParse({
+      idServicio: '11111111-1111-4111-8111-111111111111',
+      moneda: 'USD',
+      costoReferencial: 95.5,
+    });
+    expect(sinDescripcion.success).toBe(false);
+
     const sinMoneda = createProveedorServicioSchema.safeParse({
       idServicio: '11111111-1111-4111-8111-111111111111',
+      descripcionTarifa: 'Alquiler diario sedán',
       costoReferencial: 95.5,
     });
     expect(sinMoneda.success).toBe(false);
 
     const conMoneda = createProveedorServicioSchema.parse({
       idServicio: '11111111-1111-4111-8111-111111111111',
+      descripcionTarifa: '  Alquiler diario sedán  ',
       moneda: 'USD',
       costoReferencial: '95.50',
       unidadMedida: 'DIA',
     });
+    expect(conMoneda.descripcionTarifa).toBe('Alquiler diario sedán');
     expect(conMoneda.moneda).toBe('USD');
     expect(conMoneda.costoReferencial).toBe(95.5);
   });

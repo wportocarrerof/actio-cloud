@@ -1587,7 +1587,7 @@ th[aria-sort='descending'] .sort-indicator::after {
 
 .data-table--prov-servicios {
   --label-2: 'Categoría';
-  --label-3: 'Precio unitario';
+  --label-3: 'Costo de compra';
   --label-4: 'Unidad';
   --label-5: 'Observaciones';
   --label-6: 'Estado';
@@ -1610,21 +1610,11 @@ th[aria-sort='descending'] .sort-indicator::after {
 }
 
 .data-table--tarifario-servicios {
-  --label-2: 'Unidad y ruta';
-  --label-3: 'Modalidad';
-  --label-4: 'Tarifa y KM';
-  --label-5: 'Vigencia';
-  --label-6: 'Estado';
-  --label-7: 'Acciones';
-}
-
-.data-table--tarifario-correctivos {
-  --label-2: 'Categoría';
-  --label-3: 'Costo ref.';
-  --label-4: 'Markup';
-  --label-5: 'Precio venta ref.';
-  --label-6: 'Estado';
-  --label-7: 'Acciones';
+  --label-2: 'Categoría / Alcance';
+  --label-3: 'Precio de venta';
+  --label-4: 'Vigencia';
+  --label-5: 'Estado';
+  --label-6: 'Acciones';
 }
 
 .data-table--cotizaciones {

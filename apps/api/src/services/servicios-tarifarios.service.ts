@@ -1,25 +1,24 @@
-import type {
-  CategoriaCorrectivo,
-  ModalidadOperativa,
-  ModalidadServicio,
-  Moneda,
-  ServicioDisponibilidadDto,
-  ServicioDto,
-  TarifarioCorrectivoDto,
-  TarifarioDisponibilidadDto,
-  TarifarioServicioDto,
+import {
+  servicioUsaCamposFlota,
+  type CategoriaServicio,
+  type ModalidadOperativa,
+  type ModalidadServicio,
+  type Moneda,
+  type ServicioDisponibilidadDto,
+  type ServicioDto,
+  type TarifarioDisponibilidadDto,
+  type TarifarioServicioDto,
+  type UnidadMedida,
+  type VinculoUnidad,
 } from '@actio/shared';
 import type { Prisma } from '@prisma/client';
 import {
   calcularEstadoVigenciaTarifa,
-  calcularPrecioReferencialVenta,
   formatDateOnlyIso,
   parseIsoDateUtc,
   type CreateServicioParsed,
-  type CreateTarifarioCorrectivoParsed,
   type CreateTarifarioServicioParsed,
   type UpdateServicioParsed,
-  type UpdateTarifarioCorrectivoParsed,
   type UpdateTarifarioServicioParsed,
 } from '../domain/servicios-tarifarios.js';
 import { AppError } from '../lib/errors.js';
@@ -41,6 +40,11 @@ const TARIFARIO_SERVICIO_INCLUDE = {
       idServicio: true,
       codigo: true,
       nombreServicio: true,
+      categoria: true,
+      unidadMedida: true,
+      vinculoUnidad: true,
+      requiereKm: true,
+      aplicaModalidad: true,
     },
   },
 } as const;
@@ -48,16 +52,29 @@ const TARIFARIO_SERVICIO_INCLUDE = {
 function mapTarifarioServicio(row: {
   idTarifaServicio: string;
   codigo: string;
-  idServicio: string | null;
-  servicio: { idServicio: string; codigo: string; nombreServicio: string } | null;
-  tipoUnidad: string;
-  modalidadServicio: ModalidadServicio;
-  modalidadOperativa: ModalidadOperativa;
+  idServicio: string;
+  servicio: {
+    idServicio: string;
+    codigo: string;
+    nombreServicio: string;
+    categoria: CategoriaServicio;
+    unidadMedida: UnidadMedida;
+    vinculoUnidad: VinculoUnidad;
+    requiereKm: boolean;
+    aplicaModalidad: boolean;
+  };
+  descripcion: string;
   unidadCobro: TarifarioServicioDto['unidadCobro'];
-  ciudadRuta: string;
-  kmIncluido: number | null;
   moneda: Moneda;
   tarifaBase: Prisma.Decimal;
+  monedaCosto: Moneda | null;
+  costoReferencial: Prisma.Decimal | null;
+  margenMarkupPct: Prisma.Decimal | null;
+  tipoUnidad: string | null;
+  modalidadServicio: ModalidadServicio | null;
+  modalidadOperativa: ModalidadOperativa | null;
+  ciudadRuta: string | null;
+  kmIncluido: number | null;
   tarifaKmAdicional: Prisma.Decimal | null;
   vigenteDesde: Date;
   vigenteHasta: Date | null;
@@ -71,14 +88,18 @@ function mapTarifarioServicio(row: {
     codigo: row.codigo,
     idServicio: row.idServicio,
     servicio: row.servicio,
+    descripcion: row.descripcion,
+    unidadCobro: row.unidadCobro,
+    moneda: row.moneda,
+    tarifaBase: row.tarifaBase.toFixed(2),
+    monedaCosto: row.monedaCosto,
+    costoReferencial: row.costoReferencial ? row.costoReferencial.toFixed(2) : null,
+    margenMarkupPct: row.margenMarkupPct ? row.margenMarkupPct.toFixed(2) : null,
     tipoUnidad: row.tipoUnidad,
     modalidadServicio: row.modalidadServicio,
     modalidadOperativa: row.modalidadOperativa,
-    unidadCobro: row.unidadCobro,
     ciudadRuta: row.ciudadRuta,
     kmIncluido: row.kmIncluido,
-    moneda: row.moneda,
-    tarifaBase: row.tarifaBase.toFixed(2),
     tarifaKmAdicional: row.tarifaKmAdicional ? row.tarifaKmAdicional.toFixed(4) : null,
     vigenteDesde: formatDateOnlyIso(row.vigenteDesde) ?? '',
     vigenteHasta: formatDateOnlyIso(row.vigenteHasta),
@@ -90,47 +111,21 @@ function mapTarifarioServicio(row: {
   };
 }
 
-function mapTarifarioCorrectivo(row: {
-  idTarifaCorrectivo: string;
-  codigo: string;
-  categoria: CategoriaCorrectivo;
-  descripcion: string;
-  monedaCosto: Moneda;
-  costoReferencial: Prisma.Decimal;
-  margenMarkupPct: Prisma.Decimal;
-  observaciones: string | null;
-  activo: boolean;
-  creadoEn: Date;
-  actualizadoEn: Date;
-}): TarifarioCorrectivoDto {
-  const costoNum = Number(row.costoReferencial.toString());
-  const markupNum = Number(row.margenMarkupPct.toString());
-  const precioVenta = calcularPrecioReferencialVenta(costoNum, markupNum);
-
-  return {
-    idTarifaCorrectivo: row.idTarifaCorrectivo,
-    codigo: row.codigo,
-    categoria: row.categoria,
-    descripcion: row.descripcion,
-    monedaCosto: row.monedaCosto,
-    costoReferencial: row.costoReferencial.toFixed(2),
-    margenMarkupPct: row.margenMarkupPct.toFixed(2),
-    precioReferencialVenta: precioVenta.toFixed(2),
-    observaciones: row.observaciones,
-    activo: row.activo,
-    creadoEn: row.creadoEn.toISOString(),
-    actualizadoEn: row.actualizadoEn.toISOString(),
-  };
-}
-
-async function ensureServicioExists(idServicio: string): Promise<void> {
+async function getServicioOrThrow(idServicio: string) {
   const existing = await prisma.servicio.findFirst({
     where: { idServicio },
-    select: { idServicio: true },
+    select: {
+      idServicio: true,
+      categoria: true,
+      vinculoUnidad: true,
+      requiereKm: true,
+      aplicaModalidad: true,
+    },
   });
   if (!existing) {
     throw new AppError(404, 'SERVICIO_NOT_FOUND', 'El servicio especificado no existe.');
   }
+  return existing;
 }
 
 async function ensureServicioUniqueness(
@@ -189,29 +184,8 @@ async function ensureTarifarioServicioCodigoUnique(
     throw new AppError(
       409,
       'DUPLICATE_TARIFARIO_SERVICIO',
-      `Ya existe una tarifa de servicio activa con el código ${codigo}.`,
+      `Ya existe una tarifa de venta activa con el código ${codigo}.`,
       { codigo: ['Este código de tarifa ya está registrado.'] },
-    );
-  }
-}
-
-async function ensureTarifarioCorrectivoCodigoUnique(
-  codigo: string,
-  excludeId?: string,
-): Promise<void> {
-  const dup = await prisma.tarifarioCorrectivo.findFirst({
-    where: {
-      codigo: { equals: codigo, mode: 'insensitive' },
-      ...(excludeId ? { idTarifaCorrectivo: { not: excludeId } } : {}),
-    },
-    select: { idTarifaCorrectivo: true },
-  });
-  if (dup) {
-    throw new AppError(
-      409,
-      'DUPLICATE_TARIFARIO_CORRECTIVO',
-      `Ya existe un ítem correctivo activo con el código ${codigo}.`,
-      { codigo: ['Este código de ítem ya está registrado.'] },
     );
   }
 }
@@ -285,7 +259,7 @@ export const serviciosTarifariosService = {
     input: UpdateServicioParsed,
     actorId: string | null,
   ): Promise<ServicioDto> {
-    await ensureServicioExists(idServicio);
+    await getServicioOrThrow(idServicio);
     await ensureServicioUniqueness(
       {
         ...(input.codigo !== undefined ? { codigo: input.codigo } : {}),
@@ -329,17 +303,23 @@ export const serviciosTarifariosService = {
         throw new AppError(404, 'SERVICIO_NOT_FOUND', 'El servicio solicitado no existe.');
       }
 
-      const [proveedoresCount, tarifariosCount, valItemsCount] = await Promise.all([
+      const [proveedoresCount, tarifariosCount, cotItemsCount, valItemsCount] = await Promise.all([
         tx.proveedorServicio.count({ where: { idServicio, eliminadoEn: null } }),
         tx.tarifarioServicio.count({ where: { idServicio, eliminadoEn: null } }),
+        tx.cotizacionItem.count({ where: { idServicio, eliminadoEn: null } }),
         tx.valorizacionItem.count({ where: { idServicio, eliminadoEn: null } }),
       ]);
 
-      if (proveedoresCount > 0 || tarifariosCount > 0 || valItemsCount > 0) {
+      if (
+        proveedoresCount > 0 ||
+        tarifariosCount > 0 ||
+        cotItemsCount > 0 ||
+        valItemsCount > 0
+      ) {
         throw new AppError(
           409,
           'SERVICIO_IN_USE',
-          'No se puede eliminar el servicio porque está vinculado a proveedores, tarifarios o valorizaciones. Desactívelo en su lugar.',
+          'No se puede eliminar el servicio porque está vinculado a proveedores, tarifarios, cotizaciones o valorizaciones. Desactívelo en su lugar.',
         );
       }
 
@@ -351,7 +331,7 @@ export const serviciosTarifariosService = {
   },
 
   // ==========================================================================
-  // Tarifario de Servicios (Precios Comerciales)
+  // Tarifario Único de Venta (tarifario_servicios)
   // ==========================================================================
 
   async checkTarifarioServicioDisponibilidad(params: {
@@ -370,6 +350,8 @@ export const serviciosTarifariosService = {
 
   async listTarifarioServicios(filters: {
     q?: string;
+    categoria?: CategoriaServicio;
+    idServicio?: string;
     modalidadServicio?: ModalidadServicio;
     modalidadOperativa?: ModalidadOperativa;
     moneda?: Moneda;
@@ -382,11 +364,19 @@ export const serviciosTarifariosService = {
       const qEscaped = escapeLikeQuery(filters.q);
       where.OR = [
         { codigo: { contains: qEscaped, mode: 'insensitive' } },
+        { descripcion: { contains: qEscaped, mode: 'insensitive' } },
         { tipoUnidad: { contains: qEscaped, mode: 'insensitive' } },
         { ciudadRuta: { contains: qEscaped, mode: 'insensitive' } },
         { observaciones: { contains: qEscaped, mode: 'insensitive' } },
         { servicio: { nombreServicio: { contains: qEscaped, mode: 'insensitive' } } },
+        { servicio: { codigo: { contains: qEscaped, mode: 'insensitive' } } },
       ];
+    }
+    if (filters.categoria) {
+      where.servicio = { categoria: filters.categoria };
+    }
+    if (filters.idServicio) {
+      where.idServicio = filters.idServicio;
     }
     if (filters.modalidadServicio) {
       where.modalidadServicio = filters.modalidadServicio;
@@ -404,7 +394,7 @@ export const serviciosTarifariosService = {
     const rows = await prisma.tarifarioServicio.findMany({
       where,
       include: TARIFARIO_SERVICIO_INCLUDE,
-      orderBy: [{ activo: 'desc' }, { codigo: 'asc' }],
+      orderBy: [{ activo: 'desc' }, { servicio: { categoria: 'asc' } }, { codigo: 'asc' }],
       take: filters.limit,
       skip: filters.offset,
     });
@@ -417,8 +407,16 @@ export const serviciosTarifariosService = {
     actorId: string | null,
   ): Promise<TarifarioServicioDto> {
     await ensureTarifarioServicioCodigoUnique(input.codigo);
-    if (input.idServicio) {
-      await ensureServicioExists(input.idServicio);
+    const servicio = await getServicioOrThrow(input.idServicio);
+
+    const usaFlota = servicioUsaCamposFlota(servicio);
+    if (usaFlota && (!input.tipoUnidad || input.tipoUnidad.length < 2)) {
+      throw new AppError(
+        400,
+        'VALIDATION_ERROR',
+        'Para servicios de flota debe indicar el tipo de unidad (ej. Camioneta Pickup, SUV, Van).',
+        { tipoUnidad: ['El tipo de unidad es obligatorio para servicios de flota.'] },
+      );
     }
 
     const vigenteDesde = parseIsoDateUtc(input.vigenteDesde);
@@ -430,17 +428,27 @@ export const serviciosTarifariosService = {
     const created = await prisma.tarifarioServicio.create({
       data: {
         codigo: input.codigo,
-        idServicio: input.idServicio ?? null,
-        tipoUnidad: input.tipoUnidad,
-        modalidadServicio: input.modalidadServicio,
-        modalidadOperativa: input.modalidadOperativa,
+        idServicio: input.idServicio,
+        descripcion: input.descripcion,
         unidadCobro: input.unidadCobro,
-        ciudadRuta: input.ciudadRuta,
-        kmIncluido: input.kmIncluido ?? null,
         moneda: input.moneda,
         tarifaBase: input.tarifaBase.toFixed(2),
+        monedaCosto: input.monedaCosto ?? null,
+        costoReferencial:
+          input.costoReferencial !== undefined && input.costoReferencial !== null
+            ? input.costoReferencial.toFixed(2)
+            : null,
+        margenMarkupPct:
+          input.margenMarkupPct !== undefined && input.margenMarkupPct !== null
+            ? input.margenMarkupPct.toFixed(2)
+            : null,
+        tipoUnidad: usaFlota ? (input.tipoUnidad ?? null) : null,
+        modalidadServicio: usaFlota ? (input.modalidadServicio ?? null) : null,
+        modalidadOperativa: usaFlota ? (input.modalidadOperativa ?? null) : null,
+        ciudadRuta: input.ciudadRuta ?? null,
+        kmIncluido: usaFlota ? (input.kmIncluido ?? null) : null,
         tarifaKmAdicional:
-          input.tarifaKmAdicional !== undefined && input.tarifaKmAdicional !== null
+          usaFlota && input.tarifaKmAdicional !== undefined && input.tarifaKmAdicional !== null
             ? input.tarifaKmAdicional.toFixed(4)
             : null,
         vigenteDesde,
@@ -465,6 +473,10 @@ export const serviciosTarifariosService = {
       where: { idTarifaServicio },
       select: {
         idTarifaServicio: true,
+        idServicio: true,
+        tipoUnidad: true,
+        monedaCosto: true,
+        costoReferencial: true,
         vigenteDesde: true,
         vigenteHasta: true,
       },
@@ -473,15 +485,44 @@ export const serviciosTarifariosService = {
       throw new AppError(
         404,
         'TARIFARIO_SERVICIO_NOT_FOUND',
-        'La tarifa de servicio solicitada no existe.',
+        'La tarifa de venta solicitada no existe.',
       );
     }
 
     if (input.codigo !== undefined) {
       await ensureTarifarioServicioCodigoUnique(input.codigo, idTarifaServicio);
     }
-    if (input.idServicio) {
-      await ensureServicioExists(input.idServicio);
+
+    const nextIdServicio = input.idServicio ?? existing.idServicio;
+    const servicio = await getServicioOrThrow(nextIdServicio);
+    const usaFlota = servicioUsaCamposFlota(servicio);
+
+    const nextTipoUnidad = input.tipoUnidad !== undefined ? input.tipoUnidad : existing.tipoUnidad;
+    if (usaFlota && (!nextTipoUnidad || nextTipoUnidad.length < 2)) {
+      throw new AppError(
+        400,
+        'VALIDATION_ERROR',
+        'Para servicios de flota debe indicar el tipo de unidad.',
+        { tipoUnidad: ['El tipo de unidad es obligatorio para servicios de flota.'] },
+      );
+    }
+
+    const nextMonedaCosto =
+      input.monedaCosto !== undefined ? input.monedaCosto : existing.monedaCosto;
+    const nextCostoRef =
+      input.costoReferencial !== undefined
+        ? input.costoReferencial !== null
+          ? input.costoReferencial.toFixed(2)
+          : null
+        : existing.costoReferencial;
+
+    if (nextCostoRef !== null && !nextMonedaCosto) {
+      throw new AppError(
+        400,
+        'VALIDATION_ERROR',
+        'Debe seleccionar la moneda de costo cuando registra un costo referencial.',
+        { monedaCosto: ['Debe seleccionar la moneda de costo.'] },
+      );
     }
 
     const nextVigenteDesde =
@@ -512,24 +553,48 @@ export const serviciosTarifariosService = {
       data: {
         ...(input.codigo !== undefined ? { codigo: input.codigo } : {}),
         ...(input.idServicio !== undefined ? { idServicio: input.idServicio } : {}),
-        ...(input.tipoUnidad !== undefined ? { tipoUnidad: input.tipoUnidad } : {}),
-        ...(input.modalidadServicio !== undefined
-          ? { modalidadServicio: input.modalidadServicio }
-          : {}),
-        ...(input.modalidadOperativa !== undefined
-          ? { modalidadOperativa: input.modalidadOperativa }
-          : {}),
+        ...(input.descripcion !== undefined ? { descripcion: input.descripcion } : {}),
         ...(input.unidadCobro !== undefined ? { unidadCobro: input.unidadCobro } : {}),
-        ...(input.ciudadRuta !== undefined ? { ciudadRuta: input.ciudadRuta } : {}),
-        ...(input.kmIncluido !== undefined ? { kmIncluido: input.kmIncluido } : {}),
         ...(input.moneda !== undefined ? { moneda: input.moneda } : {}),
         ...(input.tarifaBase !== undefined ? { tarifaBase: input.tarifaBase.toFixed(2) } : {}),
-        ...(input.tarifaKmAdicional !== undefined
+        ...(input.monedaCosto !== undefined ? { monedaCosto: input.monedaCosto } : {}),
+        ...(input.costoReferencial !== undefined
           ? {
-              tarifaKmAdicional:
-                input.tarifaKmAdicional !== null ? input.tarifaKmAdicional.toFixed(4) : null,
+              costoReferencial:
+                input.costoReferencial !== null ? input.costoReferencial.toFixed(2) : null,
             }
           : {}),
+        ...(input.margenMarkupPct !== undefined
+          ? {
+              margenMarkupPct:
+                input.margenMarkupPct !== null ? input.margenMarkupPct.toFixed(2) : null,
+            }
+          : {}),
+        ...(usaFlota
+          ? {
+              ...(input.tipoUnidad !== undefined ? { tipoUnidad: input.tipoUnidad } : {}),
+              ...(input.modalidadServicio !== undefined
+                ? { modalidadServicio: input.modalidadServicio }
+                : {}),
+              ...(input.modalidadOperativa !== undefined
+                ? { modalidadOperativa: input.modalidadOperativa }
+                : {}),
+              ...(input.kmIncluido !== undefined ? { kmIncluido: input.kmIncluido } : {}),
+              ...(input.tarifaKmAdicional !== undefined
+                ? {
+                    tarifaKmAdicional:
+                      input.tarifaKmAdicional !== null ? input.tarifaKmAdicional.toFixed(4) : null,
+                  }
+                : {}),
+            }
+          : {
+              tipoUnidad: null,
+              modalidadServicio: null,
+              modalidadOperativa: null,
+              kmIncluido: null,
+              tarifaKmAdicional: null,
+            }),
+        ...(input.ciudadRuta !== undefined ? { ciudadRuta: input.ciudadRuta } : {}),
         ...(input.vigenteDesde !== undefined ? { vigenteDesde: nextVigenteDesde } : {}),
         ...(input.vigenteHasta !== undefined ? { vigenteHasta: nextVigenteHasta } : {}),
         ...(input.observaciones !== undefined ? { observaciones: input.observaciones } : {}),
@@ -554,171 +619,24 @@ export const serviciosTarifariosService = {
         throw new AppError(
           404,
           'TARIFARIO_SERVICIO_NOT_FOUND',
-          'La tarifa de servicio solicitada no existe.',
+          'La tarifa de venta solicitada no existe.',
         );
       }
 
-      const itemsCount = await tx.valorizacionItem.count({
-        where: { idTarifaServicio, eliminadoEn: null },
-      });
-      if (itemsCount > 0) {
+      const [valItemsCount, cotItemsCount] = await Promise.all([
+        tx.valorizacionItem.count({ where: { idTarifaServicio, eliminadoEn: null } }),
+        tx.cotizacionItem.count({ where: { idTarifaServicio, eliminadoEn: null } }),
+      ]);
+      if (valItemsCount > 0 || cotItemsCount > 0) {
         throw new AppError(
           409,
           'TARIFARIO_SERVICIO_IN_USE',
-          'No se puede eliminar la tarifa porque está referenciada en valorizaciones. Desactívela en su lugar.',
+          'No se puede eliminar la tarifa porque está referenciada en cotizaciones o valorizaciones. Desactívela en su lugar.',
         );
       }
 
       await tx.tarifarioServicio.update({
         where: { idTarifaServicio },
-        data: buildSoftDeleteData(actorId, true),
-      });
-    });
-  },
-
-  // ==========================================================================
-  // Tarifario de Implementos y Correctivos
-  // ==========================================================================
-
-  async checkTarifarioCorrectivoDisponibilidad(params: {
-    codigo: string;
-    excludeId?: string;
-  }): Promise<TarifarioDisponibilidadDto> {
-    const dup = await prisma.tarifarioCorrectivo.findFirst({
-      where: {
-        codigo: { equals: params.codigo, mode: 'insensitive' },
-        ...(params.excludeId ? { idTarifaCorrectivo: { not: params.excludeId } } : {}),
-      },
-      select: { idTarifaCorrectivo: true },
-    });
-    return { codigoDisponible: dup === null };
-  },
-
-  async listTarifarioCorrectivos(filters: {
-    q?: string;
-    categoria?: CategoriaCorrectivo;
-    monedaCosto?: Moneda;
-    activo?: boolean;
-    limit: number;
-    offset: number;
-  }): Promise<TarifarioCorrectivoDto[]> {
-    const where: Prisma.TarifarioCorrectivoWhereInput = {};
-    if (filters.q) {
-      const qEscaped = escapeLikeQuery(filters.q);
-      where.OR = [
-        { codigo: { contains: qEscaped, mode: 'insensitive' } },
-        { descripcion: { contains: qEscaped, mode: 'insensitive' } },
-        { observaciones: { contains: qEscaped, mode: 'insensitive' } },
-      ];
-    }
-    if (filters.categoria) {
-      where.categoria = filters.categoria;
-    }
-    if (filters.monedaCosto) {
-      where.monedaCosto = filters.monedaCosto;
-    }
-    if (filters.activo !== undefined) {
-      where.activo = filters.activo;
-    }
-
-    const rows = await prisma.tarifarioCorrectivo.findMany({
-      where,
-      orderBy: [{ activo: 'desc' }, { categoria: 'asc' }, { codigo: 'asc' }],
-      take: filters.limit,
-      skip: filters.offset,
-    });
-
-    return rows.map(mapTarifarioCorrectivo);
-  },
-
-  async createTarifarioCorrectivo(
-    input: CreateTarifarioCorrectivoParsed,
-    actorId: string | null,
-  ): Promise<TarifarioCorrectivoDto> {
-    await ensureTarifarioCorrectivoCodigoUnique(input.codigo);
-
-    const created = await prisma.tarifarioCorrectivo.create({
-      data: {
-        codigo: input.codigo,
-        categoria: input.categoria,
-        descripcion: input.descripcion,
-        monedaCosto: input.monedaCosto,
-        costoReferencial: input.costoReferencial.toFixed(2),
-        margenMarkupPct: input.margenMarkupPct.toFixed(2),
-        observaciones: input.observaciones ?? null,
-        activo: input.activo,
-        idCreadoPor: actorId,
-        idActualizadoPor: actorId,
-      },
-    });
-
-    return mapTarifarioCorrectivo(created);
-  },
-
-  async updateTarifarioCorrectivo(
-    idTarifaCorrectivo: string,
-    input: UpdateTarifarioCorrectivoParsed,
-    actorId: string | null,
-  ): Promise<TarifarioCorrectivoDto> {
-    const existing = await prisma.tarifarioCorrectivo.findFirst({
-      where: { idTarifaCorrectivo },
-      select: { idTarifaCorrectivo: true },
-    });
-    if (!existing) {
-      throw new AppError(
-        404,
-        'TARIFARIO_CORRECTIVO_NOT_FOUND',
-        'El ítem de tarifario correctivo solicitado no existe.',
-      );
-    }
-
-    if (input.codigo !== undefined) {
-      await ensureTarifarioCorrectivoCodigoUnique(input.codigo, idTarifaCorrectivo);
-    }
-
-    const updated = await prisma.tarifarioCorrectivo.update({
-      where: { idTarifaCorrectivo, eliminadoEn: null },
-      data: {
-        ...(input.codigo !== undefined ? { codigo: input.codigo } : {}),
-        ...(input.categoria !== undefined ? { categoria: input.categoria } : {}),
-        ...(input.descripcion !== undefined ? { descripcion: input.descripcion } : {}),
-        ...(input.monedaCosto !== undefined ? { monedaCosto: input.monedaCosto } : {}),
-        ...(input.costoReferencial !== undefined
-          ? { costoReferencial: input.costoReferencial.toFixed(2) }
-          : {}),
-        ...(input.margenMarkupPct !== undefined
-          ? { margenMarkupPct: input.margenMarkupPct.toFixed(2) }
-          : {}),
-        ...(input.observaciones !== undefined ? { observaciones: input.observaciones } : {}),
-        ...(input.activo !== undefined ? { activo: input.activo } : {}),
-        idActualizadoPor: actorId,
-      },
-    });
-
-    return mapTarifarioCorrectivo(updated);
-  },
-
-  async deleteTarifarioCorrectivo(
-    idTarifaCorrectivo: string,
-    actorId: string | null,
-  ): Promise<void> {
-    await rawPrisma.$transaction(async (tx) => {
-      const locked = await tx.$queryRaw<Array<{ id_tarifa_correctivo: string }>>`
-        SELECT id_tarifa_correctivo
-        FROM public.tarifario_correctivos
-        WHERE id_tarifa_correctivo = ${idTarifaCorrectivo}::uuid AND eliminado_en IS NULL
-        FOR UPDATE
-      `;
-      if (locked.length === 0) {
-        throw new AppError(
-          404,
-          'TARIFARIO_CORRECTIVO_NOT_FOUND',
-          'El ítem de tarifario correctivo solicitado no existe.',
-        );
-      }
-
-      await tx.tarifarioCorrectivo.update({
-        where: { idTarifaCorrectivo },
         data: buildSoftDeleteData(actorId, true),
       });
     });

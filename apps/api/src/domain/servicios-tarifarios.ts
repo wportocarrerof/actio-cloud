@@ -1,5 +1,4 @@
 import {
-  CATEGORIAS_CORRECTIVO,
   CATEGORIAS_SERVICIO,
   MODALIDADES_OPERATIVA,
   MODALIDADES_SERVICIO,
@@ -49,11 +48,41 @@ const optionalNullableUuid = z.preprocess(
   z.string().uuid('Debe ser un UUID válido.').nullable().optional(),
 );
 
+const optionalNullableMoneda = z.preprocess(
+  (val) => {
+    if (val === undefined) return undefined;
+    if (val === null || val === '') return null;
+    return val;
+  },
+  z.enum(MONEDAS).nullable().optional(),
+);
+
+const optionalNullableModalidadServicio = z.preprocess(
+  (val) => {
+    if (val === undefined) return undefined;
+    if (val === null || val === '') return null;
+    return val;
+  },
+  z.enum(MODALIDADES_SERVICIO).nullable().optional(),
+);
+
+const optionalNullableModalidadOperativa = z.preprocess(
+  (val) => {
+    if (val === undefined) return undefined;
+    if (val === null || val === '') return null;
+    return val;
+  },
+  z.enum(MODALIDADES_OPERATIVA).nullable().optional(),
+);
+
 const requiredIsoDate = (fieldLabel: string) =>
   z
     .string()
     .trim()
-    .refine((s) => parseIsoDateUtc(s) !== null, `${fieldLabel} debe tener formato YYYY-MM-DD válido.`);
+    .refine(
+      (s) => parseIsoDateUtc(s) !== null,
+      `${fieldLabel} debe tener formato YYYY-MM-DD válido.`,
+    );
 
 const optionalNullableIsoDate = (fieldLabel: string) =>
   z.preprocess(
@@ -68,7 +97,10 @@ const optionalNullableIsoDate = (fieldLabel: string) =>
     },
     z
       .string()
-      .refine((s) => parseIsoDateUtc(s) !== null, `${fieldLabel} debe tener formato YYYY-MM-DD válido.`)
+      .refine(
+        (s) => parseIsoDateUtc(s) !== null,
+        `${fieldLabel} debe tener formato YYYY-MM-DD válido.`,
+      )
       .nullable()
       .optional(),
   );
@@ -115,6 +147,22 @@ function optionalNullableMoneySchema(fieldLabel: string, maxDecimals = 4) {
       .optional(),
   );
 }
+
+const optionalNullableMarkupPct = z.preprocess(
+  (val) => {
+    if (val === undefined) return undefined;
+    if (val === null || val === '') return null;
+    if (typeof val === 'string') return Number(val.trim());
+    return val;
+  },
+  z
+    .number({ message: 'El margen (%) debe ser un número válido.' })
+    .finite('El margen (%) debe ser un número finito.')
+    .min(0, 'El margen (%) no puede ser negativo.')
+    .max(1000, 'El margen (%) no puede superar 1000%.')
+    .nullable()
+    .optional(),
+);
 
 const optionalNullableIntNonNegative = z.preprocess(
   (val) => {
@@ -235,7 +283,7 @@ export const updateServicioSchema = createServicioSchema
   });
 
 // ============================================================================
-// Schemas de Tarifario de Servicios
+// Schemas de Tarifario Único de Venta (tarifario_servicios)
 // ============================================================================
 
 export const tarifarioDisponibilidadQuerySchema = z.object({
@@ -261,6 +309,12 @@ export const listTarifarioServiciosQuerySchema = z.object({
     .max(120)
     .optional()
     .transform((v) => (v && v.length > 0 ? v : undefined)),
+  categoria: z
+    .enum(['all', ...CATEGORIAS_SERVICIO])
+    .optional()
+    .default('all')
+    .transform((v) => (v === 'all' ? undefined : v)),
+  idServicio: optionalNullableUuid.transform((v) => v ?? undefined),
   modalidadServicio: z
     .enum(['all', ...MODALIDADES_SERVICIO])
     .optional()
@@ -297,23 +351,23 @@ const baseTarifarioServicioSchema = z.object({
       (v) => CODIGO_MAESTRO_REGEX.test(v),
       'El código de tarifa debe tener entre 2 y 30 caracteres (letras, números y guion).',
     ),
-  idServicio: optionalNullableUuid,
-  tipoUnidad: z
+  idServicio: z.string().uuid('Debe seleccionar un servicio válido del catálogo.'),
+  descripcion: z
     .string()
     .trim()
-    .min(2, 'El tipo de unidad es obligatorio.')
-    .max(50, 'Máximo 50 caracteres.'),
-  modalidadServicio: z.enum(MODALIDADES_SERVICIO),
-  modalidadOperativa: z.enum(MODALIDADES_OPERATIVA),
+    .min(2, 'La descripción comercial de la tarifa es obligatoria.')
+    .max(200, 'Máximo 200 caracteres.'),
   unidadCobro: z.enum(UNIDADES_COBRO_TARIFA),
-  ciudadRuta: z
-    .string()
-    .trim()
-    .min(2, 'La ciudad o ruta es obligatoria.')
-    .max(120, 'Máximo 120 caracteres.'),
-  kmIncluido: optionalNullableIntNonNegative,
   moneda: z.enum(MONEDAS).default('PEN'),
-  tarifaBase: moneySchema('La tarifa base', 2),
+  tarifaBase: moneySchema('El precio de venta', 2),
+  monedaCosto: optionalNullableMoneda,
+  costoReferencial: optionalNullableMoneySchema('El costo referencial', 2),
+  margenMarkupPct: optionalNullableMarkupPct,
+  tipoUnidad: optionalNullableText(50),
+  modalidadServicio: optionalNullableModalidadServicio,
+  modalidadOperativa: optionalNullableModalidadOperativa,
+  ciudadRuta: optionalNullableText(120),
+  kmIncluido: optionalNullableIntNonNegative,
   tarifaKmAdicional: optionalNullableMoneySchema('La tarifa por KM adicional', 4),
   vigenteDesde: requiredIsoDate('La fecha de inicio de vigencia'),
   vigenteHasta: optionalNullableIsoDate('La fecha de fin de vigencia'),
@@ -328,6 +382,17 @@ export const createTarifarioServicioSchema = baseTarifarioServicioSchema.superRe
         code: z.ZodIssueCode.custom,
         path: ['vigenteHasta'],
         message: 'La fecha fin de vigencia no puede ser anterior a la fecha de inicio.',
+      });
+    }
+    if (
+      data.costoReferencial !== undefined &&
+      data.costoReferencial !== null &&
+      !data.monedaCosto
+    ) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ['monedaCosto'],
+        message: 'Debe seleccionar la moneda de costo cuando registra un costo referencial.',
       });
     }
   },
@@ -346,79 +411,20 @@ export const updateTarifarioServicioSchema = baseTarifarioServicioSchema
         message: 'La fecha fin de vigencia no puede ser anterior a la fecha de inicio.',
       });
     }
-  });
-
-// ============================================================================
-// Schemas de Tarifario de Implementos y Correctivos
-// ============================================================================
-
-export const listTarifarioCorrectivosQuerySchema = z.object({
-  q: z
-    .string()
-    .trim()
-    .max(120)
-    .optional()
-    .transform((v) => (v && v.length > 0 ? v : undefined)),
-  categoria: z
-    .enum(['all', ...CATEGORIAS_CORRECTIVO])
-    .optional()
-    .default('all')
-    .transform((v) => (v === 'all' ? undefined : v)),
-  monedaCosto: z
-    .enum(['all', ...MONEDAS])
-    .optional()
-    .default('all')
-    .transform((v) => (v === 'all' ? undefined : v)),
-  activo: z
-    .enum(['true', 'false', 'all'])
-    .optional()
-    .default('all')
-    .transform((v) => {
-      if (v === 'true') return true;
-      if (v === 'false') return false;
-      return undefined;
-    }),
-  limit: z.coerce.number().int().min(1).max(100).optional().default(50),
-  offset: z.coerce.number().int().min(0).optional().default(0),
-});
-
-export const createTarifarioCorrectivoSchema = z.object({
-  codigo: z
-    .string()
-    .transform(normalizeCodigoMaestro)
-    .refine(
-      (v) => CODIGO_MAESTRO_REGEX.test(v),
-      'El código debe tener entre 2 y 30 caracteres (letras, números y guion).',
-    ),
-  categoria: z.enum(CATEGORIAS_CORRECTIVO),
-  descripcion: z
-    .string()
-    .trim()
-    .min(2, 'La descripción es obligatoria.')
-    .max(200, 'Máximo 200 caracteres.'),
-  monedaCosto: z.enum(MONEDAS).default('PEN'),
-  costoReferencial: moneySchema('El costo referencial', 2),
-  margenMarkupPct: z.preprocess(
-    (val) => (typeof val === 'string' && val.trim() !== '' ? Number(val.trim()) : val),
-    z
-      .number({ message: 'El margen (%) debe ser un número válido.' })
-      .finite('El margen (%) debe ser un número finito.')
-      .min(0, 'El margen (%) no puede ser negativo.')
-      .max(1000, 'El margen (%) no puede superar 1000%.'),
-  ),
-  observaciones: optionalNullableText(500),
-  activo: z.boolean().optional().default(true),
-});
-
-export const updateTarifarioCorrectivoSchema = createTarifarioCorrectivoSchema
-  .partial()
-  .refine((obj) => Object.keys(obj).length > 0, {
-    message: 'Debe enviar al menos un campo para actualizar.',
+    if (
+      data.costoReferencial !== undefined &&
+      data.costoReferencial !== null &&
+      data.monedaCosto === null
+    ) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ['monedaCosto'],
+        message: 'Debe seleccionar la moneda de costo cuando registra un costo referencial.',
+      });
+    }
   });
 
 export type CreateServicioParsed = z.infer<typeof createServicioSchema>;
 export type UpdateServicioParsed = z.infer<typeof updateServicioSchema>;
 export type CreateTarifarioServicioParsed = z.infer<typeof createTarifarioServicioSchema>;
 export type UpdateTarifarioServicioParsed = z.infer<typeof updateTarifarioServicioSchema>;
-export type CreateTarifarioCorrectivoParsed = z.infer<typeof createTarifarioCorrectivoSchema>;
-export type UpdateTarifarioCorrectivoParsed = z.infer<typeof updateTarifarioCorrectivoSchema>;

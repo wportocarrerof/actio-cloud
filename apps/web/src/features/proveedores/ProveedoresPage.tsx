@@ -283,10 +283,10 @@ export function ProveedoresPage({ onOpenUnidad }: ProveedoresPageProps) {
         editingServicio.idProveedorServicio,
         data as UpdateProveedorServicioInput,
       );
-      showToast('Servicio del proveedor actualizado.');
+      showToast('Tarifa de compra del proveedor actualizada.');
     } else {
       await api.createProveedorServicio(detalle.idProveedor, data as CreateProveedorServicioInput);
-      showToast('Servicio asignado al proveedor.');
+      showToast('Tarifa de compra registrada para el proveedor.');
     }
     listDirtyRef.current = true;
     await loadDetalle(detalle.idProveedor);
@@ -319,7 +319,7 @@ export function ProveedoresPage({ onOpenUnidad }: ProveedoresPageProps) {
           listDirtyRef.current = true;
           await loadDetalle(detalle.idProveedor);
         }
-        showToast('Servicio retirado del portafolio del proveedor.');
+        showToast('Tarifa de compra retirada del proveedor.');
       }
     } catch (error) {
       if (error instanceof ApiClientError) {
@@ -347,15 +347,10 @@ export function ProveedoresPage({ onOpenUnidad }: ProveedoresPageProps) {
       };
     }
     return {
-      title: 'Quitar servicio del proveedor',
-      message: `¿Confirma retirar "${deleteTarget.item.servicio.nombreServicio}" del portafolio de este proveedor?`,
+      title: 'Quitar tarifa de compra',
+      message: `¿Confirma retirar "${deleteTarget.item.descripcionTarifa}" (${deleteTarget.item.servicio.nombreServicio}) de este proveedor?`,
     };
   }, [deleteTarget]);
-
-  const assignedServicioIds = useMemo(
-    () => (detalle ? detalle.servicios.map((s) => s.idServicio) : []),
-    [detalle],
-  );
 
   return (
     <div className="page-stack">
@@ -453,7 +448,6 @@ export function ProveedoresPage({ onOpenUnidad }: ProveedoresPageProps) {
         open={servicioModalOpen}
         proveedorNombre={detalle?.nomProveedor ?? ''}
         catalogoServicios={catalogoServicios}
-        assignedServicioIds={assignedServicioIds}
         proveedorServicio={editingServicio}
         onClose={() => setServicioModalOpen(false)}
         onSubmit={handleSaveServicio}

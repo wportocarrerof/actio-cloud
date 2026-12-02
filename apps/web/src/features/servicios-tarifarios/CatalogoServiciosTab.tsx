@@ -23,6 +23,8 @@ interface CatalogoServiciosTabProps {
   onSearchChange: (value: string) => void;
   onCategoriaFiltroChange: (value: CategoriaServicioFiltro) => void;
   onActivoFiltroChange: (value: EstadoActivoFiltro) => void;
+  onViewTarifas: (servicio: ServicioDto) => void;
+  onCreateTarifa: (servicio: ServicioDto) => void;
   onEdit: (servicio: ServicioDto) => void;
   onToggleActivo: (servicio: ServicioDto) => void;
   onDelete: (servicio: ServicioDto) => void;
@@ -47,6 +49,8 @@ export function CatalogoServiciosTab({
   onSearchChange,
   onCategoriaFiltroChange,
   onActivoFiltroChange,
+  onViewTarifas,
+  onCreateTarifa,
   onEdit,
   onToggleActivo,
   onDelete,
@@ -256,9 +260,21 @@ export function CatalogoServiciosTab({
                     </div>
                   </td>
                   <td>
-                    <span className="metric-pill">
-                      {srv.totalProveedores ?? 0} prov. · {srv.totalTarifas ?? 0} tarifas
-                    </span>
+                    <div className="contact-lines">
+                      <button
+                        type="button"
+                        className="breadcrumb-link"
+                        onClick={() => onViewTarifas(srv)}
+                        title="Ver tarifas de venta de este servicio"
+                      >
+                        {srv.totalTarifas ?? 0}{' '}
+                        {(srv.totalTarifas ?? 0) === 1 ? 'tarifa venta' : 'tarifas venta'}
+                      </button>
+                      <span className="cell-sub">
+                        {srv.totalProveedores ?? 0}{' '}
+                        {(srv.totalProveedores ?? 0) === 1 ? 'costo prov.' : 'costos prov.'}
+                      </span>
+                    </div>
                   </td>
                   <td>
                     <span
@@ -269,6 +285,13 @@ export function CatalogoServiciosTab({
                   </td>
                   <td>
                     <div className="row-actions">
+                      <button
+                        type="button"
+                        className="btn btn--secondary btn--xs"
+                        onClick={() => onCreateTarifa(srv)}
+                      >
+                        + Tarifa
+                      </button>
                       <button
                         type="button"
                         className="btn btn--ghost btn--xs"

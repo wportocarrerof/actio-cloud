@@ -26,6 +26,7 @@ describe('Rutas Módulo 2 — Gestión de Cotizaciones (integración HTTP + Post
   let operacionId = '';
   let proveedorId = '';
   let tarifaId = '';
+  let unidadId = '';
 
   beforeAll(async () => {
     const cliente = await prisma.cliente.findFirst({
@@ -37,8 +38,9 @@ describe('Rutas Módulo 2 — Gestión de Cotizaciones (integración HTTP + Post
       where: { moneda: 'USD' },
       select: { idTarifaServicio: true },
     });
+    const unidad = await prisma.unidad.findFirst({ select: { idUnidad: true } });
 
-    if (!cliente || !cliente.operaciones[0] || !proveedor || !tarifa) {
+    if (!cliente || !cliente.operaciones[0] || !proveedor || !tarifa || !unidad) {
       throw new Error('Faltan datos semilla de Módulo 1 en actio_dev para ejecutar las pruebas.');
     }
 
@@ -46,6 +48,7 @@ describe('Rutas Módulo 2 — Gestión de Cotizaciones (integración HTTP + Post
     operacionId = cliente.operaciones[0].idOperacion;
     proveedorId = proveedor.idProveedor;
     tarifaId = tarifa.idTarifaServicio;
+    unidadId = unidad.idUnidad;
   });
 
   afterAll(async () => {
@@ -122,12 +125,13 @@ describe('Rutas Módulo 2 — Gestión de Cotizaciones (integración HTTP + Post
       expect(sendEmptyRes.statusCode).toBe(400);
       expect(sendEmptyRes.json<ApiErrorResponse>().code).toBe('COTIZACION_SIN_ITEMS');
 
-      // 4. Agregar ítem referenciando tarifario y proveedor -> recalcula totales e IGV 18%
+      // 4. Agregar ítem referenciando tarifario, placa opcional y proveedor -> recalcula totales e IGV 18%
       const addItemRes = await app.inject({
         method: 'POST',
         url: `/api/cotizaciones/${created.idCotizacion}/items`,
         payload: {
           idTarifaServicio: tarifaId,
+          idUnidad: unidadId,
           idProveedorAsignado: proveedorId,
           tipoUnidad: 'Camioneta Pickup',
           descripcion: 'Pickup 4x4 prueba integración',
@@ -144,6 +148,8 @@ describe('Rutas Módulo 2 — Gestión de Cotizaciones (integración HTTP + Post
       expect(addItemRes.statusCode).toBe(201);
       const withItem = addItemRes.json<CotizacionDetalleDto>();
       expect(withItem.items).toHaveLength(1);
+      expect(withItem.items[0]?.idUnidad).toBe(unidadId);
+      expect(withItem.items[0]?.unidad?.placa).toBeTruthy();
       expect(withItem.subtotalEstimado).toBe('4000.00');
       expect(withItem.igvEstimado).toBe('720.00');
       expect(withItem.totalEstimado).toBe('4720.00');

@@ -196,6 +196,11 @@ const optionalNullableUnidadMedida = z.preprocess(
 export const createProveedorServicioSchema = z
   .object({
     idServicio: z.string().uuid('Debe seleccionar un servicio válido.'),
+    descripcionTarifa: z
+      .string()
+      .trim()
+      .min(2, 'Ingrese una descripción clara de la tarifa de compra (mín. 2 caracteres).')
+      .max(200, 'Máximo 200 caracteres.'),
     moneda: optionalNullableMoneda,
     costoReferencial: optionalNullableCosto,
     unidadMedida: optionalNullableUnidadMedida,
@@ -211,13 +216,19 @@ export const createProveedorServicioSchema = z
       ctx.addIssue({
         code: z.ZodIssueCode.custom,
         path: ['moneda'],
-        message: 'Debe seleccionar la moneda cuando ingresa un costo referencial.',
+        message: 'Debe seleccionar la moneda cuando ingresa un costo de compra.',
       });
     }
   });
 
 export const updateProveedorServicioSchema = z
   .object({
+    descripcionTarifa: z
+      .string()
+      .trim()
+      .min(2, 'Ingrese una descripción clara de la tarifa de compra (mín. 2 caracteres).')
+      .max(200, 'Máximo 200 caracteres.')
+      .optional(),
     moneda: optionalNullableMoneda,
     costoReferencial: optionalNullableCosto,
     unidadMedida: optionalNullableUnidadMedida,
@@ -236,7 +247,7 @@ export const updateProveedorServicioSchema = z
       ctx.addIssue({
         code: z.ZodIssueCode.custom,
         path: ['moneda'],
-        message: 'Debe seleccionar la moneda cuando ingresa un costo referencial.',
+        message: 'Debe seleccionar la moneda cuando ingresa un costo de compra.',
       });
     }
   });

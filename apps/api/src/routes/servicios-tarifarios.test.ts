@@ -2,7 +2,6 @@ import type {
   ApiErrorResponse,
   ServicioDisponibilidadDto,
   ServicioDto,
-  TarifarioCorrectivoDto,
   TarifarioDisponibilidadDto,
   TarifarioServicioDto,
 } from '@actio/shared';
@@ -23,8 +22,8 @@ const testEnv: Env = {
 };
 
 const SERVICIO_ID = '88888888-8888-4888-8888-888888888888';
+const SERVICIO_ALIM_ID = '77777777-7777-4777-8777-777777777777';
 const TARIFA_SERVICIO_ID = '99999999-9999-4999-8999-999999999999';
-const TARIFA_CORRECTIVO_ID = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
 
 const mockServicio: ServicioDto = {
   idServicio: SERVICIO_ID,
@@ -50,15 +49,24 @@ const mockTarifaServicio: TarifarioServicioDto = {
     idServicio: SERVICIO_ID,
     codigo: 'ALQ-REG',
     nombreServicio: 'Alquiler Unidad Regular',
+    categoria: 'FLOTA',
+    unidadMedida: 'MES',
+    vinculoUnidad: 'OBLIGATORIA',
+    requiereKm: true,
+    aplicaModalidad: true,
   },
+  descripcion: 'Camioneta Pickup 4x4 — Máquina Seca (Arequipa)',
+  unidadCobro: 'MENSUAL',
+  moneda: 'USD',
+  tarifaBase: '2200.00',
+  monedaCosto: null,
+  costoReferencial: null,
+  margenMarkupPct: null,
   tipoUnidad: 'Camioneta Pickup',
   modalidadServicio: 'REGULAR',
   modalidadOperativa: 'MAQUINA_SECA',
-  unidadCobro: 'MENSUAL',
   ciudadRuta: 'Arequipa Metropolitana',
   kmIncluido: 4500,
-  moneda: 'USD',
-  tarifaBase: '2200.00',
   tarifaKmAdicional: '0.4500',
   vigenteDesde: '2026-01-01',
   vigenteHasta: null,
@@ -69,22 +77,43 @@ const mockTarifaServicio: TarifarioServicioDto = {
   actualizadoEn: '2026-11-30T10:00:00.000Z',
 };
 
-const mockTarifaCorrectivo: TarifarioCorrectivoDto = {
-  idTarifaCorrectivo: TARIFA_CORRECTIVO_ID,
+const mockTarifaNoFlota: TarifarioServicioDto = {
+  idTarifaServicio: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
   codigo: 'IMP-BOT-01',
-  categoria: 'IMPLEMENTO',
+  idServicio: SERVICIO_ALIM_ID,
+  servicio: {
+    idServicio: SERVICIO_ALIM_ID,
+    codigo: 'IMPL',
+    nombreServicio: 'Implementos y Equipamiento',
+    categoria: 'ADICIONAL',
+    unidadMedida: 'UNIDAD',
+    vinculoUnidad: 'OPCIONAL',
+    requiereKm: false,
+    aplicaModalidad: false,
+  },
   descripcion: 'Botiquín de primeros auxilios normado MTC',
+  unidadCobro: 'UNIDAD',
+  moneda: 'PEN',
+  tarifaBase: '81.25',
   monedaCosto: 'PEN',
   costoReferencial: '65.00',
   margenMarkupPct: '125.00',
-  precioReferencialVenta: '81.25',
+  tipoUnidad: null,
+  modalidadServicio: null,
+  modalidadOperativa: null,
+  ciudadRuta: null,
+  kmIncluido: null,
+  tarifaKmAdicional: null,
+  vigenteDesde: '2026-01-01',
+  vigenteHasta: null,
   observaciones: null,
   activo: true,
+  estadoVigencia: 'VIGENTE',
   creadoEn: '2026-11-30T10:00:00.000Z',
   actualizadoEn: '2026-11-30T10:00:00.000Z',
 };
 
-describe('Rutas Submódulo 1.4 — Servicios y Tarifarios', () => {
+describe('Rutas Submódulo 1.4 — Servicios y Tarifario Único de Venta', () => {
   afterEach(() => {
     vi.restoreAllMocks();
   });
@@ -157,7 +186,7 @@ describe('Rutas Submódulo 1.4 — Servicios y Tarifarios', () => {
     expect(res.json<ApiErrorResponse>().code).toBe('SERVICIO_IN_USE');
   });
 
-  it('GET /api/tarifarios/servicios aplica filtros y retorna tarifas', async () => {
+  it('GET /api/tarifarios/servicios aplica filtros (incluyendo categoría) y retorna tarifas', async () => {
     const spy = vi
       .spyOn(serviciosTarifariosService, 'listTarifarioServicios')
       .mockResolvedValue([mockTarifaServicio]);
@@ -165,14 +194,16 @@ describe('Rutas Submódulo 1.4 — Servicios y Tarifarios', () => {
 
     const res = await app.inject({
       method: 'GET',
-      url: '/api/tarifarios/servicios?q=Arequipa&modalidadServicio=REGULAR&moneda=USD&activo=true',
+      url: '/api/tarifarios/servicios?q=Arequipa&categoria=FLOTA&moneda=USD&activo=true',
     });
     await app.close();
 
     expect(res.statusCode).toBe(200);
     expect(spy).toHaveBeenCalledWith({
       q: 'Arequipa',
-      modalidadServicio: 'REGULAR',
+      categoria: 'FLOTA',
+      idServicio: undefined,
+      modalidadServicio: undefined,
       modalidadOperativa: undefined,
       moneda: 'USD',
       activo: true,
@@ -199,6 +230,36 @@ describe('Rutas Submódulo 1.4 — Servicios y Tarifarios', () => {
     expect(res.json<TarifarioDisponibilidadDto>().codigoDisponible).toBe(true);
   });
 
+  it('POST /api/tarifarios/servicios permite crear tarifa no-flota (implemento/comida) sin campos de vehículo', async () => {
+    const spy = vi
+      .spyOn(serviciosTarifariosService, 'createTarifarioServicio')
+      .mockResolvedValue(mockTarifaNoFlota);
+    const app = await createTestApp();
+
+    const res = await app.inject({
+      method: 'POST',
+      url: '/api/tarifarios/servicios',
+      payload: {
+        codigo: 'imp bot 01',
+        idServicio: SERVICIO_ALIM_ID,
+        descripcion: 'Botiquín de primeros auxilios normado MTC',
+        unidadCobro: 'UNIDAD',
+        moneda: 'PEN',
+        tarifaBase: 81.25,
+        monedaCosto: 'PEN',
+        costoReferencial: 65,
+        margenMarkupPct: 125,
+        vigenteDesde: '2026-01-01',
+      },
+    });
+    await app.close();
+
+    expect(res.statusCode).toBe(201);
+    expect(spy).toHaveBeenCalledTimes(1);
+    expect(res.json<TarifarioServicioDto>().tipoUnidad).toBeNull();
+    expect(res.json<TarifarioServicioDto>().tarifaBase).toBe('81.25');
+  });
+
   it('POST /api/tarifarios/servicios rechaza rango de vigencia inválido con 400', async () => {
     const app = await createTestApp();
 
@@ -207,6 +268,8 @@ describe('Rutas Submódulo 1.4 — Servicios y Tarifarios', () => {
       url: '/api/tarifarios/servicios',
       payload: {
         codigo: 'TAR-INV',
+        idServicio: SERVICIO_ID,
+        descripcion: 'Tarifa inválida',
         tipoUnidad: 'SUV',
         modalidadServicio: 'SPOT',
         modalidadOperativa: 'TODO_COSTO',
@@ -224,44 +287,19 @@ describe('Rutas Submódulo 1.4 — Servicios y Tarifarios', () => {
     expect(res.json<ApiErrorResponse>().code).toBe('VALIDATION_ERROR');
   });
 
-  it('POST /api/tarifarios/correctivos crea un ítem correctivo con precio calculado', async () => {
+  it('DELETE /api/tarifarios/servicios/:idTarifaServicio retorna 204 al eliminar', async () => {
     const spy = vi
-      .spyOn(serviciosTarifariosService, 'createTarifarioCorrectivo')
-      .mockResolvedValue(mockTarifaCorrectivo);
-    const app = await createTestApp();
-
-    const res = await app.inject({
-      method: 'POST',
-      url: '/api/tarifarios/correctivos',
-      payload: {
-        codigo: 'imp bot 01',
-        categoria: 'IMPLEMENTO',
-        descripcion: 'Botiquín de primeros auxilios normado MTC',
-        monedaCosto: 'PEN',
-        costoReferencial: 65,
-        margenMarkupPct: 125,
-      },
-    });
-    await app.close();
-
-    expect(res.statusCode).toBe(201);
-    expect(spy).toHaveBeenCalledTimes(1);
-    expect(res.json<TarifarioCorrectivoDto>().precioReferencialVenta).toBe('81.25');
-  });
-
-  it('DELETE /api/tarifarios/correctivos/:idTarifaCorrectivo retorna 204 al eliminar', async () => {
-    const spy = vi
-      .spyOn(serviciosTarifariosService, 'deleteTarifarioCorrectivo')
+      .spyOn(serviciosTarifariosService, 'deleteTarifarioServicio')
       .mockResolvedValue();
     const app = await createTestApp();
 
     const res = await app.inject({
       method: 'DELETE',
-      url: `/api/tarifarios/correctivos/${TARIFA_CORRECTIVO_ID}`,
+      url: `/api/tarifarios/servicios/${TARIFA_SERVICIO_ID}`,
     });
     await app.close();
 
     expect(res.statusCode).toBe(204);
-    expect(spy).toHaveBeenCalledWith(TARIFA_CORRECTIVO_ID, null);
+    expect(spy).toHaveBeenCalledWith(TARIFA_SERVICIO_ID, null);
   });
 });

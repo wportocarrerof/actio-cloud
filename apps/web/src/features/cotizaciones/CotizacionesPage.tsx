@@ -9,8 +9,8 @@ import type {
   EstadoCotizacion,
   ProveedorDto,
   ServicioDto,
-  TarifarioCorrectivoDto,
   TarifarioServicioDto,
+  UnidadDto,
   UpdateCotizacionInput,
   UpdateCotizacionItemInput,
 } from '@actio/shared';
@@ -70,8 +70,8 @@ export function CotizacionesPage({ onOpenCliente, onOpenProveedor }: Cotizacione
   // Catálogos auxiliares para modales
   const [clientes, setClientes] = useState<ClienteDto[]>([]);
   const [tarifas, setTarifas] = useState<TarifarioServicioDto[]>([]);
-  const [tarifasCorrectivos, setTarifasCorrectivos] = useState<TarifarioCorrectivoDto[]>([]);
   const [servicios, setServicios] = useState<ServicioDto[]>([]);
+  const [unidades, setUnidades] = useState<UnidadDto[]>([]);
   const [proveedores, setProveedores] = useState<ProveedorDto[]>([]);
 
   // Filtros de listado
@@ -118,15 +118,15 @@ export function CotizacionesPage({ onOpenCliente, onOpenProveedor }: Cotizacione
     Promise.all([
       api.listClientes({ activo: 'true' }, controller.signal),
       api.listTarifarioServicios({ activo: 'true' }, controller.signal),
-      api.listTarifarioCorrectivos({ activo: 'true' }, controller.signal),
       api.listServicios({ activo: 'true' }, controller.signal),
+      api.listUnidades({ activo: 'true' }, controller.signal),
       api.listProveedores({ activo: 'true' }, controller.signal),
     ])
-      .then(([cl, tar, corr, srv, prov]) => {
+      .then(([cl, tar, srv, unid, prov]) => {
         setClientes(cl);
         setTarifas(tar);
-        setTarifasCorrectivos(corr);
         setServicios(srv);
+        setUnidades(unid);
         setProveedores(prov);
       })
       .catch((error: unknown) => {
@@ -503,8 +503,8 @@ export function CotizacionesPage({ onOpenCliente, onOpenProveedor }: Cotizacione
             cotizacion={detalle}
             item={editingItem}
             tarifas={tarifas}
-            tarifasCorrectivos={tarifasCorrectivos}
             servicios={servicios}
+            unidades={unidades}
             proveedores={proveedores}
             onClose={() => {
               setItemModalOpen(false);

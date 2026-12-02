@@ -81,21 +81,23 @@ export interface CotizacionItemDto {
   tarifaServicio: {
     idTarifaServicio: string;
     codigo: string;
-    tipoUnidad: string;
-    ciudadRuta: string;
-  } | null;
-  idTarifaCorrectivo: string | null;
-  tarifaCorrectivo: {
-    idTarifaCorrectivo: string;
-    codigo: string;
-    categoria: string;
     descripcion: string;
+    tipoUnidad: string | null;
+    ciudadRuta: string | null;
   } | null;
   idServicio: string | null;
   servicio: {
     idServicio: string;
     codigo: string;
     nombreServicio: string;
+  } | null;
+  idUnidad: string | null;
+  unidad: {
+    idUnidad: string;
+    placa: string;
+    marca: string;
+    modelo: string;
+    tipoUnidad: string;
   } | null;
   idProveedorAsignado: string | null;
   proveedorAsignado: {
@@ -176,8 +178,8 @@ export interface CotizacionDisponibilidadDto {
 
 export interface CreateCotizacionItemInput {
   idTarifaServicio?: string | null;
-  idTarifaCorrectivo?: string | null;
   idServicio?: string | null;
+  idUnidad?: string | null;
   idProveedorAsignado?: string | null;
   orden?: number;
   tipoUnidad?: string | null;

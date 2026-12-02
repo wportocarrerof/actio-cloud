@@ -99,8 +99,8 @@ export const NAV_AREAS: readonly NavAreaConfig[] = [
       },
       {
         id: 'tarifarios',
-        label: 'Tarifarios y Servicios',
-        description: 'Catálogo de servicios, renta y correctivos',
+        label: 'Servicios y Tarifario',
+        description: 'Catálogo de servicios y tarifario único de venta',
         icon: 'tag',
         submodulo: 'tarifarios',
       },
@@ -185,7 +185,7 @@ export const NAV_AREAS: readonly NavAreaConfig[] = [
       {
         id: 'proveedores',
         label: 'Proveedores',
-        description: 'Subarrendadores, talleres, cuentas BN y servicios',
+        description: 'Subarrendadores, talleres, cuentas y tarifas de compra',
         icon: 'users',
         submodulo: 'proveedores',
       },

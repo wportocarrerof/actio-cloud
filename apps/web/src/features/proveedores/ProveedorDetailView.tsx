@@ -134,7 +134,7 @@ export function ProveedorDetailView({
                   </span>
                   <span className="count-pill">
                     {detalle.servicios.length}{' '}
-                    {detalle.servicios.length === 1 ? 'servicio' : 'servicios'} ·{' '}
+                    {detalle.servicios.length === 1 ? 'tarifa de compra' : 'tarifas de compra'} ·{' '}
                     {detalle.unidades.length}{' '}
                     {detalle.unidades.length === 1 ? 'unidad' : 'unidades'} ·{' '}
                     {detalle.cuentasBancarias.length}{' '}
@@ -220,7 +220,7 @@ export function ProveedorDetailView({
                   className="tab-btn"
                   onClick={() => onTabChange('servicios')}
                 >
-                  Servicios que brinda ({detalle.servicios.length})
+                  Tarifas de compra ({detalle.servicios.length})
                 </button>
                 <button
                   ref={tabFlotaRef}
@@ -248,7 +248,7 @@ export function ProveedorDetailView({
                 </button>
               </div>
 
-              {/* TAB 1: SERVICIOS QUE BRINDA (N:M proveedor_servicios) */}
+              {/* TAB 1: TARIFAS DE COMPRA DEL PROVEEDOR (proveedor_servicios) */}
               <div
                 role="tabpanel"
                 aria-labelledby="tab-prov-servicios"
@@ -257,15 +257,16 @@ export function ProveedorDetailView({
                 <div className="tabpanel-inner">
                   <div className="subpanel-bar">
                     <p className="panel-subtitle">
-                      Portafolio de servicios tercerizados que brinda este proveedor y su precio
-                      unitario de compra.
+                      Tarifas de compra que te cobra este proveedor por cada servicio del catálogo.
+                      Un proveedor puede tener varias tarifas para un mismo servicio (ej. por tipo
+                      de unidad o tipo de mantenimiento).
                     </p>
                     <button
                       type="button"
                       className="btn btn--primary btn--sm"
                       onClick={onNewServicio}
                     >
-                      + Asignar servicio
+                      + Nueva tarifa de compra
                     </button>
                   </div>
 
@@ -277,13 +278,13 @@ export function ProveedorDetailView({
                   >
                     <table className="data-table data-table--prov-servicios">
                       <caption id={captionServiciosId} className="visually-hidden">
-                        Servicios asignados al proveedor
+                        Tarifas de compra registradas para el proveedor
                       </caption>
                       <thead>
                         <tr>
-                          <th scope="col">Servicio</th>
+                          <th scope="col">Tarifa de compra / Servicio</th>
                           <th scope="col">Categoría</th>
-                          <th scope="col">Precio unitario</th>
+                          <th scope="col">Costo de compra</th>
                           <th scope="col">Unidad</th>
                           <th scope="col">Observaciones</th>
                           <th scope="col">Estado</th>
@@ -294,14 +295,17 @@ export function ProveedorDetailView({
                         {detalle.servicios.length === 0 ? (
                           <tr className="empty-row">
                             <td colSpan={7} className="empty-cell">
-                              Este proveedor aún no tiene servicios asignados en su portafolio.
+                              Este proveedor aún no tiene tarifas de compra registradas.
                             </td>
                           </tr>
                         ) : (
                           detalle.servicios.map((ps) => (
                             <tr key={ps.idProveedorServicio}>
                               <th scope="row">
-                                <strong>{ps.servicio.nombreServicio}</strong>
+                                <div className="client-name-block">
+                                  <strong>{ps.descripcionTarifa}</strong>
+                                  <small>{ps.servicio.nombreServicio}</small>
+                                </div>
                               </th>
                               <td>
                                 <span
@@ -313,7 +317,10 @@ export function ProveedorDetailView({
                               <td>
                                 {ps.costoReferencial && ps.moneda ? (
                                   <span className="mono">
-                                    <strong>{ps.moneda}</strong> {ps.costoReferencial}
+                                    <span className={`moneda-badge moneda-badge--${ps.moneda}`}>
+                                      {ps.moneda}
+                                    </span>{' '}
+                                    <strong>{ps.costoReferencial}</strong>
                                   </span>
                                 ) : ps.moneda ? (
                                   <span className={`moneda-badge moneda-badge--${ps.moneda}`}>

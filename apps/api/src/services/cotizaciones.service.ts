@@ -38,16 +38,9 @@ const COTIZACION_ITEM_INCLUDE = {
     select: {
       idTarifaServicio: true,
       codigo: true,
+      descripcion: true,
       tipoUnidad: true,
       ciudadRuta: true,
-    },
-  },
-  tarifaCorrectivo: {
-    select: {
-      idTarifaCorrectivo: true,
-      codigo: true,
-      categoria: true,
-      descripcion: true,
     },
   },
   servicio: {
@@ -55,6 +48,15 @@ const COTIZACION_ITEM_INCLUDE = {
       idServicio: true,
       codigo: true,
       nombreServicio: true,
+    },
+  },
+  unidad: {
+    select: {
+      idUnidad: true,
+      placa: true,
+      marca: true,
+      modelo: true,
+      tipoUnidad: true,
     },
   },
   proveedorAsignado: {
@@ -129,21 +131,23 @@ type CotizacionItemRow = {
   tarifaServicio: {
     idTarifaServicio: string;
     codigo: string;
-    tipoUnidad: string;
-    ciudadRuta: string;
-  } | null;
-  idTarifaCorrectivo: string | null;
-  tarifaCorrectivo: {
-    idTarifaCorrectivo: string;
-    codigo: string;
-    categoria: string;
     descripcion: string;
+    tipoUnidad: string | null;
+    ciudadRuta: string | null;
   } | null;
   idServicio: string | null;
   servicio: {
     idServicio: string;
     codigo: string;
     nombreServicio: string;
+  } | null;
+  idUnidad: string | null;
+  unidad: {
+    idUnidad: string;
+    placa: string;
+    marca: string;
+    modelo: string;
+    tipoUnidad: string;
   } | null;
   idProveedorAsignado: string | null;
   proveedorAsignado: {
@@ -258,10 +262,10 @@ function mapCotizacionItem(row: CotizacionItemRow, incluyeIgv: boolean): Cotizac
     orden: row.orden,
     idTarifaServicio: row.idTarifaServicio,
     tarifaServicio: row.tarifaServicio,
-    idTarifaCorrectivo: row.idTarifaCorrectivo,
-    tarifaCorrectivo: row.tarifaCorrectivo,
     idServicio: row.idServicio,
     servicio: row.servicio,
+    idUnidad: row.idUnidad,
+    unidad: row.unidad,
     idProveedorAsignado: row.idProveedorAsignado,
     proveedorAsignado: row.proveedorAsignado,
     tipoUnidad: row.tipoUnidad,
@@ -459,8 +463,8 @@ async function validateItemReferences(
   tx: Prisma.TransactionClient,
   params: {
     idTarifaServicio: string | null;
-    idTarifaCorrectivo: string | null;
     idServicio: string | null;
+    idUnidad: string | null;
     idProveedorAsignado: string | null;
   },
 ): Promise<void> {
@@ -473,21 +477,7 @@ async function validateItemReferences(
       throw new AppError(
         400,
         'TARIFA_SERVICIO_NOT_FOUND',
-        'La tarifa de servicio referenciada no existe o fue eliminada.',
-      );
-    }
-  }
-
-  if (params.idTarifaCorrectivo) {
-    const tarifaCorr = await tx.tarifarioCorrectivo.findFirst({
-      where: { idTarifaCorrectivo: params.idTarifaCorrectivo, eliminadoEn: null },
-      select: { idTarifaCorrectivo: true },
-    });
-    if (!tarifaCorr) {
-      throw new AppError(
-        400,
-        'TARIFA_CORRECTIVO_NOT_FOUND',
-        'La tarifa de implemento o correctivo referenciada no existe o fue eliminada.',
+        'La tarifa de venta referenciada no existe o fue eliminada.',
       );
     }
   }
@@ -502,6 +492,20 @@ async function validateItemReferences(
         400,
         'SERVICIO_NOT_FOUND',
         'El servicio del catálogo seleccionado no existe o fue eliminado.',
+      );
+    }
+  }
+
+  if (params.idUnidad) {
+    const unidad = await tx.unidad.findFirst({
+      where: { idUnidad: params.idUnidad, eliminadoEn: null },
+      select: { idUnidad: true },
+    });
+    if (!unidad) {
+      throw new AppError(
+        400,
+        'UNIDAD_NOT_FOUND',
+        'La unidad vehicular (placa) seleccionada no existe o fue eliminada.',
       );
     }
   }
@@ -667,8 +671,8 @@ export const cotizacionesService = {
       for (const item of itemsInput) {
         await validateItemReferences(tx, {
           idTarifaServicio: item.idTarifaServicio ?? null,
-          idTarifaCorrectivo: item.idTarifaCorrectivo ?? null,
           idServicio: item.idServicio ?? null,
+          idUnidad: item.idUnidad ?? null,
           idProveedorAsignado: item.idProveedorAsignado ?? null,
         });
       }
@@ -687,8 +691,8 @@ export const cotizacionesService = {
         return {
           orden: item.orden ?? idx + 1,
           idTarifaServicio: item.idTarifaServicio ?? null,
-          idTarifaCorrectivo: item.idTarifaCorrectivo ?? null,
           idServicio: item.idServicio ?? null,
+          idUnidad: item.idUnidad ?? null,
           idProveedorAsignado: item.idProveedorAsignado ?? null,
           tipoUnidad: item.tipoUnidad ?? null,
           descripcion: item.descripcion,
@@ -1006,8 +1010,8 @@ export const cotizacionesService = {
                   create: source.items.map((item) => ({
                     orden: item.orden,
                     idTarifaServicio: item.idTarifaServicio,
-                    idTarifaCorrectivo: item.idTarifaCorrectivo,
                     idServicio: item.idServicio,
+                    idUnidad: item.idUnidad,
                     idProveedorAsignado: item.idProveedorAsignado,
                     tipoUnidad: item.tipoUnidad,
                     descripcion: item.descripcion,
@@ -1108,8 +1112,8 @@ export const cotizacionesService = {
 
       await validateItemReferences(tx, {
         idTarifaServicio: input.idTarifaServicio ?? null,
-        idTarifaCorrectivo: input.idTarifaCorrectivo ?? null,
         idServicio: input.idServicio ?? null,
+        idUnidad: input.idUnidad ?? null,
         idProveedorAsignado: input.idProveedorAsignado ?? null,
       });
 
@@ -1134,8 +1138,8 @@ export const cotizacionesService = {
           idCotizacion,
           orden: nextOrden,
           idTarifaServicio: input.idTarifaServicio ?? null,
-          idTarifaCorrectivo: input.idTarifaCorrectivo ?? null,
           idServicio: input.idServicio ?? null,
+          idUnidad: input.idUnidad ?? null,
           idProveedorAsignado: input.idProveedorAsignado ?? null,
           tipoUnidad: input.tipoUnidad ?? null,
           descripcion: input.descripcion,
@@ -1203,11 +1207,8 @@ export const cotizacionesService = {
       await validateItemReferences(tx, {
         idTarifaServicio:
           input.idTarifaServicio !== undefined ? input.idTarifaServicio : existing.idTarifaServicio,
-        idTarifaCorrectivo:
-          input.idTarifaCorrectivo !== undefined
-            ? input.idTarifaCorrectivo
-            : existing.idTarifaCorrectivo,
         idServicio: input.idServicio !== undefined ? input.idServicio : existing.idServicio,
+        idUnidad: input.idUnidad !== undefined ? input.idUnidad : existing.idUnidad,
         idProveedorAsignado:
           input.idProveedorAsignado !== undefined
             ? input.idProveedorAsignado
@@ -1232,10 +1233,8 @@ export const cotizacionesService = {
           ...(input.idTarifaServicio !== undefined
             ? { idTarifaServicio: input.idTarifaServicio }
             : {}),
-          ...(input.idTarifaCorrectivo !== undefined
-            ? { idTarifaCorrectivo: input.idTarifaCorrectivo }
-            : {}),
           ...(input.idServicio !== undefined ? { idServicio: input.idServicio } : {}),
+          ...(input.idUnidad !== undefined ? { idUnidad: input.idUnidad } : {}),
           ...(input.idProveedorAsignado !== undefined
             ? { idProveedorAsignado: input.idProveedorAsignado }
             : {}),

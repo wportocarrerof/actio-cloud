@@ -112,6 +112,7 @@ function mapProveedorServicio(ps: {
   idProveedorServicio: string;
   idProveedor: string;
   idServicio: string;
+  descripcionTarifa: string;
   moneda: 'PEN' | 'USD' | null;
   costoReferencial: Prisma.Decimal | null;
   unidadMedida: UnidadMedida | null;
@@ -138,6 +139,7 @@ function mapProveedorServicio(ps: {
     idProveedor: ps.idProveedor,
     idServicio: ps.idServicio,
     servicio: mapServicio(ps.servicio),
+    descripcionTarifa: ps.descripcionTarifa,
     moneda: ps.moneda,
     costoReferencial: ps.costoReferencial ? ps.costoReferencial.toFixed(2) : null,
     unidadMedida: ps.unidadMedida,
@@ -266,7 +268,12 @@ export const proveedoresService = {
           include: {
             servicio: true,
           },
-          orderBy: [{ activo: 'desc' }, { servicio: { categoria: 'asc' } }, { servicio: { nombreServicio: 'asc' } }],
+          orderBy: [
+            { activo: 'desc' },
+            { servicio: { categoria: 'asc' } },
+            { servicio: { nombreServicio: 'asc' } },
+            { descripcionTarifa: 'asc' },
+          ],
         },
         unidades: {
           where: { eliminadoEn: null },
@@ -650,7 +657,12 @@ export const proveedoresService = {
     const rows = await prisma.proveedorServicio.findMany({
       where: { idProveedor },
       include: { servicio: true },
-      orderBy: [{ activo: 'desc' }, { servicio: { categoria: 'asc' } }, { servicio: { nombreServicio: 'asc' } }],
+      orderBy: [
+        { activo: 'desc' },
+        { servicio: { categoria: 'asc' } },
+        { servicio: { nombreServicio: 'asc' } },
+        { descripcionTarifa: 'asc' },
+      ],
     });
 
     return rows.map(mapProveedorServicio);
@@ -681,6 +693,7 @@ export const proveedoresService = {
       where: {
         idProveedor,
         idServicio: input.idServicio,
+        descripcionTarifa: { equals: input.descripcionTarifa, mode: 'insensitive' },
       },
       select: { idProveedorServicio: true },
     });
@@ -688,7 +701,8 @@ export const proveedoresService = {
       throw new AppError(
         409,
         'DUPLICATE_PROVEEDOR_SERVICIO',
-        `El servicio "${servicio.nombreServicio}" ya está asignado a este proveedor.`,
+        `Ya existe una tarifa de compra "${input.descripcionTarifa}" para el servicio "${servicio.nombreServicio}" en este proveedor.`,
+        { descripcionTarifa: ['Esta tarifa de compra ya está registrada para el servicio elegido.'] },
       );
     }
 
@@ -696,6 +710,7 @@ export const proveedoresService = {
       data: {
         idProveedor,
         idServicio: input.idServicio,
+        descripcionTarifa: input.descripcionTarifa,
         moneda: input.moneda ?? null,
         costoReferencial:
           input.costoReferencial !== undefined && input.costoReferencial !== null
@@ -722,6 +737,9 @@ export const proveedoresService = {
       where: { idProveedorServicio },
       select: {
         idProveedorServicio: true,
+        idProveedor: true,
+        idServicio: true,
+        descripcionTarifa: true,
         moneda: true,
         costoReferencial: true,
       },
@@ -730,8 +748,31 @@ export const proveedoresService = {
       throw new AppError(
         404,
         'PROVEEDOR_SERVICIO_NOT_FOUND',
-        'La asignación de servicio del proveedor no existe.',
+        'La tarifa de compra del proveedor no existe.',
       );
+    }
+
+    if (
+      input.descripcionTarifa !== undefined &&
+      input.descripcionTarifa.toLowerCase() !== existing.descripcionTarifa.toLowerCase()
+    ) {
+      const duplicate = await prisma.proveedorServicio.findFirst({
+        where: {
+          idProveedor: existing.idProveedor,
+          idServicio: existing.idServicio,
+          descripcionTarifa: { equals: input.descripcionTarifa, mode: 'insensitive' },
+          NOT: { idProveedorServicio },
+        },
+        select: { idProveedorServicio: true },
+      });
+      if (duplicate) {
+        throw new AppError(
+          409,
+          'DUPLICATE_PROVEEDOR_SERVICIO',
+          `Ya existe otra tarifa de compra "${input.descripcionTarifa}" para este servicio en el proveedor.`,
+          { descripcionTarifa: ['Esta descripción de tarifa ya existe para este servicio.'] },
+        );
+      }
     }
 
     const nextMoneda = input.moneda !== undefined ? input.moneda : existing.moneda;
@@ -746,14 +787,17 @@ export const proveedoresService = {
       throw new AppError(
         400,
         'VALIDATION_ERROR',
-        'Debe seleccionar la moneda cuando existe un costo referencial.',
-        { moneda: ['Debe seleccionar la moneda cuando existe un costo referencial.'] },
+        'Debe seleccionar la moneda cuando existe un costo de compra.',
+        { moneda: ['Debe seleccionar la moneda cuando existe un costo de compra.'] },
       );
     }
 
     const updated = await prisma.proveedorServicio.update({
       where: { idProveedorServicio, eliminadoEn: null },
       data: {
+        ...(input.descripcionTarifa !== undefined
+          ? { descripcionTarifa: input.descripcionTarifa }
+          : {}),
         ...(input.moneda !== undefined ? { moneda: input.moneda } : {}),
         ...(input.costoReferencial !== undefined
           ? {

@@ -20,7 +20,6 @@ interface ProveedorServicioFormDialogProps {
   open: boolean;
   proveedorNombre: string;
   catalogoServicios: ServicioDto[];
-  assignedServicioIds: string[];
   proveedorServicio: ProveedorServicioDto | null;
   onClose: () => void;
   onSubmit: (
@@ -28,21 +27,40 @@ interface ProveedorServicioFormDialogProps {
   ) => Promise<void>;
 }
 
+function getTarifaCompraPlaceholder(servicio: ServicioDto | null): string {
+  if (!servicio) {
+    return 'Ej. Alquiler diario sedán / Mantenimiento 10,000 km / Lavado completo';
+  }
+  switch (servicio.categoria) {
+    case 'FLOTA':
+      return 'Ej. Alquiler diario sedán / Alquiler semanal camioneta 4x4';
+    case 'CORRECTIVO':
+      return 'Ej. Mantenimiento preventivo 10,000 km / Planchado por paño';
+    case 'VIATICOS':
+      return 'Ej. Almuerzo ejecutivo corporativo / Habitación doble estándar';
+    case 'ADICIONAL':
+      return 'Ej. Lavado completo salón y chasis / Reposición botiquín MTC';
+    default:
+      return `Ej. Tarifa estándar de ${servicio.nombreServicio.toLowerCase()}`;
+  }
+}
+
 export function ProveedorServicioFormDialog({
   open,
   proveedorNombre,
   catalogoServicios,
-  assignedServicioIds,
   proveedorServicio,
   onClose,
   onSubmit,
 }: ProveedorServicioFormDialogProps) {
   const formRef = useRef<HTMLFormElement>(null);
   const firstSelectRef = useRef<HTMLSelectElement>(null);
+  const descInputRef = useRef<HTMLInputElement>(null);
   const monedaSelectRef = useRef<HTMLSelectElement>(null);
   const idPrefix = useId();
 
   const [idServicio, setIdServicio] = useState('');
+  const [descripcionTarifa, setDescripcionTarifa] = useState('');
   const [moneda, setMoneda] = useState<Moneda | ''>('');
   const [costoReferencial, setCostoReferencial] = useState('');
   const [unidadMedida, setUnidadMedida] = useState<UnidadMedida | ''>('');
@@ -55,19 +73,19 @@ export function ProveedorServicioFormDialog({
   useFormValidationAria(formRef, open);
 
   const availableByCategory = useMemo(() => {
-    const assignedSet = new Set(assignedServicioIds);
-    const filtered = catalogoServicios.filter(
-      (s) => s.esTercerizable && (proveedorServicio?.idServicio === s.idServicio || !assignedSet.has(s.idServicio)),
-    );
+    const filtered = catalogoServicios.filter((s) => s.esTercerizable);
     return CATEGORIAS_SERVICIO.map((cat) => ({
       categoria: cat,
       label: CATEGORIA_SERVICIO_LABELS[cat],
       items: filtered.filter((s) => s.categoria === cat),
     })).filter((group) => group.items.length > 0);
-  }, [catalogoServicios, assignedServicioIds, proveedorServicio]);
+  }, [catalogoServicios]);
 
   const selectedServicio = useMemo(
-    () => catalogoServicios.find((s) => s.idServicio === idServicio) ?? proveedorServicio?.servicio ?? null,
+    () =>
+      catalogoServicios.find((s) => s.idServicio === idServicio) ??
+      proveedorServicio?.servicio ??
+      null,
     [catalogoServicios, idServicio, proveedorServicio],
   );
 
@@ -78,15 +96,17 @@ export function ProveedorServicioFormDialog({
 
     if (proveedorServicio) {
       setIdServicio(proveedorServicio.idServicio);
+      setDescripcionTarifa(proveedorServicio.descripcionTarifa);
       setMoneda(proveedorServicio.moneda ?? '');
       setCostoReferencial(proveedorServicio.costoReferencial ?? '');
       setUnidadMedida(proveedorServicio.unidadMedida ?? '');
       setObservaciones(proveedorServicio.observaciones ?? '');
       setActivo(proveedorServicio.activo);
-      requestAnimationFrame(() => monedaSelectRef.current?.focus());
+      requestAnimationFrame(() => descInputRef.current?.focus());
     } else {
       setIdServicio('');
-      setMoneda('');
+      setDescripcionTarifa('');
+      setMoneda('PEN');
       setCostoReferencial('');
       setUnidadMedida('');
       setObservaciones('');
@@ -99,7 +119,7 @@ export function ProveedorServicioFormDialog({
     if (!open || !monedaSelectRef.current) return;
     if (costoReferencial.trim() !== '' && !moneda) {
       monedaSelectRef.current.setCustomValidity(
-        'Seleccione la moneda cuando ingresa un precio unitario.',
+        'Seleccione la moneda cuando ingresa un costo de compra.',
       );
     } else {
       monedaSelectRef.current.setCustomValidity('');
@@ -121,6 +141,7 @@ export function ProveedorServicioFormDialog({
     try {
       if (proveedorServicio) {
         await onSubmit({
+          descripcionTarifa: descripcionTarifa.trim(),
           moneda: nextMoneda,
           costoReferencial: nextCosto,
           unidadMedida: nextUnidadMedida,
@@ -130,6 +151,7 @@ export function ProveedorServicioFormDialog({
       } else {
         await onSubmit({
           idServicio,
+          descripcionTarifa: descripcionTarifa.trim(),
           moneda: nextMoneda,
           costoReferencial: nextCosto,
           unidadMedida: nextUnidadMedida,
@@ -142,7 +164,7 @@ export function ProveedorServicioFormDialog({
       if (error instanceof ApiClientError) {
         setErrorMessage(error.message);
       } else {
-        setErrorMessage('No se pudo guardar el servicio del proveedor.');
+        setErrorMessage('No se pudo guardar la tarifa de compra del proveedor.');
       }
     } finally {
       setBusy(false);
@@ -152,8 +174,10 @@ export function ProveedorServicioFormDialog({
   return (
     <ModalDialog
       open={open}
-      title={proveedorServicio ? 'Editar servicio del proveedor' : 'Asignar servicio al proveedor'}
-      subtitle={`Proveedor: ${proveedorNombre}`}
+      title={
+        proveedorServicio ? 'Editar tarifa de compra' : 'Nueva tarifa de compra del proveedor'
+      }
+      subtitle={`Proveedor: ${proveedorNombre} · Costo al que te factura este proveedor (uso interno y valorización de proveedores).`}
       onClose={onClose}
     >
       <form ref={formRef} onSubmit={handleSubmit} className="form-grid" noValidate>
@@ -179,8 +203,8 @@ export function ProveedorServicioFormDialog({
                   </span>
                 </div>
                 <span className="field-hint">
-                  El servicio asignado no se puede cambiar. Si corresponde a otro servicio, quítelo
-                  y asigne uno nuevo.
+                  El servicio base no se cambia al editar; si corresponde a otro servicio, quita
+                  esta tarifa y registra una nueva.
                 </span>
               </div>
             </>
@@ -188,7 +212,8 @@ export function ProveedorServicioFormDialog({
             <>
               <label htmlFor={`${idPrefix}-srv`}>Servicio del catálogo *</label>
               <span id={`${idPrefix}-srv-hint`} className="field-hint">
-                Catálogo único de conceptos tercerizables.
+                Puedes registrar varias tarifas de compra para el mismo servicio (ej. Sedán vs. 4x4,
+                o Mant. 10k vs. 20k).
               </span>
               <select
                 ref={firstSelectRef}
@@ -223,9 +248,32 @@ export function ProveedorServicioFormDialog({
           )}
         </div>
 
+        <div className="field">
+          <label htmlFor={`${idPrefix}-desc`}>Descripción de la tarifa de compra *</label>
+          <input
+            ref={descInputRef}
+            id={`${idPrefix}-desc`}
+            name="descripcionTarifa"
+            type="text"
+            required
+            minLength={2}
+            maxLength={200}
+            value={descripcionTarifa}
+            onChange={(e) => setDescripcionTarifa(e.target.value)}
+            placeholder={getTarifaCompraPlaceholder(selectedServicio)}
+            data-error={`${idPrefix}-desc-err`}
+          />
+          <div id={`${idPrefix}-desc-err`} className="error-msg">
+            <span role="img" aria-label="Error">
+              ⚠
+            </span>{' '}
+            Ingrese una descripción clara de esta tarifa de compra (mín. 2 caracteres).
+          </div>
+        </div>
+
         <div className="form-row-2">
           <div className="field">
-            <label htmlFor={`${idPrefix}-moneda`}>Moneda</label>
+            <label htmlFor={`${idPrefix}-moneda`}>Moneda de compra</label>
             <select
               ref={monedaSelectRef}
               id={`${idPrefix}-moneda`}
@@ -237,7 +285,7 @@ export function ProveedorServicioFormDialog({
               <option value="">Sin moneda definida</option>
               {MONEDAS.map((m) => (
                 <option key={m} value={m}>
-                  {m}
+                  {m === 'PEN' ? 'PEN (Soles S/)' : 'USD (Dólares $)'}
                 </option>
               ))}
             </select>
@@ -245,34 +293,35 @@ export function ProveedorServicioFormDialog({
               <span role="img" aria-label="Error">
                 ⚠
               </span>{' '}
-              Seleccione una moneda (PEN o USD) para el precio unitario.
+              Seleccione una moneda (PEN o USD) para el costo de compra.
             </div>
           </div>
 
           <div className="field">
-            <label htmlFor={`${idPrefix}-costo`}>Precio unitario</label>
+            <label htmlFor={`${idPrefix}-costo`}>Costo unitario de compra</label>
             <input
               id={`${idPrefix}-costo`}
               name="costoReferencial"
               type="number"
+              inputMode="decimal"
               min={0}
               step="0.01"
               value={costoReferencial}
               onChange={(e) => setCostoReferencial(e.target.value)}
               data-error={`${idPrefix}-costo-err`}
-              placeholder="Ej. 95.00"
+              placeholder="Ej. 120.00 (vacío si es a cotizar)"
             />
             <div id={`${idPrefix}-costo-err`} className="error-msg">
               <span role="img" aria-label="Error">
                 ⚠
               </span>{' '}
-              Ingrese un precio válido mayor o igual a 0.
+              Ingrese un costo válido mayor o igual a 0.
             </div>
           </div>
         </div>
 
         <div className="field">
-          <label htmlFor={`${idPrefix}-um`}>Unidad de medida de compra</label>
+          <label htmlFor={`${idPrefix}-um`}>Unidad de cobro / medida</label>
           <span id={`${idPrefix}-um-hint`} className="field-hint">
             {selectedServicio
               ? `Por defecto hereda del servicio (${UNIDAD_MEDIDA_LABELS[selectedServicio.unidadMedida]}).`
@@ -306,7 +355,7 @@ export function ProveedorServicioFormDialog({
             maxLength={500}
             value={observaciones}
             onChange={(e) => setObservaciones(e.target.value)}
-            placeholder="Condiciones pactadas, sede de cobertura o notas..."
+            placeholder="Condiciones pactadas, sede de cobertura, inclusiones o notas..."
           />
         </div>
 
@@ -316,7 +365,7 @@ export function ProveedorServicioFormDialog({
             checked={activo}
             onChange={(e) => setActivo(e.target.checked)}
           />
-          <span>Servicio habilitado para este proveedor</span>
+          <span>Tarifa de compra habilitada para este proveedor</span>
         </label>
 
         <div className="form-actions">
@@ -328,7 +377,7 @@ export function ProveedorServicioFormDialog({
             className="btn btn--primary"
             disabled={busy || (!proveedorServicio && availableByCategory.length === 0)}
           >
-            {busy ? 'Guardando...' : proveedorServicio ? 'Guardar cambios' : 'Asignar servicio'}
+            {busy ? 'Guardando...' : proveedorServicio ? 'Guardar cambios' : 'Guardar tarifa de compra'}
           </button>
         </div>
       </form>

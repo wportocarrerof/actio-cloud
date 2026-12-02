@@ -451,6 +451,7 @@ export interface ProveedorServicioDto {
   idProveedor: string;
   idServicio: string;
   servicio: ServicioDto;
+  descripcionTarifa: string;
   moneda: 'PEN' | 'USD' | null;
   costoReferencial: string | null;
   unidadMedida: UnidadMedida | null;
@@ -463,6 +464,7 @@ export interface ProveedorServicioDto {
 
 export interface CreateProveedorServicioInput {
   idServicio: string;
+  descripcionTarifa: string;
   moneda?: 'PEN' | 'USD' | null;
   costoReferencial?: number | string | null;
   unidadMedida?: UnidadMedida | null;
@@ -471,6 +473,7 @@ export interface CreateProveedorServicioInput {
 }
 
 export interface UpdateProveedorServicioInput {
+  descripcionTarifa?: string;
   moneda?: 'PEN' | 'USD' | null;
   costoReferencial?: number | string | null;
   unidadMedida?: UnidadMedida | null;
@@ -525,14 +528,16 @@ export const ESTADO_VIGENCIA_TARIFA_LABELS: Record<EstadoVigenciaTarifa, string>
   VENCIDA: 'Vencida',
 };
 
-export const CATEGORIAS_CORRECTIVO = ['IMPLEMENTO', 'REPARACION', 'ADICIONAL'] as const;
-export type CategoriaCorrectivo = (typeof CATEGORIAS_CORRECTIVO)[number];
-
-export const CATEGORIA_CORRECTIVO_LABELS: Record<CategoriaCorrectivo, string> = {
-  IMPLEMENTO: 'Implemento',
-  REPARACION: 'Reparación',
-  ADICIONAL: 'Adicional',
-};
+export function servicioUsaCamposFlota(
+  servicio: Pick<ServicioDto, 'categoria' | 'vinculoUnidad' | 'requiereKm' | 'aplicaModalidad'>,
+): boolean {
+  return (
+    servicio.categoria === 'FLOTA' ||
+    servicio.vinculoUnidad === 'OBLIGATORIA' ||
+    servicio.requiereKm ||
+    servicio.aplicaModalidad
+  );
+}
 
 export interface ServicioDisponibilidadDto {
   codigoDisponible: boolean;
@@ -562,21 +567,30 @@ export interface TarifarioServicioResumenServicioDto {
   idServicio: string;
   codigo: string;
   nombreServicio: string;
+  categoria: CategoriaServicio;
+  unidadMedida: UnidadMedida;
+  vinculoUnidad: VinculoUnidad;
+  requiereKm: boolean;
+  aplicaModalidad: boolean;
 }
 
 export interface TarifarioServicioDto {
   idTarifaServicio: string;
   codigo: string;
-  idServicio: string | null;
-  servicio: TarifarioServicioResumenServicioDto | null;
-  tipoUnidad: string;
-  modalidadServicio: ModalidadServicio;
-  modalidadOperativa: ModalidadOperativa;
+  idServicio: string;
+  servicio: TarifarioServicioResumenServicioDto;
+  descripcion: string;
   unidadCobro: UnidadCobroTarifa;
-  ciudadRuta: string;
-  kmIncluido: number | null;
   moneda: 'PEN' | 'USD';
   tarifaBase: string;
+  monedaCosto: 'PEN' | 'USD' | null;
+  costoReferencial: string | null;
+  margenMarkupPct: string | null;
+  tipoUnidad: string | null;
+  modalidadServicio: ModalidadServicio | null;
+  modalidadOperativa: ModalidadOperativa | null;
+  ciudadRuta: string | null;
+  kmIncluido: number | null;
   tarifaKmAdicional: string | null;
   vigenteDesde: string;
   vigenteHasta: string | null;
@@ -589,15 +603,19 @@ export interface TarifarioServicioDto {
 
 export interface CreateTarifarioServicioInput {
   codigo: string;
-  idServicio?: string | null;
-  tipoUnidad: string;
-  modalidadServicio: ModalidadServicio;
-  modalidadOperativa: ModalidadOperativa;
+  idServicio: string;
+  descripcion: string;
   unidadCobro: UnidadCobroTarifa;
-  ciudadRuta: string;
-  kmIncluido?: number | null;
   moneda: 'PEN' | 'USD';
   tarifaBase: number | string;
+  monedaCosto?: 'PEN' | 'USD' | null;
+  costoReferencial?: number | string | null;
+  margenMarkupPct?: number | string | null;
+  tipoUnidad?: string | null;
+  modalidadServicio?: ModalidadServicio | null;
+  modalidadOperativa?: ModalidadOperativa | null;
+  ciudadRuta?: string | null;
+  kmIncluido?: number | null;
   tarifaKmAdicional?: number | string | null;
   vigenteDesde: string;
   vigenteHasta?: string | null;
@@ -606,31 +624,3 @@ export interface CreateTarifarioServicioInput {
 }
 
 export type UpdateTarifarioServicioInput = Partial<CreateTarifarioServicioInput>;
-
-export interface TarifarioCorrectivoDto {
-  idTarifaCorrectivo: string;
-  codigo: string;
-  categoria: CategoriaCorrectivo;
-  descripcion: string;
-  monedaCosto: 'PEN' | 'USD';
-  costoReferencial: string;
-  margenMarkupPct: string;
-  precioReferencialVenta: string;
-  observaciones: string | null;
-  activo: boolean;
-  creadoEn: string;
-  actualizadoEn: string;
-}
-
-export interface CreateTarifarioCorrectivoInput {
-  codigo: string;
-  categoria: CategoriaCorrectivo;
-  descripcion: string;
-  monedaCosto: 'PEN' | 'USD';
-  costoReferencial: number | string;
-  margenMarkupPct: number | string;
-  observaciones?: string | null;
-  activo?: boolean;
-}
-
-export type UpdateTarifarioCorrectivoInput = Partial<CreateTarifarioCorrectivoInput>;

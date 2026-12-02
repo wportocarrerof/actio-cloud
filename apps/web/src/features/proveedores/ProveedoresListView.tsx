@@ -161,11 +161,11 @@ export function ProveedoresListView({
           <span className="kpi-meta">Corriente, ahorros y detracción BN</span>
         </article>
         <article className="kpi-card">
-          <span className="kpi-label">Servicios y flota</span>
+          <span className="kpi-label">Tarifas de compra y flota</span>
           <strong className="kpi-value">
             {metrics.totalServicios} / {metrics.totalUnidades}
           </strong>
-          <span className="kpi-meta">Servicios asignados / Unidades vinculadas</span>
+          <span className="kpi-meta">Tarifas de compra / Unidades vinculadas</span>
         </article>
       </section>
 
@@ -333,7 +333,8 @@ export function ProveedoresListView({
                       </td>
                       <td>
                         <span className="metric-pill">
-                          {prov.totalServicios} serv. · {prov.totalUnidades}{' '}
+                          {prov.totalServicios}{' '}
+                          {prov.totalServicios === 1 ? 'tarifa' : 'tarifas'} · {prov.totalUnidades}{' '}
                           {prov.totalUnidades === 1 ? 'unid.' : 'unids.'}
                         </span>
                       </td>
