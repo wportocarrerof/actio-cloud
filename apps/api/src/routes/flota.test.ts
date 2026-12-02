@@ -45,6 +45,8 @@ const mockUnidad: UnidadDto = {
   alertaMantenimiento: 'OK',
   estado: 'EN_SERVICIO',
   fotosUrls: [],
+  totalFotos: 0,
+  fotoPortadaUrl: null,
   activo: true,
   totalDocumentos: 1,
   documentosPorVencer: 0,
@@ -56,6 +58,8 @@ const mockUnidad: UnidadDto = {
 const mockDocumento: UnidadDocumentoDto = {
   idDocumentoUnidad: DOC_ID,
   idUnidad: UNIDAD_ID,
+  idArchivo: null,
+  archivo: null,
   tipoDocumento: 'SOAT',
   numeroDocumento: 'SOAT-2026-VFA707',
   entidadEmisora: 'Rímac Seguros',
@@ -159,6 +163,7 @@ describe('Rutas Submódulo 1.3 — Flota, Documentos Vehiculares y Servicios', (
     const detalle: UnidadDetalleDto = {
       ...mockUnidad,
       documentos: [mockDocumento],
+      fotos: [],
     };
     vi.spyOn(flotaService, 'getUnidadDetalle').mockResolvedValue(detalle);
     const app = await createTestApp();

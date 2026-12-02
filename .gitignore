@@ -35,3 +35,7 @@ Thumbs.db
 # Local reference artifacts (~683 MB of videos, spreadsheets, raw docs)
 # Kept intact on disk for reference, excluded from Git history
 artefactos/
+
+# Local uploaded files storage (portable StorageAdapter local driver)
+storage/
+apps/api/storage/

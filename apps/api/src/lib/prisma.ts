@@ -15,6 +15,8 @@ export const SOFT_DELETE_MODELS = new Set<string>([
   'ProveedorServicio',
   'Unidad',
   'UnidadDocumento',
+  'UnidadFoto',
+  'Archivo',
   'Servicio',
   'TarifarioServicio',
   'TarifarioCorrectivo',
@@ -58,6 +60,8 @@ export const REQUIRED_PARTIAL_UNIQUE_INDEXES = [
   'uq_valorizaciones_codigo_valorizacion_activo',
   'uq_empresa_configuracion_unica_activa',
   'uq_cuentas_bancarias_empresa_numero_activo',
+  'uq_archivos_storage_key_activo',
+  'uq_unidad_fotos_portada_activa',
 ] as const;
 
 export const rawPrisma = new PrismaClient();

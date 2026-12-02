@@ -20,6 +20,7 @@
     "@actio/shared": "workspace:*",
     "@fastify/cors": "^11.0.0",
     "@fastify/helmet": "^13.2.0",
+    "@fastify/multipart": "^10.1.9",
     "@fastify/rate-limit": "^11.3.0",
     "@prisma/client": "^6.8.2",
     "dotenv": "^16.5.0",

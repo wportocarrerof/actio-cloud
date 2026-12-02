@@ -17,6 +17,8 @@ const envSchema = z
       .string()
       .min(1, 'DATABASE_URL es obligatoria en apps/api/.env')
       .regex(/^postgres(ql)?:\/\//i, 'DATABASE_URL debe iniciar con postgresql:// o postgres://'),
+    STORAGE_DRIVER: z.enum(['LOCAL', 'S3', 'GCS']).optional(),
+    STORAGE_LOCAL_DIR: z.string().trim().min(1).optional(),
   })
   .superRefine((env, ctx) => {
     if (env.NODE_ENV === 'production') {

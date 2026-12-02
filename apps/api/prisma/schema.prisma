@@ -185,6 +185,27 @@ enum EstadoCotizacionEnum {
   @@map("estado_cotizacion_enum")
 }
 
+enum StorageDriverEnum {
+  LOCAL
+  S3
+  GCS
+
+  @@map("storage_driver_enum")
+}
+
+enum CategoriaFotoUnidadEnum {
+  FRONTAL
+  POSTERIOR
+  LATERAL_IZQ
+  LATERAL_DER
+  INTERIOR
+  TABLERO_ODOMETRO
+  MOTOR
+  OTRO
+
+  @@map("categoria_foto_unidad_enum")
+}
+
 // ============================================================================
 // 1. CATÁLOGO GEOGRÁFICO (sin auditoría ni soft delete)
 // ============================================================================
@@ -281,6 +302,12 @@ model Usuario {
   cuentasEmpresaCreadas CuentaBancariaEmpresa[]   @relation("CuentaEmpresaCreadoPor")
   cuentasEmpresaEdit    CuentaBancariaEmpresa[]   @relation("CuentaEmpresaActualizadoPor")
   cuentasEmpresaElim    CuentaBancariaEmpresa[]   @relation("CuentaEmpresaEliminadoPor")
+  archivosCreados       Archivo[]                 @relation("ArchivoCreadoPor")
+  archivosEditados      Archivo[]                 @relation("ArchivoActualizadoPor")
+  archivosEliminados    Archivo[]                 @relation("ArchivoEliminadoPor")
+  unidadFotosCreadas    UnidadFoto[]              @relation("UnidadFotoCreadoPor")
+  unidadFotosEditadas   UnidadFoto[]              @relation("UnidadFotoActualizadoPor")
+  unidadFotosEliminadas UnidadFoto[]              @relation("UnidadFotoEliminadoPor")
 
   @@index([email], map: "idx_usuarios_email")
   @@map("usuarios")
@@ -473,6 +500,7 @@ model Unidad {
   actualizadoPor    Usuario?           @relation("UnidadActualizadoPor", fields: [idActualizadoPor], references: [idUsuario], onDelete: Restrict, onUpdate: NoAction)
   eliminadoPor      Usuario?           @relation("UnidadEliminadoPor", fields: [idEliminadoPor], references: [idUsuario], onDelete: Restrict, onUpdate: NoAction)
   documentos        UnidadDocumento[]
+  fotos             UnidadFoto[]
   valorizacionItems ValorizacionItem[]
 
   @@index([idProveedor], map: "idx_unidades_id_proveedor")
@@ -483,6 +511,7 @@ model Unidad {
 model UnidadDocumento {
   idDocumentoUnidad String                  @id @default(dbgenerated("gen_random_uuid()")) @map("id_documento_unidad") @db.Uuid
   idUnidad          String                  @map("id_unidad") @db.Uuid
+  idArchivo         String?                 @map("id_archivo") @db.Uuid
   tipoDocumento     TipoDocumentoUnidadEnum @map("tipo_documento")
   numeroDocumento   String?                 @map("numero_documento") @db.VarChar(80)
   entidadEmisora    String?                 @map("entidad_emisora") @db.VarChar(120)
@@ -498,13 +527,42 @@ model UnidadDocumento {
   eliminadoEn       DateTime?               @map("eliminado_en") @db.Timestamptz
 
   unidad         Unidad   @relation(fields: [idUnidad], references: [idUnidad], onDelete: Restrict, onUpdate: NoAction)
+  archivo        Archivo? @relation(fields: [idArchivo], references: [idArchivo], onDelete: Restrict, onUpdate: NoAction)
   creadoPor      Usuario? @relation("UnidadDocumentoCreadoPor", fields: [idCreadoPor], references: [idUsuario], onDelete: Restrict, onUpdate: NoAction)
   actualizadoPor Usuario? @relation("UnidadDocumentoActualizadoPor", fields: [idActualizadoPor], references: [idUsuario], onDelete: Restrict, onUpdate: NoAction)
   eliminadoPor   Usuario? @relation("UnidadDocumentoEliminadoPor", fields: [idEliminadoPor], references: [idUsuario], onDelete: Restrict, onUpdate: NoAction)
 
   @@index([idUnidad], map: "idx_unidad_documentos_id_unidad")
+  @@index([idArchivo], map: "idx_unidad_documentos_id_archivo")
   @@index([fechaVencimiento], map: "idx_unidad_documentos_fecha_vencimiento")
   @@map("unidad_documentos")
+}
+
+model UnidadFoto {
+  idFotoUnidad     String                  @id @default(dbgenerated("gen_random_uuid()")) @map("id_foto_unidad") @db.Uuid
+  idUnidad         String                  @map("id_unidad") @db.Uuid
+  idArchivo        String                  @map("id_archivo") @db.Uuid
+  categoria        CategoriaFotoUnidadEnum @default(OTRO) @map("categoria")
+  descripcion      String?                 @map("descripcion") @db.VarChar(300)
+  fechaToma        DateTime?               @map("fecha_toma") @db.Date
+  orden            Int                     @default(0) @map("orden") @db.SmallInt
+  esPortada        Boolean                 @default(false) @map("es_portada")
+  idCreadoPor      String?                 @map("id_creado_por") @db.Uuid
+  creadoEn         DateTime                @default(now()) @map("creado_en") @db.Timestamptz
+  idActualizadoPor String?                 @map("id_actualizado_por") @db.Uuid
+  actualizadoEn    DateTime                @default(now()) @updatedAt @map("actualizado_en") @db.Timestamptz
+  idEliminadoPor   String?                 @map("id_eliminado_por") @db.Uuid
+  eliminadoEn      DateTime?               @map("eliminado_en") @db.Timestamptz
+
+  unidad         Unidad   @relation(fields: [idUnidad], references: [idUnidad], onDelete: Restrict, onUpdate: NoAction)
+  archivo        Archivo  @relation(fields: [idArchivo], references: [idArchivo], onDelete: Restrict, onUpdate: NoAction)
+  creadoPor      Usuario? @relation("UnidadFotoCreadoPor", fields: [idCreadoPor], references: [idUsuario], onDelete: Restrict, onUpdate: NoAction)
+  actualizadoPor Usuario? @relation("UnidadFotoActualizadoPor", fields: [idActualizadoPor], references: [idUsuario], onDelete: Restrict, onUpdate: NoAction)
+  eliminadoPor   Usuario? @relation("UnidadFotoEliminadoPor", fields: [idEliminadoPor], references: [idUsuario], onDelete: Restrict, onUpdate: NoAction)
+
+  @@index([idUnidad], map: "idx_unidad_fotos_id_unidad")
+  @@index([idArchivo], map: "idx_unidad_fotos_id_archivo")
+  @@map("unidad_fotos")
 }
 
 model Servicio {
@@ -875,4 +933,33 @@ model CuentaBancariaEmpresa {
 
   @@index([idEmpresa], map: "idx_cuentas_bancarias_empresa_id_empresa")
   @@map("cuentas_bancarias_empresa")
+}
+
+// ============================================================================
+// 9. REPOSITORIO TRANSVERSAL DE ARCHIVOS (STORAGE PORTABLE)
+// ============================================================================
+
+model Archivo {
+  idArchivo        String            @id @default(dbgenerated("gen_random_uuid()")) @map("id_archivo") @db.Uuid
+  storageDriver    StorageDriverEnum @default(LOCAL) @map("storage_driver")
+  storageKey       String            @map("storage_key") @db.VarChar(500)
+  nombreOriginal   String            @map("nombre_original") @db.VarChar(255)
+  mimeType         String            @map("mime_type") @db.VarChar(100)
+  tamanoBytes      Int               @map("tamano_bytes")
+  sha256           String            @map("sha256") @db.Char(64)
+  idCreadoPor      String?           @map("id_creado_por") @db.Uuid
+  creadoEn         DateTime          @default(now()) @map("creado_en") @db.Timestamptz
+  idActualizadoPor String?           @map("id_actualizado_por") @db.Uuid
+  actualizadoEn    DateTime          @default(now()) @updatedAt @map("actualizado_en") @db.Timestamptz
+  idEliminadoPor   String?           @map("id_eliminado_por") @db.Uuid
+  eliminadoEn      DateTime?         @map("eliminado_en") @db.Timestamptz
+
+  creadoPor        Usuario?          @relation("ArchivoCreadoPor", fields: [idCreadoPor], references: [idUsuario], onDelete: Restrict, onUpdate: NoAction)
+  actualizadoPor   Usuario?          @relation("ArchivoActualizadoPor", fields: [idActualizadoPor], references: [idUsuario], onDelete: Restrict, onUpdate: NoAction)
+  eliminadoPor     Usuario?          @relation("ArchivoEliminadoPor", fields: [idEliminadoPor], references: [idUsuario], onDelete: Restrict, onUpdate: NoAction)
+  unidadFotos      UnidadFoto[]
+  unidadDocumentos UnidadDocumento[]
+
+  @@index([sha256], map: "idx_archivos_sha256")
+  @@map("archivos")
 }

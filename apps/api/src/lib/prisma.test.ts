@@ -22,6 +22,8 @@ describe('prisma — auditoría y soft delete', () => {
     expect(SOFT_DELETE_MODELS.has('ProveedorServicio')).toBe(true);
     expect(SOFT_DELETE_MODELS.has('Unidad')).toBe(true);
     expect(SOFT_DELETE_MODELS.has('UnidadDocumento')).toBe(true);
+    expect(SOFT_DELETE_MODELS.has('UnidadFoto')).toBe(true);
+    expect(SOFT_DELETE_MODELS.has('Archivo')).toBe(true);
     expect(SOFT_DELETE_MODELS.has('Servicio')).toBe(true);
     expect(SOFT_DELETE_MODELS.has('TarifarioServicio')).toBe(true);
     expect(SOFT_DELETE_MODELS.has('TarifarioCorrectivo')).toBe(true);
@@ -30,7 +32,7 @@ describe('prisma — auditoría y soft delete', () => {
     expect(SOFT_DELETE_MODELS.has('Valorizacion')).toBe(true);
     expect(SOFT_DELETE_MODELS.has('EmpresaConfiguracion')).toBe(true);
     expect(SOFT_DELETE_MODELS.has('CuentaBancariaEmpresa')).toBe(true);
-    expect(SOFT_DELETE_MODELS.size).toBe(18);
+    expect(SOFT_DELETE_MODELS.size).toBe(20);
   });
 
   it('construye payload de borrado lógico con actor y marca activo=false', () => {

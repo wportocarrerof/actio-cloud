@@ -288,6 +288,77 @@ export const ESTADO_VIGENCIA_LABELS: Record<EstadoVigenciaDocumento, string> = {
 export const ALERTAS_MANTENIMIENTO = ['OK', 'PROXIMO', 'VENCIDO'] as const;
 export type AlertaMantenimiento = (typeof ALERTAS_MANTENIMIENTO)[number];
 
+export const CATEGORIAS_FOTO_UNIDAD = [
+  'FRONTAL',
+  'POSTERIOR',
+  'LATERAL_IZQ',
+  'LATERAL_DER',
+  'INTERIOR',
+  'TABLERO_ODOMETRO',
+  'MOTOR',
+  'OTRO',
+] as const;
+export type CategoriaFotoUnidad = (typeof CATEGORIAS_FOTO_UNIDAD)[number];
+
+export const CATEGORIA_FOTO_UNIDAD_LABELS: Record<CategoriaFotoUnidad, string> = {
+  FRONTAL: 'Frontal',
+  POSTERIOR: 'Posterior',
+  LATERAL_IZQ: 'Lateral izquierdo',
+  LATERAL_DER: 'Lateral derecho',
+  INTERIOR: 'Interior / Cabina',
+  TABLERO_ODOMETRO: 'Tablero / Odómetro',
+  MOTOR: 'Motor',
+  OTRO: 'Detalle / Otro',
+};
+
+export const FOTO_UNIDAD_MIME_TYPES = ['image/jpeg', 'image/png', 'image/webp'] as const;
+export type FotoUnidadMimeType = (typeof FOTO_UNIDAD_MIME_TYPES)[number];
+
+export const FOTO_UNIDAD_MAX_BYTES = 8 * 1024 * 1024; // 8 MiB
+export const MAX_FOTOS_POR_UNIDAD = 30;
+
+export const DOCUMENTO_ADJUNTO_MIME_TYPES = [
+  'application/pdf',
+  'image/jpeg',
+  'image/png',
+  'image/webp',
+] as const;
+export type DocumentoAdjuntoMimeType = (typeof DOCUMENTO_ADJUNTO_MIME_TYPES)[number];
+
+export const DOCUMENTO_ADJUNTO_MAX_BYTES = 10 * 1024 * 1024; // 10 MiB
+
+export interface ArchivoAdjuntoDto {
+  idArchivo: string;
+  nombreOriginal: string;
+  mimeType: string;
+  tamanoBytes: number;
+  url: string;
+  urlDescarga: string;
+  creadoEn: string;
+}
+
+export interface UnidadFotoDto {
+  idFotoUnidad: string;
+  idUnidad: string;
+  idArchivo: string;
+  categoria: CategoriaFotoUnidad;
+  descripcion: string | null;
+  fechaToma: string | null;
+  orden: number;
+  esPortada: boolean;
+  archivo: ArchivoAdjuntoDto;
+  creadoEn: string;
+  actualizadoEn: string;
+}
+
+export interface UpdateUnidadFotoInput {
+  categoria?: CategoriaFotoUnidad;
+  descripcion?: string | null;
+  fechaToma?: string | null;
+  orden?: number;
+  esPortada?: boolean;
+}
+
 export const CATEGORIAS_SERVICIO = [
   'FLOTA',
   'PERSONAL',
@@ -342,6 +413,8 @@ export interface UnidadResumenProveedorDto {
 export interface UnidadDocumentoDto {
   idDocumentoUnidad: string;
   idUnidad: string;
+  idArchivo: string | null;
+  archivo: ArchivoAdjuntoDto | null;
   tipoDocumento: TipoDocumentoUnidad;
   numeroDocumento: string | null;
   entidadEmisora: string | null;
@@ -374,6 +447,8 @@ export interface UnidadDto {
   alertaMantenimiento: AlertaMantenimiento;
   estado: EstadoUnidad;
   fotosUrls: string[];
+  totalFotos: number;
+  fotoPortadaUrl: string | null;
   activo: boolean;
   totalDocumentos: number;
   documentosPorVencer: number;
@@ -384,6 +459,7 @@ export interface UnidadDto {
 
 export interface UnidadDetalleDto extends UnidadDto {
   documentos: UnidadDocumentoDto[];
+  fotos: UnidadFotoDto[];
 }
 
 export interface UnidadResumenDto {
