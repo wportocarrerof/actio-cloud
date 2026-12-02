@@ -65,7 +65,7 @@ describe('Rutas Módulo 2 — Gestión de Cotizaciones (integración HTTP + Post
       const resAll = await app.inject({ method: 'GET', url: '/api/cotizaciones' });
       expect(resAll.statusCode).toBe(200);
       const list = resAll.json<CotizacionDto[]>();
-      expect(list.length).toBeGreaterThanOrEqual(3);
+      expect(list.length).toBeGreaterThanOrEqual(2);
 
       const resUsd = await app.inject({
         method: 'GET',

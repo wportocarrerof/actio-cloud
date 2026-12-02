@@ -231,11 +231,17 @@ export function CotizacionItemFormDialog({
     const found = tarifas.find((t) => t.idTarifaServicio === selectedId);
     if (!found) return;
 
+    const sinUnidad = found.servicio.vinculoUnidad === 'NO_APLICA';
     setIdServicio(found.idServicio);
     setDescripcion(found.descripcion);
     setUnidadCobro(found.unidadCobro);
 
-    if (servicioUsaCamposFlota(found.servicio)) {
+    if (sinUnidad) {
+      setIdUnidad('');
+      setTipoUnidad('');
+      setKmLibreIncluido('');
+      setTarifaKmExcedente('');
+    } else if (servicioUsaCamposFlota(found.servicio)) {
       setTipoUnidad(found.tipoUnidad ?? '');
       setKmLibreIncluido(found.kmIncluido !== null ? String(found.kmIncluido) : '');
       setTarifaKmExcedente(found.tarifaKmAdicional ?? '');
@@ -258,6 +264,22 @@ export function CotizacionItemFormDialog({
 
     if (found.costoReferencial && found.monedaCosto === cotizacion.moneda) {
       setTarifaProveedorPactada(found.costoReferencial);
+    }
+  };
+
+  const handleServicioSelect = (nextServicioId: string) => {
+    setIdServicio(nextServicioId);
+    if (!nextServicioId) return;
+    const srv = servicios.find((s) => s.idServicio === nextServicioId) ?? null;
+    if (!srv) return;
+    if (srv.vinculoUnidad === 'NO_APLICA') {
+      setIdUnidad('');
+      setTipoUnidad('');
+      setKmLibreIncluido('');
+      setTarifaKmExcedente('');
+    } else if (!servicioUsaCamposFlota(srv)) {
+      setKmLibreIncluido('');
+      setTarifaKmExcedente('');
     }
   };
 
@@ -326,6 +348,20 @@ export function CotizacionItemFormDialog({
     return { subtotal, costoProv, margen };
   }, [cantidadUnidades, cantidadPeriodos, tarifaPactada, tarifaProveedorPactada, cotizacion.incluyeIgv]);
 
+  const esCobroPuntual = unidadCobro === 'SERVICIO' || unidadCobro === 'UNIDAD';
+  const servicioSinUnidad = selectedServicio !== null && selectedServicio.vinculoUnidad === 'NO_APLICA';
+  const showTipoUnidadField = !servicioSinUnidad;
+  const showKmFields =
+    !servicioSinUnidad &&
+    (selectedServicio !== null
+      ? servicioUsaCamposFlota(selectedServicio)
+      : esFlotaCotizacion || kmLibreIncluido !== '' || tarifaKmExcedente !== '');
+  const showUnidadField =
+    !servicioSinUnidad &&
+    (esFlotaCotizacion ||
+      idUnidad !== '' ||
+      (selectedServicio !== null && selectedServicio.vinculoUnidad !== 'NO_APLICA'));
+
   const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     setFormError(null);
@@ -341,16 +377,18 @@ export function CotizacionItemFormDialog({
       const payload: CreateCotizacionItemInput = {
         idTarifaServicio: idTarifaServicio || null,
         idServicio: idServicio || null,
-        idUnidad: idUnidad || null,
+        idUnidad: servicioSinUnidad ? null : idUnidad || null,
         idProveedorAsignado: idProveedorAsignado || null,
-        tipoUnidad: tipoUnidad.trim() || null,
+        tipoUnidad: servicioSinUnidad ? null : tipoUnidad.trim() || null,
         descripcion: descripcion.trim(),
         cantidadUnidades: Number(cantidadUnidades),
         cantidadPeriodos: Number(cantidadPeriodos),
         unidadCobro,
         tarifaPactada: Number(tarifaPactada),
-        kmLibreIncluido: kmLibreIncluido.trim() !== '' ? Number(kmLibreIncluido) : null,
-        tarifaKmExcedente: tarifaKmExcedente.trim() !== '' ? Number(tarifaKmExcedente) : null,
+        kmLibreIncluido:
+          showKmFields && kmLibreIncluido.trim() !== '' ? Number(kmLibreIncluido) : null,
+        tarifaKmExcedente:
+          showKmFields && tarifaKmExcedente.trim() !== '' ? Number(tarifaKmExcedente) : null,
         tarifaProveedorPactada:
           tarifaProveedorPactada.trim() !== '' ? Number(tarifaProveedorPactada) : null,
         rutaOSede: rutaOSede.trim() || null,
@@ -369,17 +407,6 @@ export function CotizacionItemFormDialog({
       setSubmitting(false);
     }
   };
-
-  const esCobroPuntual = unidadCobro === 'SERVICIO' || unidadCobro === 'UNIDAD';
-  const showKmFields =
-    esFlotaCotizacion ||
-    (selectedServicio !== null && servicioUsaCamposFlota(selectedServicio)) ||
-    kmLibreIncluido !== '' ||
-    tarifaKmExcedente !== '';
-  const showUnidadField =
-    esFlotaCotizacion ||
-    idUnidad !== '' ||
-    (selectedServicio !== null && selectedServicio.vinculoUnidad !== 'NO_APLICA');
 
   return (
     <ModalDialog
@@ -429,14 +456,14 @@ export function CotizacionItemFormDialog({
           </select>
         </div>
 
-        <div className="form-row-2">
+        <div className={showTipoUnidadField ? 'form-row-2' : undefined}>
           <div className="field">
             <label htmlFor={servicioId}>Servicio del catálogo</label>
             <select
               id={servicioId}
               name="idServicio"
               value={idServicio}
-              onChange={(e) => setIdServicio(e.target.value)}
+              onChange={(e) => handleServicioSelect(e.target.value)}
             >
               <option value="">Opcional</option>
               {servicios
@@ -449,28 +476,30 @@ export function CotizacionItemFormDialog({
             </select>
           </div>
 
-          <div className="field">
-            <label htmlFor={tipoUnidadId}>Tipo de unidad / Referencia</label>
-            <input
-              id={tipoUnidadId}
-              name="tipoUnidad"
-              type="text"
-              list={tipoUnidadListId}
-              maxLength={60}
-              value={tipoUnidad}
-              onChange={(e) => setTipoUnidad(e.target.value)}
-              placeholder={
-                esFlotaCotizacion
-                  ? 'Ej. Camioneta Pickup, SUV, Van'
-                  : 'Ej. Mitsubishi L200, Varias o vacío'
-              }
-            />
-            <datalist id={tipoUnidadListId}>
-              {TIPOS_UNIDAD_SUGERIDOS.map((u) => (
-                <option key={u} value={u} />
-              ))}
-            </datalist>
-          </div>
+          {showTipoUnidadField ? (
+            <div className="field">
+              <label htmlFor={tipoUnidadId}>Tipo de unidad / Referencia</label>
+              <input
+                id={tipoUnidadId}
+                name="tipoUnidad"
+                type="text"
+                list={tipoUnidadListId}
+                maxLength={60}
+                value={tipoUnidad}
+                onChange={(e) => setTipoUnidad(e.target.value)}
+                placeholder={
+                  esFlotaCotizacion
+                    ? 'Ej. Camioneta Pickup, SUV, Van'
+                    : 'Ej. Mitsubishi L200, Varias o vacío'
+                }
+              />
+              <datalist id={tipoUnidadListId}>
+                {TIPOS_UNIDAD_SUGERIDOS.map((u) => (
+                  <option key={u} value={u} />
+                ))}
+              </datalist>
+            </div>
+          ) : null}
         </div>
 
         {showUnidadField ? (
@@ -539,7 +568,8 @@ export function CotizacionItemFormDialog({
         <div className="form-row-3">
           <div className="field">
             <label htmlFor={cantidadUnidId}>
-              {esCobroPuntual ? 'Cantidad' : 'Unidades'} <span aria-hidden="true">*</span>
+              {esCobroPuntual || servicioSinUnidad ? 'Cantidad' : 'Unidades'}{' '}
+              <span aria-hidden="true">*</span>
             </label>
             <input
               id={cantidadUnidId}
