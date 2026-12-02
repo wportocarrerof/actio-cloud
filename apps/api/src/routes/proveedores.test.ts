@@ -259,6 +259,42 @@ describe('Rutas Submódulo 1.2 — Proveedores y Cuentas Bancarias', () => {
     expect(res.json<ApiErrorResponse>().code).toBe('VALIDATION_ERROR');
   });
 
+  it('GET /api/proveedor-servicios lista tarifas de compra globales con filtros', async () => {
+    const spy = vi
+      .spyOn(proveedoresService, 'listAllServiciosProveedores')
+      .mockResolvedValue([
+        {
+          ...mockProveedorServicio,
+          proveedor: {
+            idProveedor: PROVEEDOR_ID,
+            nomProveedor: 'RENTA CAR DEL SUR S.A.C.',
+            docProveedor: '20558123456',
+            activo: true,
+          },
+        },
+      ]);
+    const app = await createTestApp();
+
+    const res = await app.inject({
+      method: 'GET',
+      url: '/api/proveedor-servicios?q=Pickup&moneda=USD&activo=true',
+    });
+    await app.close();
+
+    expect(res.statusCode).toBe(200);
+    expect(spy).toHaveBeenCalledWith({
+      q: 'Pickup',
+      idProveedor: undefined,
+      idServicio: undefined,
+      categoria: undefined,
+      moneda: 'USD',
+      activo: true,
+      limit: 100,
+      offset: 0,
+    });
+    expect(res.json()).toHaveLength(1);
+  });
+
   it('DELETE /api/proveedor-servicios/:idProveedorServicio responde 204', async () => {
     const spy = vi.spyOn(proveedoresService, 'deleteServicioProveedor').mockResolvedValue();
     const app = await createTestApp();

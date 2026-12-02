@@ -24,6 +24,7 @@ interface CatalogoServiciosTabProps {
   onCategoriaFiltroChange: (value: CategoriaServicioFiltro) => void;
   onActivoFiltroChange: (value: EstadoActivoFiltro) => void;
   onViewTarifas: (servicio: ServicioDto) => void;
+  onViewTarifasProveedor: (servicio: ServicioDto) => void;
   onCreateTarifa: (servicio: ServicioDto) => void;
   onEdit: (servicio: ServicioDto) => void;
   onToggleActivo: (servicio: ServicioDto) => void;
@@ -50,6 +51,7 @@ export function CatalogoServiciosTab({
   onCategoriaFiltroChange,
   onActivoFiltroChange,
   onViewTarifas,
+  onViewTarifasProveedor,
   onCreateTarifa,
   onEdit,
   onToggleActivo,
@@ -270,10 +272,15 @@ export function CatalogoServiciosTab({
                         {srv.totalTarifas ?? 0}{' '}
                         {(srv.totalTarifas ?? 0) === 1 ? 'tarifa venta' : 'tarifas venta'}
                       </button>
-                      <span className="cell-sub">
+                      <button
+                        type="button"
+                        className="breadcrumb-link"
+                        onClick={() => onViewTarifasProveedor(srv)}
+                        title="Ver tarifas de compra de proveedores para este servicio"
+                      >
                         {srv.totalProveedores ?? 0}{' '}
-                        {(srv.totalProveedores ?? 0) === 1 ? 'costo prov.' : 'costos prov.'}
-                      </span>
+                        {(srv.totalProveedores ?? 0) === 1 ? 'tarifa prov.' : 'tarifas prov.'}
+                      </button>
                     </div>
                   </td>
                   <td>

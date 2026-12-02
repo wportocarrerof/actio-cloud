@@ -6,6 +6,7 @@ import type {
   ProveedorDisponibilidadDto,
   ProveedorDto,
   ProveedorServicioDto,
+  ProveedorServicioListadoDto,
   UbigeoDto,
   UnidadMedida,
   UnidadResumenDto,
@@ -16,6 +17,7 @@ import type {
   CreateCuentaBancariaParsed,
   CreateProveedorParsed,
   CreateProveedorServicioParsed,
+  ListProveedorServiciosQuery,
   UpdateCuentaBancariaParsed,
   UpdateProveedorParsed,
   UpdateProveedorServicioParsed,
@@ -649,6 +651,62 @@ export const proveedoresService = {
       where: { idCuentaBancaria, eliminadoEn: null },
       data: buildSoftDeleteData(actorId, true),
     });
+  },
+
+  async listAllServiciosProveedores(
+    filters: ListProveedorServiciosQuery,
+  ): Promise<ProveedorServicioListadoDto[]> {
+    const where: Prisma.ProveedorServicioWhereInput = {
+      proveedor: { eliminadoEn: null },
+      servicio: { eliminadoEn: null },
+    };
+
+    if (filters.q) {
+      const escaped = escapeLikeQuery(filters.q);
+      where.OR = [
+        { descripcionTarifa: { contains: escaped, mode: 'insensitive' } },
+        { observaciones: { contains: escaped, mode: 'insensitive' } },
+        { proveedor: { nomProveedor: { contains: escaped, mode: 'insensitive' } } },
+        { proveedor: { docProveedor: { contains: escaped, mode: 'insensitive' } } },
+        { servicio: { nombreServicio: { contains: escaped, mode: 'insensitive' } } },
+        { servicio: { codigo: { contains: escaped, mode: 'insensitive' } } },
+      ];
+    }
+    if (filters.idProveedor) where.idProveedor = filters.idProveedor;
+    if (filters.idServicio) where.idServicio = filters.idServicio;
+    if (filters.categoria) {
+      where.servicio = { eliminadoEn: null, categoria: filters.categoria };
+    }
+    if (filters.moneda) where.moneda = filters.moneda;
+    if (filters.activo !== undefined) where.activo = filters.activo;
+
+    const rows = await prisma.proveedorServicio.findMany({
+      where,
+      include: {
+        servicio: true,
+        proveedor: {
+          select: {
+            idProveedor: true,
+            nomProveedor: true,
+            docProveedor: true,
+            activo: true,
+          },
+        },
+      },
+      orderBy: [
+        { activo: 'desc' },
+        { servicio: { categoria: 'asc' } },
+        { proveedor: { nomProveedor: 'asc' } },
+        { descripcionTarifa: 'asc' },
+      ],
+      take: filters.limit,
+      skip: filters.offset,
+    });
+
+    return rows.map((row) => ({
+      ...mapProveedorServicio(row),
+      proveedor: row.proveedor,
+    }));
   },
 
   async listServiciosProveedor(idProveedor: string): Promise<ProveedorServicioDto[]> {

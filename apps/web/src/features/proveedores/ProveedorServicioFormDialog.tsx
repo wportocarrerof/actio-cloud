@@ -6,6 +6,7 @@ import {
   UNIDADES_MEDIDA,
   type CreateProveedorServicioInput,
   type Moneda,
+  type ProveedorDto,
   type ProveedorServicioDto,
   type ServicioDto,
   type UnidadMedida,
@@ -18,12 +19,16 @@ import { useFormValidationAria } from '../../lib/useFormValidationAria';
 
 interface ProveedorServicioFormDialogProps {
   open: boolean;
-  proveedorNombre: string;
+  proveedorNombre?: string;
+  proveedores?: ProveedorDto[];
+  defaultProveedorId?: string;
+  defaultServicioId?: string;
   catalogoServicios: ServicioDto[];
   proveedorServicio: ProveedorServicioDto | null;
   onClose: () => void;
   onSubmit: (
     data: CreateProveedorServicioInput | UpdateProveedorServicioInput,
+    selectedProveedorId?: string,
   ) => Promise<void>;
 }
 
@@ -48,17 +53,24 @@ function getTarifaCompraPlaceholder(servicio: ServicioDto | null): string {
 export function ProveedorServicioFormDialog({
   open,
   proveedorNombre,
+  proveedores,
+  defaultProveedorId,
+  defaultServicioId,
   catalogoServicios,
   proveedorServicio,
   onClose,
   onSubmit,
 }: ProveedorServicioFormDialogProps) {
   const formRef = useRef<HTMLFormElement>(null);
+  const proveedorSelectRef = useRef<HTMLSelectElement>(null);
   const firstSelectRef = useRef<HTMLSelectElement>(null);
   const descInputRef = useRef<HTMLInputElement>(null);
   const monedaSelectRef = useRef<HTMLSelectElement>(null);
   const idPrefix = useId();
 
+  const needsProveedorPicker = Boolean(proveedores) && !proveedorServicio;
+
+  const [idProveedor, setIdProveedor] = useState('');
   const [idServicio, setIdServicio] = useState('');
   const [descripcionTarifa, setDescripcionTarifa] = useState('');
   const [moneda, setMoneda] = useState<Moneda | ''>('');
@@ -71,6 +83,11 @@ export function ProveedorServicioFormDialog({
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
   useFormValidationAria(formRef, open);
+
+  const proveedoresActivos = useMemo(
+    () => (proveedores ?? []).filter((p) => p.activo || p.idProveedor === defaultProveedorId),
+    [proveedores, defaultProveedorId],
+  );
 
   const availableByCategory = useMemo(() => {
     const filtered = catalogoServicios.filter((s) => s.esTercerizable);
@@ -95,6 +112,7 @@ export function ProveedorServicioFormDialog({
     monedaSelectRef.current?.setCustomValidity('');
 
     if (proveedorServicio) {
+      setIdProveedor(proveedorServicio.idProveedor);
       setIdServicio(proveedorServicio.idServicio);
       setDescripcionTarifa(proveedorServicio.descripcionTarifa);
       setMoneda(proveedorServicio.moneda ?? '');
@@ -104,16 +122,23 @@ export function ProveedorServicioFormDialog({
       setActivo(proveedorServicio.activo);
       requestAnimationFrame(() => descInputRef.current?.focus());
     } else {
-      setIdServicio('');
+      setIdProveedor(defaultProveedorId ?? '');
+      setIdServicio(defaultServicioId ?? '');
       setDescripcionTarifa('');
       setMoneda('PEN');
       setCostoReferencial('');
       setUnidadMedida('');
       setObservaciones('');
       setActivo(true);
-      requestAnimationFrame(() => firstSelectRef.current?.focus());
+      requestAnimationFrame(() => {
+        if (needsProveedorPicker) {
+          proveedorSelectRef.current?.focus();
+        } else {
+          firstSelectRef.current?.focus();
+        }
+      });
     }
-  }, [open, proveedorServicio]);
+  }, [open, proveedorServicio, defaultProveedorId, defaultServicioId, needsProveedorPicker]);
 
   useEffect(() => {
     if (!open || !monedaSelectRef.current) return;
@@ -140,24 +165,30 @@ export function ProveedorServicioFormDialog({
     setErrorMessage(null);
     try {
       if (proveedorServicio) {
-        await onSubmit({
-          descripcionTarifa: descripcionTarifa.trim(),
-          moneda: nextMoneda,
-          costoReferencial: nextCosto,
-          unidadMedida: nextUnidadMedida,
-          observaciones: observaciones.trim() || null,
-          activo,
-        });
+        await onSubmit(
+          {
+            descripcionTarifa: descripcionTarifa.trim(),
+            moneda: nextMoneda,
+            costoReferencial: nextCosto,
+            unidadMedida: nextUnidadMedida,
+            observaciones: observaciones.trim() || null,
+            activo,
+          },
+          proveedorServicio.idProveedor,
+        );
       } else {
-        await onSubmit({
-          idServicio,
-          descripcionTarifa: descripcionTarifa.trim(),
-          moneda: nextMoneda,
-          costoReferencial: nextCosto,
-          unidadMedida: nextUnidadMedida,
-          observaciones: observaciones.trim() || null,
-          activo,
-        });
+        await onSubmit(
+          {
+            idServicio,
+            descripcionTarifa: descripcionTarifa.trim(),
+            moneda: nextMoneda,
+            costoReferencial: nextCosto,
+            unidadMedida: nextUnidadMedida,
+            observaciones: observaciones.trim() || null,
+            activo,
+          },
+          idProveedor || undefined,
+        );
       }
       onClose();
     } catch (error) {
@@ -177,13 +208,47 @@ export function ProveedorServicioFormDialog({
       title={
         proveedorServicio ? 'Editar tarifa de compra' : 'Nueva tarifa de compra del proveedor'
       }
-      subtitle={`Proveedor: ${proveedorNombre} · Costo al que te factura este proveedor (uso interno y valorización de proveedores).`}
+      subtitle={
+        proveedorNombre
+          ? `Proveedor: ${proveedorNombre} · Costo al que te factura este proveedor (uso interno y valorización de proveedores).`
+          : 'Registra el costo al que te factura el proveedor por un servicio del catálogo.'
+      }
       onClose={onClose}
     >
       <form ref={formRef} onSubmit={handleSubmit} className="form-grid" noValidate>
         {errorMessage ? (
           <div className="alert alert--error" role="alert">
             {errorMessage}
+          </div>
+        ) : null}
+
+        {needsProveedorPicker ? (
+          <div className="field">
+            <label htmlFor={`${idPrefix}-prov`}>Proveedor *</label>
+            <select
+              ref={proveedorSelectRef}
+              id={`${idPrefix}-prov`}
+              name="idProveedor"
+              required
+              value={idProveedor}
+              onChange={(e) => setIdProveedor(e.target.value)}
+              data-error={`${idPrefix}-prov-err`}
+            >
+              <option value="" disabled>
+                Seleccione un proveedor...
+              </option>
+              {proveedoresActivos.map((p) => (
+                <option key={p.idProveedor} value={p.idProveedor}>
+                  {p.nomProveedor} ({p.docProveedor})
+                </option>
+              ))}
+            </select>
+            <div id={`${idPrefix}-prov-err`} className="error-msg">
+              <span role="img" aria-label="Error">
+                ⚠
+              </span>{' '}
+              Debe seleccionar un proveedor.
+            </div>
           </div>
         ) : null}
 

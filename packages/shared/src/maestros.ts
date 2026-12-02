@@ -462,6 +462,10 @@ export interface ProveedorServicioDto {
   actualizadoEn: string;
 }
 
+export interface ProveedorServicioListadoDto extends ProveedorServicioDto {
+  proveedor: UnidadResumenProveedorDto;
+}
+
 export interface CreateProveedorServicioInput {
   idServicio: string;
   descripcionTarifa: string;

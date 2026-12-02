@@ -1,4 +1,9 @@
-import { MONEDAS, TIPOS_CUENTA_BANCARIA, UNIDADES_MEDIDA } from '@actio/shared';
+import {
+  CATEGORIAS_SERVICIO,
+  MONEDAS,
+  TIPOS_CUENTA_BANCARIA,
+  UNIDADES_MEDIDA,
+} from '@actio/shared';
 import { z } from 'zod';
 import { normalizeRucDni, RUC_DNI_REGEX, UBIGEO_INEI_REGEX } from './clientes.js';
 
@@ -252,5 +257,48 @@ export const updateProveedorServicioSchema = z
     }
   });
 
+export const listProveedorServiciosQuerySchema = z.object({
+  q: z
+    .string()
+    .trim()
+    .max(120)
+    .optional()
+    .transform((v) => (v && v.length > 0 ? v : undefined)),
+  idProveedor: z
+    .string()
+    .trim()
+    .optional()
+    .transform((v) => (v && v.length > 0 ? v : undefined))
+    .pipe(z.string().uuid('idProveedor debe ser UUID válido').optional()),
+  idServicio: z
+    .string()
+    .trim()
+    .optional()
+    .transform((v) => (v && v.length > 0 ? v : undefined))
+    .pipe(z.string().uuid('idServicio debe ser UUID válido').optional()),
+  categoria: z
+    .enum(['all', ...CATEGORIAS_SERVICIO])
+    .optional()
+    .default('all')
+    .transform((v) => (v === 'all' ? undefined : v)),
+  moneda: z
+    .enum(['all', ...MONEDAS])
+    .optional()
+    .default('all')
+    .transform((v) => (v === 'all' ? undefined : v)),
+  activo: z
+    .enum(['true', 'false', 'all'])
+    .optional()
+    .default('all')
+    .transform((v) => {
+      if (v === 'true') return true;
+      if (v === 'false') return false;
+      return undefined;
+    }),
+  limit: z.coerce.number().int().min(1).max(200).optional().default(100),
+  offset: z.coerce.number().int().min(0).optional().default(0),
+});
+
+export type ListProveedorServiciosQuery = z.infer<typeof listProveedorServiciosQuerySchema>;
 export type CreateProveedorServicioParsed = z.infer<typeof createProveedorServicioSchema>;
 export type UpdateProveedorServicioParsed = z.infer<typeof updateProveedorServicioSchema>;

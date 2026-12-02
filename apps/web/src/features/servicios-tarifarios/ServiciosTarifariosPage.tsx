@@ -1,8 +1,12 @@
 import type {
+  CreateProveedorServicioInput,
   CreateServicioInput,
   CreateTarifarioServicioInput,
+  ProveedorDto,
+  ProveedorServicioListadoDto,
   ServicioDto,
   TarifarioServicioDto,
+  UpdateProveedorServicioInput,
   UpdateServicioInput,
   UpdateTarifarioServicioInput,
 } from '@actio/shared';
@@ -10,6 +14,7 @@ import { servicioUsaCamposFlota } from '@actio/shared';
 import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
 import { ConfirmDialog } from '../../components/ConfirmDialog';
 import { api, ApiClientError } from '../../lib/api';
+import { ProveedorServicioFormDialog } from '../proveedores/ProveedorServicioFormDialog';
 import {
   CatalogoServiciosTab,
   type CategoriaServicioFiltro,
@@ -21,24 +26,32 @@ import {
   TarifarioServiciosTab,
   type MonedaFiltro as TarifaMonedaFiltro,
 } from './TarifarioServiciosTab';
+import { TarifasProveedoresTab } from './TarifasProveedoresTab';
 
-type TarifariosTab = 'catalogo' | 'tarifas';
+type TarifariosTab = 'catalogo' | 'tarifas' | 'proveedores';
 
 type DeleteTarget =
   | { kind: 'servicio'; item: ServicioDto }
-  | { kind: 'tarifa'; item: TarifarioServicioDto };
+  | { kind: 'tarifa'; item: TarifarioServicioDto }
+  | { kind: 'tarifaProveedor'; item: ProveedorServicioListadoDto };
+
+interface ServiciosTarifariosPageProps {
+  onOpenProveedor?: (idProveedor: string) => void;
+}
 
 function readTabFromLocation(): TarifariosTab {
   const raw = new URLSearchParams(window.location.search).get('tab');
   if (raw === 'tarifas' || raw === 'correctivos') return 'tarifas';
+  if (raw === 'proveedores') return 'proveedores';
   return 'catalogo';
 }
 
-export function ServiciosTarifariosPage() {
+export function ServiciosTarifariosPage({ onOpenProveedor }: ServiciosTarifariosPageProps) {
   const [activeTab, setActiveTab] = useState<TarifariosTab>(() => readTabFromLocation());
 
   const [servicios, setServicios] = useState<ServicioDto[]>([]);
   const [allServicios, setAllServicios] = useState<ServicioDto[]>([]);
+  const [allProveedores, setAllProveedores] = useState<ProveedorDto[]>([]);
   const [loadingServicios, setLoadingServicios] = useState(true);
   const [srvSearch, setSrvSearch] = useState('');
   const [srvCatFiltro, setSrvCatFiltro] = useState<CategoriaServicioFiltro>('all');
@@ -51,6 +64,14 @@ export function ServiciosTarifariosPage() {
   const [tarServicioFiltro, setTarServicioFiltro] = useState('');
   const [tarMonedaFiltro, setTarMonedaFiltro] = useState<TarifaMonedaFiltro>('all');
   const [tarActivoFiltro, setTarActivoFiltro] = useState<EstadoActivoFiltro>('all');
+
+  const [provTarifas, setProvTarifas] = useState<ProveedorServicioListadoDto[]>([]);
+  const [loadingProvTarifas, setLoadingProvTarifas] = useState(true);
+  const [provSearch, setProvSearch] = useState('');
+  const [provProveedorFiltro, setProvProveedorFiltro] = useState('');
+  const [provServicioFiltro, setProvServicioFiltro] = useState('');
+  const [provMonedaFiltro, setProvMonedaFiltro] = useState<TarifaMonedaFiltro>('all');
+  const [provActivoFiltro, setProvActivoFiltro] = useState<EstadoActivoFiltro>('all');
 
   const [pageError, setPageError] = useState<string | null>(null);
   const [refreshTick, setRefreshTick] = useState(0);
@@ -66,12 +87,20 @@ export function ServiciosTarifariosPage() {
     defaultServicioId?: string;
   }>({ open: false, item: null });
 
+  const [provTarifaDialog, setProvTarifaDialog] = useState<{
+    open: boolean;
+    item: ProveedorServicioListadoDto | null;
+    defaultProveedorId?: string;
+    defaultServicioId?: string;
+  }>({ open: false, item: null });
+
   const [deleteTarget, setDeleteTarget] = useState<DeleteTarget | null>(null);
   const [deleteBusy, setDeleteBusy] = useState(false);
   const [deleteError, setDeleteError] = useState<string | null>(null);
 
   const tabCatalogoRef = useRef<HTMLButtonElement>(null);
   const tabTarifasRef = useRef<HTMLButtonElement>(null);
+  const tabProveedoresRef = useRef<HTMLButtonElement>(null);
 
   useEffect(() => {
     const onPopState = () => {
@@ -89,10 +118,11 @@ export function ServiciosTarifariosPage() {
   }, []);
 
   const handleTabKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
-    const order: TarifariosTab[] = ['catalogo', 'tarifas'];
+    const order: TarifariosTab[] = ['catalogo', 'tarifas', 'proveedores'];
     const refs: Record<TarifariosTab, HTMLButtonElement | null> = {
       catalogo: tabCatalogoRef.current,
       tarifas: tabTarifasRef.current,
+      proveedores: tabProveedoresRef.current,
     };
     const currentIdx = order.indexOf(activeTab);
     let nextIdx: number | null = null;
@@ -112,12 +142,17 @@ export function ServiciosTarifariosPage() {
     nextBtn?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
   };
 
-  // Cargar lista completa de servicios para selectores y filtros del tarifario
+  // Cargar listas base de servicios y proveedores para selectores y filtros
   useEffect(() => {
     const controller = new AbortController();
-    api
-      .listServicios({ activo: 'all' }, controller.signal)
-      .then((rows) => setAllServicios(rows))
+    Promise.all([
+      api.listServicios({ activo: 'all' }, controller.signal),
+      api.listProveedores({ activo: 'all' }, controller.signal),
+    ])
+      .then(([srvRows, provRows]) => {
+        setAllServicios(srvRows);
+        setAllProveedores(provRows);
+      })
       .catch((error: unknown) => {
         if (error instanceof DOMException && error.name === 'AbortError') return;
       });
@@ -200,14 +235,63 @@ export function ServiciosTarifariosPage() {
     };
   }, [tarSearch, tarCatFiltro, tarServicioFiltro, tarMonedaFiltro, tarActivoFiltro, refreshTick]);
 
+  // Cargar Tarifas de Proveedores (globales)
+  useEffect(() => {
+    const controller = new AbortController();
+    setLoadingProvTarifas(true);
+    const timer = window.setTimeout(() => {
+      api
+        .listAllServiciosProveedores(
+          {
+            q: provSearch,
+            idProveedor: provProveedorFiltro || undefined,
+            idServicio: provServicioFiltro || undefined,
+            moneda: provMonedaFiltro,
+            activo: provActivoFiltro,
+          },
+          controller.signal,
+        )
+        .then((rows) => {
+          setProvTarifas(rows);
+          setPageError(null);
+        })
+        .catch((error: unknown) => {
+          if (error instanceof DOMException && error.name === 'AbortError') return;
+          setPageError(
+            error instanceof ApiClientError
+              ? error.message
+              : 'No se pudieron cargar las tarifas de proveedores.',
+          );
+        })
+        .finally(() => {
+          if (!controller.signal.aborted) setLoadingProvTarifas(false);
+        });
+    }, 160);
+
+    return () => {
+      window.clearTimeout(timer);
+      controller.abort();
+    };
+  }, [
+    provSearch,
+    provProveedorFiltro,
+    provServicioFiltro,
+    provMonedaFiltro,
+    provActivoFiltro,
+    refreshTick,
+  ]);
+
   const kpis = useMemo(() => {
     const srvActivos = allServicios.filter((s) => s.activo).length;
     const srvTercerizables = allServicios.filter((s) => s.activo && s.esTercerizable).length;
     const tarVigentes = tarifas.filter((t) => t.activo && t.estadoVigencia === 'VIGENTE').length;
     const tarFlota = tarifas.filter((t) => servicioUsaCamposFlota(t.servicio)).length;
-    const tarOtros = tarifas.length - tarFlota;
     const tarUsd = tarifas.filter((t) => t.moneda === 'USD').length;
     const tarPen = tarifas.filter((t) => t.moneda === 'PEN').length;
+    const provTarActivas = provTarifas.filter((t) => t.activo).length;
+    const provTarUsd = provTarifas.filter((t) => t.moneda === 'USD').length;
+    const provTarPen = provTarifas.filter((t) => t.moneda === 'PEN').length;
+    const provUnicos = new Set(provTarifas.map((t) => t.idProveedor)).size;
     return {
       srvTotal: allServicios.length,
       srvActivos,
@@ -215,33 +299,54 @@ export function ServiciosTarifariosPage() {
       tarTotal: tarifas.length,
       tarVigentes,
       tarFlota,
-      tarOtros,
       tarUsd,
       tarPen,
+      provTarTotal: provTarifas.length,
+      provTarActivas,
+      provTarUsd,
+      provTarPen,
+      provUnicos,
     };
-  }, [allServicios, tarifas]);
+  }, [allServicios, tarifas, provTarifas]);
 
   const reloadAll = () => setRefreshTick((v) => v + 1);
 
   const handlePrimaryCreate = () => {
     if (activeTab === 'catalogo') {
       setServicioDialog({ open: true, item: null });
-    } else {
+    } else if (activeTab === 'tarifas') {
       setTarifaDialog({
         open: true,
         item: null,
         defaultServicioId: tarServicioFiltro || undefined,
       });
+    } else {
+      setProvTarifaDialog({
+        open: true,
+        item: null,
+        defaultProveedorId: provProveedorFiltro || undefined,
+        defaultServicioId: provServicioFiltro || undefined,
+      });
     }
   };
 
   const primaryButtonLabel =
-    activeTab === 'catalogo' ? '+ Nuevo servicio' : '+ Nueva tarifa de venta';
+    activeTab === 'catalogo'
+      ? '+ Nuevo servicio'
+      : activeTab === 'tarifas'
+        ? '+ Nueva tarifa de venta'
+        : '+ Nueva tarifa de proveedor';
 
   const handleOpenTarifasDeServicio = (srv: ServicioDto) => {
     setTarCatFiltro('all');
     setTarServicioFiltro(srv.idServicio);
     switchTab('tarifas');
+  };
+
+  const handleOpenTarifasProveedorDeServicio = (srv: ServicioDto) => {
+    setProvProveedorFiltro('');
+    setProvServicioFiltro(srv.idServicio);
+    switchTab('proveedores');
   };
 
   const handleCreateTarifaDeServicio = (srv: ServicioDto) => {
@@ -290,6 +395,37 @@ export function ServiciosTarifariosPage() {
     }
   };
 
+  const handleSubmitProvTarifa = async (
+    data: CreateProveedorServicioInput | UpdateProveedorServicioInput,
+    selectedProveedorId?: string,
+  ) => {
+    if (provTarifaDialog.item) {
+      await api.updateProveedorServicio(
+        provTarifaDialog.item.idProveedorServicio,
+        data as UpdateProveedorServicioInput,
+      );
+    } else {
+      if (!selectedProveedorId) {
+        throw new Error('Debe seleccionar un proveedor.');
+      }
+      await api.createProveedorServicio(selectedProveedorId, data as CreateProveedorServicioInput);
+    }
+    reloadAll();
+  };
+
+  const handleToggleProvTarifaActivo = async (row: ProveedorServicioListadoDto) => {
+    try {
+      await api.updateProveedorServicio(row.idProveedorServicio, { activo: !row.activo });
+      reloadAll();
+    } catch (error) {
+      setPageError(
+        error instanceof ApiClientError
+          ? error.message
+          : 'No se pudo actualizar la tarifa del proveedor.',
+      );
+    }
+  };
+
   const handleConfirmDelete = async () => {
     if (!deleteTarget) return;
     setDeleteBusy(true);
@@ -297,8 +433,10 @@ export function ServiciosTarifariosPage() {
     try {
       if (deleteTarget.kind === 'servicio') {
         await api.deleteServicio(deleteTarget.item.idServicio);
-      } else {
+      } else if (deleteTarget.kind === 'tarifa') {
         await api.deleteTarifarioServicio(deleteTarget.item.idTarifaServicio);
+      } else {
+        await api.deleteProveedorServicio(deleteTarget.item.idProveedorServicio);
       }
       setDeleteTarget(null);
       reloadAll();
@@ -325,9 +463,16 @@ export function ServiciosTarifariosPage() {
             : null,
       };
     }
+    if (deleteTarget.kind === 'tarifa') {
+      return {
+        title: 'Eliminar tarifa de venta',
+        message: `¿Seguro que deseas eliminar la tarifa ${deleteTarget.item.codigo} (${deleteTarget.item.descripcion})?`,
+        warning: null,
+      };
+    }
     return {
-      title: 'Eliminar tarifa de venta',
-      message: `¿Seguro que deseas eliminar la tarifa ${deleteTarget.item.codigo} (${deleteTarget.item.descripcion})?`,
+      title: 'Eliminar tarifa de proveedor',
+      message: `¿Seguro que deseas quitar la tarifa "${deleteTarget.item.descripcionTarifa}" de ${deleteTarget.item.proveedor.nomProveedor}?`,
       warning: null,
     };
   }, [deleteTarget]);
@@ -336,11 +481,10 @@ export function ServiciosTarifariosPage() {
     <div className="page-stack">
       <div className="page-intro">
         <div>
-          <h1>Servicios y Tarifario de Venta</h1>
+          <h1>Servicios y Tarifas</h1>
           <p>
-            Define primero tus servicios base y luego gestiona en un solo tarifario todos tus
-            precios de venta al cliente (flota, traslados, lavado, alimentación, implementos y
-            correctivos). Los costos que te cobran tus proveedores se gestionan en Proveedores.
+            Administra en un solo lugar tus servicios base, tus precios de venta al cliente y las
+            tarifas de compra que te cobran tus proveedores.
           </p>
         </div>
         <button type="button" className="btn btn--primary" onClick={handlePrimaryCreate}>
@@ -363,18 +507,18 @@ export function ServiciosTarifariosPage() {
           </span>
         </div>
         <div className="kpi-card">
-          <span className="kpi-label">Tarifario de Venta</span>
+          <span className="kpi-label">Tarifario de Venta (ACTIO)</span>
           <strong className="kpi-value">{kpis.tarVigentes}</strong>
           <span className="kpi-meta">
-            vigentes de {kpis.tarTotal} · {kpis.tarFlota} flota / {kpis.tarOtros} otros servicios
+            {kpis.tarUsd} USD · {kpis.tarPen} PEN ({kpis.tarFlota} flota)
           </span>
         </div>
         <div className="kpi-card">
-          <span className="kpi-label">Monedas en Tarifario</span>
-          <strong className="kpi-value">
-            {kpis.tarUsd} USD · {kpis.tarPen} PEN
-          </strong>
-          <span className="kpi-meta">Listas de precios separadas por moneda sin mezcla</span>
+          <span className="kpi-label">Tarifas de Proveedores</span>
+          <strong className="kpi-value">{kpis.provTarActivas}</strong>
+          <span className="kpi-meta">
+            {kpis.provTarUsd} USD · {kpis.provTarPen} PEN ({kpis.provUnicos} proveedores)
+          </span>
         </div>
       </div>
 
@@ -382,7 +526,7 @@ export function ServiciosTarifariosPage() {
         <div className="tabs">
           <div
             role="tablist"
-            aria-label="Secciones de Servicios y Tarifario de Venta"
+            aria-label="Secciones de Servicios y Tarifas"
             className="tablist"
             onKeyDown={handleTabKeyDown}
           >
@@ -410,6 +554,18 @@ export function ServiciosTarifariosPage() {
             >
               Tarifario de Venta ({tarifas.length})
             </button>
+            <button
+              ref={tabProveedoresRef}
+              type="button"
+              role="tab"
+              id="tab-st-proveedores"
+              aria-selected={activeTab === 'proveedores'}
+              tabIndex={activeTab === 'proveedores' ? 0 : -1}
+              className="tab-btn"
+              onClick={() => switchTab('proveedores')}
+            >
+              Tarifas de Proveedores ({provTarifas.length})
+            </button>
           </div>
 
           <div
@@ -427,6 +583,7 @@ export function ServiciosTarifariosPage() {
               onCategoriaFiltroChange={setSrvCatFiltro}
               onActivoFiltroChange={setSrvActivoFiltro}
               onViewTarifas={handleOpenTarifasDeServicio}
+              onViewTarifasProveedor={handleOpenTarifasProveedorDeServicio}
               onCreateTarifa={handleCreateTarifaDeServicio}
               onEdit={(item) => setServicioDialog({ open: true, item })}
               onToggleActivo={handleToggleServicioActivo}
@@ -467,6 +624,36 @@ export function ServiciosTarifariosPage() {
               }}
             />
           </div>
+
+          <div
+            role="tabpanel"
+            aria-labelledby="tab-st-proveedores"
+            hidden={activeTab !== 'proveedores'}
+          >
+            <TarifasProveedoresTab
+              tarifas={provTarifas}
+              proveedores={allProveedores}
+              servicios={allServicios}
+              loading={loadingProvTarifas}
+              search={provSearch}
+              proveedorFiltro={provProveedorFiltro}
+              servicioFiltro={provServicioFiltro}
+              monedaFiltro={provMonedaFiltro}
+              activoFiltro={provActivoFiltro}
+              onSearchChange={setProvSearch}
+              onProveedorFiltroChange={setProvProveedorFiltro}
+              onServicioFiltroChange={setProvServicioFiltro}
+              onMonedaFiltroChange={setProvMonedaFiltro}
+              onActivoFiltroChange={setProvActivoFiltro}
+              onOpenProveedor={onOpenProveedor}
+              onEdit={(item) => setProvTarifaDialog({ open: true, item })}
+              onToggleActivo={handleToggleProvTarifaActivo}
+              onDelete={(item) => {
+                setDeleteError(null);
+                setDeleteTarget({ kind: 'tarifaProveedor', item });
+              }}
+            />
+          </div>
         </div>
       </section>
 
@@ -484,6 +671,18 @@ export function ServiciosTarifariosPage() {
         defaultServicioId={tarifaDialog.defaultServicioId}
         onClose={() => setTarifaDialog({ open: false, item: null })}
         onSubmit={handleSubmitTarifa}
+      />
+
+      <ProveedorServicioFormDialog
+        open={provTarifaDialog.open}
+        proveedorNombre={provTarifaDialog.item?.proveedor.nomProveedor}
+        proveedores={allProveedores}
+        defaultProveedorId={provTarifaDialog.defaultProveedorId}
+        defaultServicioId={provTarifaDialog.defaultServicioId}
+        catalogoServicios={allServicios}
+        proveedorServicio={provTarifaDialog.item}
+        onClose={() => setProvTarifaDialog({ open: false, item: null })}
+        onSubmit={handleSubmitProvTarifa}
       />
 
       <ConfirmDialog

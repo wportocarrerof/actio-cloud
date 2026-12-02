@@ -38,6 +38,7 @@ import type {
   ProveedorDisponibilidadDto,
   ProveedorDto,
   ProveedorServicioDto,
+  ProveedorServicioListadoDto,
   ServicioDisponibilidadDto,
   ServicioDto,
   TarifarioDisponibilidadDto,
@@ -409,6 +410,37 @@ export const api = {
     return requestJson<void>(`/api/servicios/${idServicio}`, {
       method: 'DELETE',
     });
+  },
+
+  listAllServiciosProveedores(
+    filters: {
+      q?: string;
+      idProveedor?: string;
+      idServicio?: string;
+      categoria?: 'all' | CategoriaServicio;
+      moneda?: 'all' | Moneda;
+      activo?: 'all' | 'true' | 'false';
+    } = {},
+    signal?: AbortSignal,
+  ): Promise<ProveedorServicioListadoDto[]> {
+    const params = new URLSearchParams();
+    if (filters.q?.trim()) params.set('q', filters.q.trim());
+    if (filters.idProveedor) params.set('idProveedor', filters.idProveedor);
+    if (filters.idServicio) params.set('idServicio', filters.idServicio);
+    if (filters.categoria && filters.categoria !== 'all') {
+      params.set('categoria', filters.categoria);
+    }
+    if (filters.moneda && filters.moneda !== 'all') {
+      params.set('moneda', filters.moneda);
+    }
+    if (filters.activo && filters.activo !== 'all') {
+      params.set('activo', filters.activo);
+    }
+    const qs = params.toString();
+    return requestJson<ProveedorServicioListadoDto[]>(
+      `/api/proveedor-servicios${qs ? `?${qs}` : ''}`,
+      { signal },
+    );
   },
 
   listServiciosProveedor(

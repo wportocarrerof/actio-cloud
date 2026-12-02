@@ -1646,6 +1646,14 @@ th[aria-sort='descending'] .sort-indicator::after {
   --label-6: 'Acciones';
 }
 
+.data-table--tarifas-proveedores {
+  --label-2: 'Proveedor';
+  --label-3: 'Categoría';
+  --label-4: 'Costo de compra';
+  --label-5: 'Estado';
+  --label-6: 'Acciones';
+}
+
 .data-table--cotizaciones {
   --label-2: 'Cliente y sede';
   --label-3: 'Modalidad';

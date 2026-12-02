@@ -93,7 +93,7 @@ export function App() {
         ) : submodulo === 'flota' ? (
           <FlotaPage onOpenProveedor={openProveedorInMaestros} />
         ) : submodulo === 'tarifarios' ? (
-          <ServiciosTarifariosPage />
+          <ServiciosTarifariosPage onOpenProveedor={openProveedorInMaestros} />
         ) : submodulo === 'cotizaciones' ? (
           <CotizacionesPage
             onOpenCliente={openClienteInMaestros}
