@@ -26,6 +26,61 @@ interface ServicioFormDialogProps {
 
 type CheckState = 'idle' | 'checking' | 'available' | 'taken';
 
+interface CategoriaPreset {
+  unidadMedida: UnidadMedida;
+  vinculoUnidad: VinculoUnidad;
+  requiereKm: boolean;
+  aplicaModalidad: boolean;
+  esTercerizable: boolean;
+}
+
+function getDefaultsForCategoria(categoria: CategoriaServicio): CategoriaPreset {
+  switch (categoria) {
+    case 'FLOTA':
+      return {
+        unidadMedida: 'MES',
+        vinculoUnidad: 'OBLIGATORIA',
+        requiereKm: true,
+        aplicaModalidad: true,
+        esTercerizable: true,
+      };
+    case 'PERSONAL':
+      return {
+        unidadMedida: 'DIA',
+        vinculoUnidad: 'OPCIONAL',
+        requiereKm: false,
+        aplicaModalidad: false,
+        esTercerizable: true,
+      };
+    case 'VIATICOS':
+      return {
+        unidadMedida: 'DIA',
+        vinculoUnidad: 'NO_APLICA',
+        requiereKm: false,
+        aplicaModalidad: false,
+        esTercerizable: true,
+      };
+    case 'GENERAL':
+      return {
+        unidadMedida: 'SERVICIO',
+        vinculoUnidad: 'NO_APLICA',
+        requiereKm: false,
+        aplicaModalidad: false,
+        esTercerizable: true,
+      };
+    case 'CORRECTIVO':
+    case 'ADICIONAL':
+    default:
+      return {
+        unidadMedida: 'SERVICIO',
+        vinculoUnidad: 'OPCIONAL',
+        requiereKm: false,
+        aplicaModalidad: false,
+        esTercerizable: true,
+      };
+  }
+}
+
 export function ServicioFormDialog({
   open,
   servicio,
@@ -45,6 +100,7 @@ export function ServicioFormDialog({
   const [esTercerizable, setEsTercerizable] = useState(true);
   const [descripcion, setDescripcion] = useState('');
   const [activo, setActivo] = useState(true);
+  const [advancedTouched, setAdvancedTouched] = useState(false);
 
   const [nombreStatus, setNombreStatus] = useState<CheckState>('idle');
   const [busy, setBusy] = useState(false);
@@ -56,6 +112,7 @@ export function ServicioFormDialog({
     if (!open) return;
     setErrorMessage(null);
     setNombreStatus('idle');
+    setAdvancedTouched(false);
     nombreInputRef.current?.setCustomValidity('');
 
     if (servicio) {
@@ -69,19 +126,32 @@ export function ServicioFormDialog({
       setDescripcion(servicio.descripcion ?? '');
       setActivo(servicio.activo);
     } else {
+      const defaults = getDefaultsForCategoria('ADICIONAL');
       setNombreServicio('');
       setCategoria('ADICIONAL');
-      setUnidadMedida('SERVICIO');
-      setVinculoUnidad('OPCIONAL');
-      setRequiereKm(false);
-      setAplicaModalidad(false);
-      setEsTercerizable(true);
+      setUnidadMedida(defaults.unidadMedida);
+      setVinculoUnidad(defaults.vinculoUnidad);
+      setRequiereKm(defaults.requiereKm);
+      setAplicaModalidad(defaults.aplicaModalidad);
+      setEsTercerizable(defaults.esTercerizable);
       setDescripcion('');
       setActivo(true);
     }
 
     requestAnimationFrame(() => nombreInputRef.current?.focus());
   }, [open, servicio]);
+
+  const handleCategoriaChange = (nextCategoria: CategoriaServicio) => {
+    setCategoria(nextCategoria);
+    if (!servicio && !advancedTouched) {
+      const defaults = getDefaultsForCategoria(nextCategoria);
+      setUnidadMedida(defaults.unidadMedida);
+      setVinculoUnidad(defaults.vinculoUnidad);
+      setRequiereKm(defaults.requiereKm);
+      setAplicaModalidad(defaults.aplicaModalidad);
+      setEsTercerizable(defaults.esTercerizable);
+    }
+  };
 
   useEffect(() => {
     if (!open) return;
@@ -154,6 +224,14 @@ export function ServicioFormDialog({
     }
   };
 
+  const resumenConfig = [
+    VINCULO_UNIDAD_LABELS[vinculoUnidad],
+    ...(requiereKm ? ['Control KM'] : []),
+    ...(aplicaModalidad ? ['Modalidad'] : []),
+    ...(esTercerizable ? ['Tercerizable'] : ['Solo interno']),
+    ...(!activo ? ['Inactivo'] : []),
+  ].join(' · ');
+
   return (
     <ModalDialog
       open={open}
@@ -161,8 +239,8 @@ export function ServicioFormDialog({
       title={servicio ? 'Editar servicio del catálogo' : 'Nuevo servicio en el catálogo'}
       subtitle={
         servicio
-          ? `Código ${servicio.codigo} · Define las reglas operativas de facturación y tercerización del servicio.`
-          : 'El código del servicio se genera automáticamente al guardar.'
+          ? `Código ${servicio.codigo} · Actualiza los datos básicos del servicio.`
+          : 'El código y las reglas técnicas se configuran automáticamente según la categoría.'
       }
     >
       <form ref={formRef} onSubmit={handleSubmit} className="form-grid" noValidate>
@@ -172,42 +250,42 @@ export function ServicioFormDialog({
           </div>
         )}
 
-        <div className="form-row-2">
-          <div className="field">
-            <label htmlFor={`${idPrefix}-nombre`}>Nombre del servicio *</label>
-            <input
-              ref={nombreInputRef}
-              id={`${idPrefix}-nombre`}
-              name="nombreServicio"
-              type="text"
-              value={nombreServicio}
-              onChange={(e) => {
-                setNombreServicio(e.target.value);
-                e.target.setCustomValidity('');
-              }}
-              placeholder="Ej. Alquiler de vehículo"
-              required
-              minLength={2}
-              maxLength={120}
-              className={nombreStatus === 'taken' ? 'input--taken' : undefined}
-            />
-            <span className="error-msg">
-              {nombreStatus === 'taken'
-                ? 'Ya existe otro servicio activo con este nombre.'
-                : 'El nombre del servicio es obligatorio (mínimo 2 caracteres).'}
-            </span>
-            {nombreStatus === 'checking' && (
-              <span className="field-status field-status--muted">Verificando nombre...</span>
-            )}
-          </div>
+        <div className="field">
+          <label htmlFor={`${idPrefix}-nombre`}>Nombre del servicio *</label>
+          <input
+            ref={nombreInputRef}
+            id={`${idPrefix}-nombre`}
+            name="nombreServicio"
+            type="text"
+            value={nombreServicio}
+            onChange={(e) => {
+              setNombreServicio(e.target.value);
+              e.target.setCustomValidity('');
+            }}
+            placeholder="Ej. Alquiler de vehículo, Alimentación, Lavado"
+            required
+            minLength={2}
+            maxLength={120}
+            className={nombreStatus === 'taken' ? 'input--taken' : undefined}
+          />
+          <span className="error-msg">
+            {nombreStatus === 'taken'
+              ? 'Ya existe otro servicio activo con este nombre.'
+              : 'El nombre del servicio es obligatorio (mínimo 2 caracteres).'}
+          </span>
+          {nombreStatus === 'checking' && (
+            <span className="field-status field-status--muted">Verificando nombre...</span>
+          )}
+        </div>
 
+        <div className="form-row-2">
           <div className="field">
             <label htmlFor={`${idPrefix}-categoria`}>Categoría *</label>
             <select
               id={`${idPrefix}-categoria`}
               name="categoria"
               value={categoria}
-              onChange={(e) => setCategoria(e.target.value as CategoriaServicio)}
+              onChange={(e) => handleCategoriaChange(e.target.value as CategoriaServicio)}
               required
             >
               {CATEGORIAS_SERVICIO.map((cat) => (
@@ -217,9 +295,7 @@ export function ServicioFormDialog({
               ))}
             </select>
           </div>
-        </div>
 
-        <div className="form-row-2">
           <div className="field">
             <label htmlFor={`${idPrefix}-unidad`}>Unidad de medida base *</label>
             <select
@@ -236,81 +312,7 @@ export function ServicioFormDialog({
               ))}
             </select>
           </div>
-
-          <div className="field">
-            <label htmlFor={`${idPrefix}-vinculo`}>Vínculo con unidad vehicular *</label>
-            <select
-              id={`${idPrefix}-vinculo`}
-              name="vinculoUnidad"
-              value={vinculoUnidad}
-              onChange={(e) => setVinculoUnidad(e.target.value as VinculoUnidad)}
-              required
-            >
-              {VINCULOS_UNIDAD.map((vu) => (
-                <option key={vu} value={vu}>
-                  {VINCULO_UNIDAD_LABELS[vu]}
-                </option>
-              ))}
-            </select>
-          </div>
         </div>
-
-        <fieldset className="requirements-fieldset">
-          <legend>Reglas operativas y comerciales</legend>
-          <div className="checkbox-grid">
-            <label className="checkbox-card" htmlFor={`${idPrefix}-tercerizable`}>
-              <input
-                id={`${idPrefix}-tercerizable`}
-                type="checkbox"
-                checked={esTercerizable}
-                onChange={(e) => setEsTercerizable(e.target.checked)}
-              />
-              <div>
-                <strong>Es tercerizable</strong>
-                <small>Permite asignarlo al portafolio de proveedores (1.2).</small>
-              </div>
-            </label>
-
-            <label className="checkbox-card" htmlFor={`${idPrefix}-requiere-km`}>
-              <input
-                id={`${idPrefix}-requiere-km`}
-                type="checkbox"
-                checked={requiereKm}
-                onChange={(e) => setRequiereKm(e.target.checked)}
-              />
-              <div>
-                <strong>Requiere control de KM</strong>
-                <small>Habilita lectura de odómetro y exceso de KM.</small>
-              </div>
-            </label>
-
-            <label className="checkbox-card" htmlFor={`${idPrefix}-aplica-modalidad`}>
-              <input
-                id={`${idPrefix}-aplica-modalidad`}
-                type="checkbox"
-                checked={aplicaModalidad}
-                onChange={(e) => setAplicaModalidad(e.target.checked)}
-              />
-              <div>
-                <strong>Aplica modalidad</strong>
-                <small>Distingue Máquina Seca vs. Todo Costo.</small>
-              </div>
-            </label>
-
-            <label className="checkbox-card" htmlFor={`${idPrefix}-activo`}>
-              <input
-                id={`${idPrefix}-activo`}
-                type="checkbox"
-                checked={activo}
-                onChange={(e) => setActivo(e.target.checked)}
-              />
-              <div>
-                <strong>Servicio activo</strong>
-                <small>Disponible para nuevas cotizaciones y proveedores.</small>
-              </div>
-            </label>
-          </div>
-        </fieldset>
 
         <div className="field">
           <label htmlFor={`${idPrefix}-descripcion`}>Descripción operativa</label>
@@ -323,6 +325,101 @@ export function ServicioFormDialog({
             placeholder="Alcance estándar del servicio, inclusiones o notas operativas..."
           />
         </div>
+
+        <details className="advanced-disclosure">
+          <summary>
+            <span className="advanced-disclosure__title">Configuración avanzada (opcional)</span>
+            <span className="advanced-disclosure__summary">{resumenConfig}</span>
+          </summary>
+
+          <div className="advanced-disclosure__body">
+            <div className="field">
+              <label htmlFor={`${idPrefix}-vinculo`}>Vínculo con unidad vehicular</label>
+              <select
+                id={`${idPrefix}-vinculo`}
+                name="vinculoUnidad"
+                value={vinculoUnidad}
+                onChange={(e) => {
+                  setVinculoUnidad(e.target.value as VinculoUnidad);
+                  setAdvancedTouched(true);
+                }}
+                required
+              >
+                {VINCULOS_UNIDAD.map((vu) => (
+                  <option key={vu} value={vu}>
+                    {VINCULO_UNIDAD_LABELS[vu]}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div className="checkbox-grid">
+              <label className="checkbox-card" htmlFor={`${idPrefix}-tercerizable`}>
+                <input
+                  id={`${idPrefix}-tercerizable`}
+                  type="checkbox"
+                  checked={esTercerizable}
+                  onChange={(e) => {
+                    setEsTercerizable(e.target.checked);
+                    setAdvancedTouched(true);
+                  }}
+                />
+                <div>
+                  <strong>Es tercerizable</strong>
+                  <small>Permite asignarlo a proveedores.</small>
+                </div>
+              </label>
+
+              <label className="checkbox-card" htmlFor={`${idPrefix}-requiere-km`}>
+                <input
+                  id={`${idPrefix}-requiere-km`}
+                  type="checkbox"
+                  checked={requiereKm}
+                  onChange={(e) => {
+                    setRequiereKm(e.target.checked);
+                    setAdvancedTouched(true);
+                  }}
+                />
+                <div>
+                  <strong>Requiere control de KM</strong>
+                  <small>Habilita odómetro y exceso de KM.</small>
+                </div>
+              </label>
+
+              <label className="checkbox-card" htmlFor={`${idPrefix}-aplica-modalidad`}>
+                <input
+                  id={`${idPrefix}-aplica-modalidad`}
+                  type="checkbox"
+                  checked={aplicaModalidad}
+                  onChange={(e) => {
+                    setAplicaModalidad(e.target.checked);
+                    setAdvancedTouched(true);
+                  }}
+                />
+                <div>
+                  <strong>Aplica modalidad</strong>
+                  <small>Distingue Máquina Seca vs. Todo Costo.</small>
+                </div>
+              </label>
+
+              <label className="checkbox-card" htmlFor={`${idPrefix}-activo`}>
+                <input
+                  id={`${idPrefix}-activo`}
+                  type="checkbox"
+                  checked={activo}
+                  onChange={(e) => {
+                    setActivo(e.target.checked);
+                    setAdvancedTouched(true);
+                  }}
+                />
+                <div>
+                  <strong>Servicio activo</strong>
+                  <small>Disponible para nuevas cotizaciones y tarifas.</small>
+                </div>
+              </label>
+            </div>
+          </div>
+        </details>
 
         <div className="form-actions">
           <button type="button" className="btn btn--secondary" onClick={onClose} disabled={busy}>
