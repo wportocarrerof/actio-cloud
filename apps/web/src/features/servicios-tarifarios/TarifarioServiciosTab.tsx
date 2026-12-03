@@ -1,74 +1,76 @@
 import {
-  ESTADO_VIGENCIA_TARIFA_LABELS,
-  MODALIDAD_OPERATIVA_LABELS,
-  MODALIDAD_SERVICIO_LABELS,
-  MODALIDADES_OPERATIVA,
-  MODALIDADES_SERVICIO,
   MONEDAS,
   UNIDAD_COBRO_TARIFA_LABELS,
-  type ModalidadOperativa,
-  type ModalidadServicio,
   type Moneda,
+  type ProveedorDto,
+  type ServicioDto,
   type TarifarioServicioDto,
 } from '@actio/shared';
 import { useId, useMemo, useState } from 'react';
 
-type SortColumn = 'codigo' | 'unidad' | 'tarifa' | 'vigencia' | 'activo';
+type SortColumn = 'descripcion' | 'proveedor' | 'costo' | 'venta' | 'activo';
 type SortDirection = 'ascending' | 'descending';
 
-export type ModalidadServicioFiltro = 'all' | ModalidadServicio;
-export type ModalidadOperativaFiltro = 'all' | ModalidadOperativa;
 export type MonedaFiltro = 'all' | Moneda;
 export type EstadoActivoFiltro = 'all' | 'true' | 'false';
 
 interface TarifarioServiciosTabProps {
   tarifas: TarifarioServicioDto[];
+  servicios: ServicioDto[];
+  proveedores: ProveedorDto[];
   loading: boolean;
   search: string;
-  modalidadFiltro: ModalidadServicioFiltro;
-  operativaFiltro: ModalidadOperativaFiltro;
+  servicioFiltro: string;
+  proveedorFiltro: string;
   monedaFiltro: MonedaFiltro;
   activoFiltro: EstadoActivoFiltro;
   onSearchChange: (value: string) => void;
-  onModalidadFiltroChange: (value: ModalidadServicioFiltro) => void;
-  onOperativaFiltroChange: (value: ModalidadOperativaFiltro) => void;
+  onServicioFiltroChange: (value: string) => void;
+  onProveedorFiltroChange: (value: string) => void;
   onMonedaFiltroChange: (value: MonedaFiltro) => void;
   onActivoFiltroChange: (value: EstadoActivoFiltro) => void;
   onEdit: (tarifa: TarifarioServicioDto) => void;
   onToggleActivo: (tarifa: TarifarioServicioDto) => void;
   onDelete: (tarifa: TarifarioServicioDto) => void;
+  onOpenProveedor?: (idProveedor: string) => void;
 }
 
 const PAGE_SIZE_OPTIONS = [10, 20, 50] as const;
 const textCollator = new Intl.Collator('es', { numeric: true, sensitivity: 'base' });
-const intFormatter = new Intl.NumberFormat('es-PE');
+const moneyFmt = new Intl.NumberFormat('es-PE', {
+  minimumFractionDigits: 2,
+  maximumFractionDigits: 2,
+});
 
 const SORT_LABELS: Record<SortColumn, string> = {
-  codigo: 'Código',
-  unidad: 'Unidad y ruta',
-  tarifa: 'Tarifa base',
-  vigencia: 'Vigencia',
+  descripcion: 'Tarifa / Servicio',
+  proveedor: 'Proveedor',
+  costo: 'Costo',
+  venta: 'Precio de venta',
   activo: 'Estado',
 };
 
 export function TarifarioServiciosTab({
   tarifas,
+  servicios,
+  proveedores,
   loading,
   search,
-  modalidadFiltro,
-  operativaFiltro,
+  servicioFiltro,
+  proveedorFiltro,
   monedaFiltro,
   activoFiltro,
   onSearchChange,
-  onModalidadFiltroChange,
-  onOperativaFiltroChange,
+  onServicioFiltroChange,
+  onProveedorFiltroChange,
   onMonedaFiltroChange,
   onActivoFiltroChange,
   onEdit,
   onToggleActivo,
   onDelete,
+  onOpenProveedor,
 }: TarifarioServiciosTabProps) {
-  const [sortColumn, setSortColumn] = useState<SortColumn>('codigo');
+  const [sortColumn, setSortColumn] = useState<SortColumn>('descripcion');
   const [sortDirection, setSortDirection] = useState<SortDirection>('ascending');
   const [sortAnnouncement, setSortAnnouncement] = useState('');
   const [pageSize, setPageSize] = useState<number>(20);
@@ -77,26 +79,45 @@ export function TarifarioServiciosTab({
   const captionId = useId();
   const pageSizeId = useId();
   const searchId = useId();
-  const modServId = useId();
-  const modOpId = useId();
+  const srvId = useId();
+  const provId = useId();
   const monedaId = useId();
   const estadoId = useId();
+
+  const serviciosOrdenados = useMemo(
+    () => [...servicios].sort((a, b) => textCollator.compare(a.nombreServicio, b.nombreServicio)),
+    [servicios],
+  );
+
+  const proveedoresOrdenados = useMemo(
+    () => [...proveedores].sort((a, b) => textCollator.compare(a.nomProveedor, b.nomProveedor)),
+    [proveedores],
+  );
 
   const sortedTarifas = useMemo(() => {
     const factor = sortDirection === 'ascending' ? 1 : -1;
     return [...tarifas].sort((a, b) => {
       switch (sortColumn) {
-        case 'codigo':
-          return factor * textCollator.compare(a.codigo, b.codigo);
-        case 'unidad':
+        case 'descripcion':
           return (
             factor *
-            textCollator.compare(`${a.tipoUnidad} ${a.ciudadRuta}`, `${b.tipoUnidad} ${b.ciudadRuta}`)
+            textCollator.compare(
+              `${a.servicio.nombreServicio} ${a.descripcion}`,
+              `${b.servicio.nombreServicio} ${b.descripcion}`,
+            )
           );
-        case 'tarifa':
+        case 'proveedor':
+          return (
+            factor *
+            textCollator.compare(
+              a.proveedor?.nomProveedor ?? 'ACTIO (Propio)',
+              b.proveedor?.nomProveedor ?? 'ACTIO (Propio)',
+            )
+          );
+        case 'costo':
+          return factor * (Number(a.costoReferencial ?? -1) - Number(b.costoReferencial ?? -1));
+        case 'venta':
           return factor * (Number(a.tarifaBase) - Number(b.tarifaBase));
-        case 'vigencia':
-          return factor * textCollator.compare(a.vigenteDesde, b.vigenteDesde);
         case 'activo':
           return factor * (Number(b.activo) - Number(a.activo));
       }
@@ -134,7 +155,7 @@ export function TarifarioServiciosTab({
       <search className="toolbar toolbar--inline">
         <div className="search-field">
           <label htmlFor={searchId} className="visually-hidden">
-            Buscar tarifas por código, tipo de unidad o ciudad
+            Buscar tarifas por descripción, servicio o proveedor
           </label>
           <input
             id={searchId}
@@ -144,7 +165,7 @@ export function TarifarioServiciosTab({
               onSearchChange(e.target.value);
               setPage(1);
             }}
-            placeholder="Buscar por código, tipo de unidad, ciudad o ruta..."
+            placeholder="Buscar tarifa, servicio o proveedor..."
             autoCorrect="off"
             autoCapitalize="none"
             spellCheck={false}
@@ -152,42 +173,43 @@ export function TarifarioServiciosTab({
         </div>
 
         <div className="filter-select">
-          <label htmlFor={modServId} className="visually-hidden">
-            Filtrar por modalidad comercial
+          <label htmlFor={srvId} className="visually-hidden">
+            Filtrar por servicio
           </label>
           <select
-            id={modServId}
-            value={modalidadFiltro}
+            id={srvId}
+            value={servicioFiltro}
             onChange={(e) => {
-              onModalidadFiltroChange(e.target.value as ModalidadServicioFiltro);
+              onServicioFiltroChange(e.target.value);
               setPage(1);
             }}
           >
-            <option value="all">Regular y Spot</option>
-            {MODALIDADES_SERVICIO.map((m) => (
-              <option key={m} value={m}>
-                {MODALIDAD_SERVICIO_LABELS[m]}
+            <option value="">Todos los servicios</option>
+            {serviciosOrdenados.map((s) => (
+              <option key={s.idServicio} value={s.idServicio}>
+                {s.nombreServicio}
               </option>
             ))}
           </select>
         </div>
 
         <div className="filter-select">
-          <label htmlFor={modOpId} className="visually-hidden">
-            Filtrar por modalidad operativa
+          <label htmlFor={provId} className="visually-hidden">
+            Filtrar por proveedor
           </label>
           <select
-            id={modOpId}
-            value={operativaFiltro}
+            id={provId}
+            value={proveedorFiltro}
             onChange={(e) => {
-              onOperativaFiltroChange(e.target.value as ModalidadOperativaFiltro);
+              onProveedorFiltroChange(e.target.value);
               setPage(1);
             }}
           >
-            <option value="all">Todas las modalidades op.</option>
-            {MODALIDADES_OPERATIVA.map((m) => (
-              <option key={m} value={m}>
-                {MODALIDAD_OPERATIVA_LABELS[m]}
+            <option value="">Todos los proveedores</option>
+            <option value="PROPIO">ACTIO (Propio)</option>
+            {proveedoresOrdenados.map((p) => (
+              <option key={p.idProveedor} value={p.idProveedor}>
+                {p.nomProveedor}
               </option>
             ))}
           </select>
@@ -233,13 +255,15 @@ export function TarifarioServiciosTab({
         </div>
 
         <span className="results-counter">
-          {loading ? 'Actualizando...' : `${sortedTarifas.length} tarifas`}
+          {loading
+            ? 'Cargando...'
+            : `${tarifas.length} ${tarifas.length === 1 ? 'tarifa' : 'tarifas'}`}
         </span>
       </search>
 
-      <div role="status" aria-live="polite" className="visually-hidden">
+      <p role="status" className="visually-hidden">
         {sortAnnouncement}
-      </div>
+      </p>
 
       <div
         tabIndex={0}
@@ -249,154 +273,167 @@ export function TarifarioServiciosTab({
       >
         <table className="data-table data-table--tarifario-servicios">
           <caption id={captionId} className="visually-hidden">
-            Tarifario comercial de servicios de alquiler
+            Tarifario de servicios por proveedor
           </caption>
           <thead>
             <tr>
-              <th scope="col" aria-sort={getAriaSort('codigo')}>
-                <button type="button" className="sort-btn" onClick={() => handleSort('codigo')}>
-                  Código / Servicio <span className="sort-indicator" aria-hidden="true" />
+              <th scope="col" aria-sort={getAriaSort('descripcion')}>
+                <button
+                  type="button"
+                  className="sort-btn"
+                  onClick={() => handleSort('descripcion')}
+                >
+                  <span>Tarifa / Servicio</span>
+                  <span className="sort-indicator" aria-hidden="true" />
                 </button>
               </th>
-              <th scope="col" aria-sort={getAriaSort('unidad')}>
-                <button type="button" className="sort-btn" onClick={() => handleSort('unidad')}>
-                  Unidad y ruta <span className="sort-indicator" aria-hidden="true" />
+              <th scope="col" aria-sort={getAriaSort('proveedor')}>
+                <button
+                  type="button"
+                  className="sort-btn"
+                  onClick={() => handleSort('proveedor')}
+                >
+                  <span>Proveedor</span>
+                  <span className="sort-indicator" aria-hidden="true" />
                 </button>
               </th>
-              <th scope="col">Modalidad</th>
-              <th scope="col" aria-sort={getAriaSort('tarifa')}>
-                <button type="button" className="sort-btn" onClick={() => handleSort('tarifa')}>
-                  Tarifa y KM <span className="sort-indicator" aria-hidden="true" />
+              <th scope="col" aria-sort={getAriaSort('costo')}>
+                <button type="button" className="sort-btn" onClick={() => handleSort('costo')}>
+                  <span>Costo</span>
+                  <span className="sort-indicator" aria-hidden="true" />
                 </button>
               </th>
-              <th scope="col" aria-sort={getAriaSort('vigencia')}>
-                <button type="button" className="sort-btn" onClick={() => handleSort('vigencia')}>
-                  Vigencia <span className="sort-indicator" aria-hidden="true" />
+              <th scope="col" aria-sort={getAriaSort('venta')}>
+                <button type="button" className="sort-btn" onClick={() => handleSort('venta')}>
+                  <span>Precio de venta</span>
+                  <span className="sort-indicator" aria-hidden="true" />
                 </button>
               </th>
               <th scope="col" aria-sort={getAriaSort('activo')}>
                 <button type="button" className="sort-btn" onClick={() => handleSort('activo')}>
-                  Estado <span className="sort-indicator" aria-hidden="true" />
+                  <span>Estado</span>
+                  <span className="sort-indicator" aria-hidden="true" />
                 </button>
               </th>
               <th scope="col">Acciones</th>
             </tr>
           </thead>
           <tbody>
-            {paginated.length === 0 ? (
+            {loading ? (
               <tr className="empty-row">
-                <td colSpan={7} className="empty-cell">
-                  {loading
-                    ? 'Cargando tarifario comercial...'
-                    : 'No se encontraron tarifas con los filtros seleccionados.'}
+                <td colSpan={6} className="empty-cell">
+                  Cargando tarifario...
+                </td>
+              </tr>
+            ) : paginated.length === 0 ? (
+              <tr className="empty-row">
+                <td colSpan={6} className="empty-cell">
+                  No se encontraron tarifas con los filtros actuales.
                 </td>
               </tr>
             ) : (
-              paginated.map((t) => (
-                <tr key={t.idTarifaServicio}>
-                  <th scope="row">
-                    <div className="client-name-block">
-                      <strong className="mono">{t.codigo}</strong>
-                      <small>{t.servicio ? t.servicio.nombreServicio : 'Tarifa general'}</small>
-                    </div>
-                  </th>
-                  <td>
-                    <div className="contact-lines">
-                      <strong>{t.tipoUnidad}</strong>
-                      <span className="text-muted">{t.ciudadRuta}</span>
-                    </div>
-                  </td>
-                  <td>
-                    <div className="contact-lines">
-                      <div className="req-list">
-                        <span
-                          className={`tipo-badge tipo-badge--${t.modalidadServicio === 'REGULAR' ? 'OP' : 'COM'}`}
-                        >
-                          {MODALIDAD_SERVICIO_LABELS[t.modalidadServicio]}
-                        </span>
-                        <span className="scope-badge">
-                          {MODALIDAD_OPERATIVA_LABELS[t.modalidadOperativa]}
-                        </span>
+              paginated.map((tar) => {
+                const cobroLabel = UNIDAD_COBRO_TARIFA_LABELS[tar.unidadCobro].toLowerCase();
+                return (
+                  <tr key={tar.idTarifaServicio}>
+                    <th scope="row">
+                      <div className="client-name-block">
+                        <strong>{tar.descripcion}</strong>
+                        <small>
+                          {tar.servicio.nombreServicio}
+                          {tar.ciudadRuta ? ` · ${tar.ciudadRuta}` : ''}
+                        </small>
                       </div>
-                      <span className="cell-sub">
-                        Cobro {UNIDAD_COBRO_TARIFA_LABELS[t.unidadCobro].toLowerCase()}
-                      </span>
-                    </div>
-                  </td>
-                  <td>
-                    <div className="contact-lines">
-                      <span>
-                        <span className={`moneda-badge moneda-badge--${t.moneda}`}>{t.moneda}</span>{' '}
-                        <strong className="mono">{t.tarifaBase}</strong>
-                      </span>
-                      <span className="cell-sub">
-                        {t.kmIncluido !== null
-                          ? `${intFormatter.format(t.kmIncluido)} km inc.`
-                          : 'KM ilimitado'}
-                        {t.tarifaKmAdicional
-                          ? ` · +${t.moneda} ${Number(t.tarifaKmAdicional).toFixed(2)}/km`
-                          : ''}
-                      </span>
-                    </div>
-                  </td>
-                  <td>
-                    <div className="contact-lines">
+                    </th>
+                    <td>
+                      {tar.proveedor ? (
+                        <div className="client-name-block">
+                          {onOpenProveedor ? (
+                            <button
+                              type="button"
+                              className="btn btn--link btn--xs"
+                              onClick={() => onOpenProveedor(tar.proveedor!.idProveedor)}
+                            >
+                              {tar.proveedor.nomProveedor}
+                            </button>
+                          ) : (
+                            <strong>{tar.proveedor.nomProveedor}</strong>
+                          )}
+                          <small className="mono">{tar.proveedor.docProveedor}</small>
+                        </div>
+                      ) : (
+                        <span className="scope-badge">ACTIO Propio</span>
+                      )}
+                    </td>
+                    <td>
+                      {tar.costoReferencial ? (
+                        <div className="contact-lines">
+                          <span className="mono">
+                            <span
+                              className={`moneda-badge moneda-badge--${tar.monedaCosto ?? tar.moneda}`}
+                            >
+                              {tar.monedaCosto ?? tar.moneda}
+                            </span>{' '}
+                            {moneyFmt.format(Number(tar.costoReferencial))}
+                          </span>
+                          <span className="cell-sub">{cobroLabel}</span>
+                        </div>
+                      ) : (
+                        <span className="text-muted">—</span>
+                      )}
+                    </td>
+                    <td>
+                      <div className="contact-lines">
+                        <span className="mono">
+                          <span className={`moneda-badge moneda-badge--${tar.moneda}`}>
+                            {tar.moneda}
+                          </span>{' '}
+                          <strong>{moneyFmt.format(Number(tar.tarifaBase))}</strong>
+                        </span>
+                        <span className="cell-sub">{cobroLabel}</span>
+                      </div>
+                    </td>
+                    <td>
                       <span
-                        className={`vigencia-badge vigencia-badge--${
-                          t.estadoVigencia === 'VIGENTE'
-                            ? 'VIGENTE'
-                            : t.estadoVigencia === 'PROGRAMADA'
-                              ? 'POR_VENCER'
-                              : 'VENCIDO'
-                        }`}
+                        className={`status-pill ${tar.activo ? 'status-pill--ok' : 'status-pill--muted'}`}
                       >
-                        {ESTADO_VIGENCIA_TARIFA_LABELS[t.estadoVigencia]}
+                        {tar.activo ? 'Activa' : 'Inactiva'}
                       </span>
-                      <span className="cell-sub mono">
-                        {t.vigenteDesde} {t.vigenteHasta ? `→ ${t.vigenteHasta}` : '→ Indef.'}
-                      </span>
-                    </div>
-                  </td>
-                  <td>
-                    <span
-                      className={`status-pill ${t.activo ? 'status-pill--ok' : 'status-pill--muted'}`}
-                    >
-                      {t.activo ? 'Activa' : 'Inactiva'}
-                    </span>
-                  </td>
-                  <td>
-                    <div className="row-actions">
-                      <button
-                        type="button"
-                        className="btn btn--ghost btn--xs"
-                        onClick={() => onEdit(t)}
-                      >
-                        Editar
-                      </button>
-                      <button
-                        type="button"
-                        className="btn btn--ghost btn--xs"
-                        onClick={() => onToggleActivo(t)}
-                      >
-                        {t.activo ? 'Desactivar' : 'Activar'}
-                      </button>
-                      <button
-                        type="button"
-                        className="btn btn--danger-text btn--xs"
-                        onClick={() => onDelete(t)}
-                      >
-                        Eliminar
-                      </button>
-                    </div>
-                  </td>
-                </tr>
-              ))
+                    </td>
+                    <td>
+                      <div className="row-actions">
+                        <button
+                          type="button"
+                          className="btn btn--ghost btn--xs"
+                          onClick={() => onEdit(tar)}
+                        >
+                          Editar
+                        </button>
+                        <button
+                          type="button"
+                          className="btn btn--ghost btn--xs"
+                          onClick={() => onToggleActivo(tar)}
+                        >
+                          {tar.activo ? 'Desactivar' : 'Activar'}
+                        </button>
+                        <button
+                          type="button"
+                          className="btn btn--danger-text btn--xs"
+                          onClick={() => onDelete(tar)}
+                        >
+                          Eliminar
+                        </button>
+                      </div>
+                    </td>
+                  </tr>
+                );
+              })
             )}
           </tbody>
         </table>
       </div>
 
-      <div className="table-footer">
+      <footer className="table-footer">
         <div className="table-footer-size">
           <label htmlFor={pageSizeId}>Filas por página:</label>
           <select
@@ -415,9 +452,11 @@ export function TarifarioServiciosTab({
           </select>
         </div>
 
-        <div className="pagination">
+        <nav className="pagination" aria-label="Paginación de tarifas">
           <span className="pagination-info">
-            Mostrando {rangeStart}–{rangeEnd} de {sortedTarifas.length}
+            {sortedTarifas.length === 0
+              ? '0 registros'
+              : `Mostrando ${rangeStart}–${rangeEnd} de ${sortedTarifas.length}`}
           </span>
           <div className="pagination-buttons">
             <button
@@ -426,7 +465,7 @@ export function TarifarioServiciosTab({
               disabled={safePage <= 1}
               onClick={() => setPage((p) => Math.max(1, p - 1))}
             >
-              Anterior
+              ← Anterior
             </button>
             <button
               type="button"
@@ -434,11 +473,11 @@ export function TarifarioServiciosTab({
               disabled={safePage >= totalPages}
               onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
             >
-              Siguiente
+              Siguiente →
             </button>
           </div>
-        </div>
-      </div>
+        </nav>
+      </footer>
     </div>
   );
 }

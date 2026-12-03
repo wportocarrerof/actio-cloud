@@ -57,13 +57,11 @@ export function ProveedoresListView({
   const metrics = useMemo(() => {
     const activos = proveedores.filter((p) => p.activo).length;
     const totalCuentas = proveedores.reduce((acc, p) => acc + p.totalCuentas, 0);
-    const totalServicios = proveedores.reduce((acc, p) => acc + p.totalServicios, 0);
     const totalUnidades = proveedores.reduce((acc, p) => acc + p.totalUnidades, 0);
     return {
       totalProveedores: proveedores.length,
       activos,
       totalCuentas,
-      totalServicios,
       totalUnidades,
     };
   }, [proveedores]);
@@ -161,11 +159,9 @@ export function ProveedoresListView({
           <span className="kpi-meta">Corriente, ahorros y detracción BN</span>
         </article>
         <article className="kpi-card">
-          <span className="kpi-label">Servicios y flota</span>
-          <strong className="kpi-value">
-            {metrics.totalServicios} / {metrics.totalUnidades}
-          </strong>
-          <span className="kpi-meta">Servicios asignados / Unidades vinculadas</span>
+          <span className="kpi-label">Flota de proveedores</span>
+          <strong className="kpi-value">{metrics.totalUnidades}</strong>
+          <span className="kpi-meta">Unidades vinculadas en Flota</span>
         </article>
       </section>
 
@@ -174,8 +170,8 @@ export function ProveedoresListView({
           <div>
             <h2 id="proveedores-panel-title">Directorio de proveedores</h2>
             <p className="panel-subtitle">
-              Haga clic en un proveedor o en «Gestionar» para abrir su ficha completa y cuentas
-              bancarias.
+              Haga clic en un proveedor o en «Gestionar» para ver sus servicios, tarifas y unidades;
+              use «Editar» para datos generales y cuentas bancarias.
             </p>
           </div>
           <span className="results-counter">
@@ -333,8 +329,8 @@ export function ProveedoresListView({
                       </td>
                       <td>
                         <span className="metric-pill">
-                          {prov.totalServicios} serv. · {prov.totalUnidades}{' '}
-                          {prov.totalUnidades === 1 ? 'unid.' : 'unids.'}
+                          {prov.totalUnidades}{' '}
+                          {prov.totalUnidades === 1 ? 'unidad' : 'unidades'}
                         </span>
                       </td>
                       <td>

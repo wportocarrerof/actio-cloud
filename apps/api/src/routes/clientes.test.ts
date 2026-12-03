@@ -20,6 +20,7 @@ const testEnv: Env = {
   NODE_ENV: 'test',
   HOST: '127.0.0.1',
   PORT: 3001,
+  TRUST_PROXY: false,
   CORS_ORIGIN: 'http://localhost:5173',
   DATABASE_URL: 'postgresql://postgres:test@localhost:5432/actio_dev?schema=public',
 };

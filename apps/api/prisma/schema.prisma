@@ -136,6 +136,8 @@ enum TipoDocumentoUnidadEnum {
 enum ModalidadServicioEnum {
   REGULAR
   SPOT
+  IMPLEMENTACION
+  CORRECTIVO
 
   @@map("modalidad_servicio_enum")
 }
@@ -151,16 +153,49 @@ enum UnidadCobroTarifaEnum {
   MENSUAL
   DIARIO
   RUTA
+  SERVICIO
+  UNIDAD
 
   @@map("unidad_cobro_tarifa_enum")
 }
 
-enum CategoriaCorrectivoEnum {
-  IMPLEMENTO
-  REPARACION
-  ADICIONAL
+enum CanalOrigenCotizacionEnum {
+  WEB
+  WHATSAPP
+  CORREO
 
-  @@map("categoria_correctivo_enum")
+  @@map("canal_origen_cotizacion_enum")
+}
+
+enum EstadoCotizacionEnum {
+  BORRADOR
+  ENVIADA
+  APROBADA
+  RECHAZADA
+  VENCIDA
+
+  @@map("estado_cotizacion_enum")
+}
+
+enum StorageDriverEnum {
+  LOCAL
+  S3
+  GCS
+
+  @@map("storage_driver_enum")
+}
+
+enum CategoriaFotoUnidadEnum {
+  FRONTAL
+  POSTERIOR
+  LATERAL_IZQ
+  LATERAL_DER
+  INTERIOR
+  TABLERO_ODOMETRO
+  MOTOR
+  OTRO
+
+  @@map("categoria_foto_unidad_enum")
 }
 
 // ============================================================================
@@ -179,6 +214,7 @@ model Ubigeo {
   clientes    Cliente[]
   operaciones OperacionCliente[]
   proveedores Proveedor[]
+  empresas    EmpresaConfiguracion[]
 
   @@map("ubigeo")
 }
@@ -237,15 +273,30 @@ model Usuario {
   tarifariosServiciosCreados    TarifarioServicio[]       @relation("TarifarioServicioCreadoPor")
   tarifariosServiciosEditados   TarifarioServicio[]       @relation("TarifarioServicioActualizadoPor")
   tarifariosServiciosEliminados TarifarioServicio[]       @relation("TarifarioServicioEliminadoPor")
-  tarifariosCorrectivosCreados  TarifarioCorrectivo[]     @relation("TarifarioCorrectivoCreadoPor")
-  tarifariosCorrectivosEditados TarifarioCorrectivo[]     @relation("TarifarioCorrectivoActualizadoPor")
-  tarifariosCorrectivosBorrados TarifarioCorrectivo[]     @relation("TarifarioCorrectivoEliminadoPor")
+  cotizacionesCreadas           Cotizacion[]              @relation("CotizacionCreadoPor")
+  cotizacionesEditadas          Cotizacion[]              @relation("CotizacionActualizadoPor")
+  cotizacionesEliminadas        Cotizacion[]              @relation("CotizacionEliminadoPor")
+  cotizacionItemsCreados        CotizacionItem[]          @relation("CotizacionItemCreadoPor")
+  cotizacionItemsEditados       CotizacionItem[]          @relation("CotizacionItemActualizadoPor")
+  cotizacionItemsEliminados     CotizacionItem[]          @relation("CotizacionItemEliminadoPor")
   valCreadas                    Valorizacion[]            @relation("ValorizacionCreadoPor")
   valEditadas           Valorizacion[]            @relation("ValorizacionActualizadoPor")
   valEliminadas         Valorizacion[]            @relation("ValorizacionEliminadoPor")
   valItemsCreados       ValorizacionItem[]        @relation("ValorizacionItemCreadoPor")
   valItemsEditados      ValorizacionItem[]        @relation("ValorizacionItemActualizadoPor")
   valItemsEliminados    ValorizacionItem[]        @relation("ValorizacionItemEliminadoPor")
+  empresasCreadas       EmpresaConfiguracion[]    @relation("EmpresaConfigCreadoPor")
+  empresasEditadas      EmpresaConfiguracion[]    @relation("EmpresaConfigActualizadoPor")
+  empresasEliminadas    EmpresaConfiguracion[]    @relation("EmpresaConfigEliminadoPor")
+  cuentasEmpresaCreadas CuentaBancariaEmpresa[]   @relation("CuentaEmpresaCreadoPor")
+  cuentasEmpresaEdit    CuentaBancariaEmpresa[]   @relation("CuentaEmpresaActualizadoPor")
+  cuentasEmpresaElim    CuentaBancariaEmpresa[]   @relation("CuentaEmpresaEliminadoPor")
+  archivosCreados       Archivo[]                 @relation("ArchivoCreadoPor")
+  archivosEditados      Archivo[]                 @relation("ArchivoActualizadoPor")
+  archivosEliminados    Archivo[]                 @relation("ArchivoEliminadoPor")
+  unidadFotosCreadas    UnidadFoto[]              @relation("UnidadFotoCreadoPor")
+  unidadFotosEditadas   UnidadFoto[]              @relation("UnidadFotoActualizadoPor")
+  unidadFotosEliminadas UnidadFoto[]              @relation("UnidadFotoEliminadoPor")
 
   @@index([email], map: "idx_usuarios_email")
   @@map("usuarios")
@@ -276,6 +327,7 @@ model Cliente {
   eliminadoPor   Usuario?           @relation("ClienteEliminadoPor", fields: [idEliminadoPor], references: [idUsuario], onDelete: Restrict, onUpdate: NoAction)
   operaciones    OperacionCliente[]
   contactos      ContactoCliente[]
+  cotizaciones   Cotizacion[]
 
   @@index([ubigeoDistInei], map: "idx_clientes_ubigeo_inei")
   @@map("clientes")
@@ -306,6 +358,7 @@ model OperacionCliente {
   actualizadoPor Usuario?          @relation("OperacionActualizadoPor", fields: [idActualizadoPor], references: [idUsuario], onDelete: Restrict, onUpdate: NoAction)
   eliminadoPor   Usuario?          @relation("OperacionEliminadoPor", fields: [idEliminadoPor], references: [idUsuario], onDelete: Restrict, onUpdate: NoAction)
   contactos      ContactoCliente[]
+  cotizaciones   Cotizacion[]
   valorizaciones Valorizacion[]
 
   @@unique([idOperacion, idCliente], map: "uq_operaciones_cliente_id_op_cliente")
@@ -335,6 +388,7 @@ model ContactoCliente {
   creadoPor      Usuario?          @relation("ContactoClienteCreadoPor", fields: [idCreadoPor], references: [idUsuario], onDelete: Restrict, onUpdate: NoAction)
   actualizadoPor Usuario?          @relation("ContactoClienteActualizadoPor", fields: [idActualizadoPor], references: [idUsuario], onDelete: Restrict, onUpdate: NoAction)
   eliminadoPor   Usuario?          @relation("ContactoClienteEliminadoPor", fields: [idEliminadoPor], references: [idUsuario], onDelete: Restrict, onUpdate: NoAction)
+  cotizaciones   Cotizacion[]
 
   @@index([idCliente], map: "idx_contactos_clientes_id_cliente")
   @@index([idOperacion], map: "idx_contactos_clientes_id_operacion")
@@ -369,6 +423,8 @@ model Proveedor {
   cuentasBancarias  CuentaBancariaProveedor[]
   unidades          Unidad[]
   servicios         ProveedorServicio[]
+  tarifarios        TarifarioServicio[]
+  cotizacionItems   CotizacionItem[]
   valorizacionItems ValorizacionItem[]
 
   @@index([docProveedor], map: "idx_proveedores_doc_proveedor")
@@ -434,6 +490,8 @@ model Unidad {
   actualizadoPor    Usuario?           @relation("UnidadActualizadoPor", fields: [idActualizadoPor], references: [idUsuario], onDelete: Restrict, onUpdate: NoAction)
   eliminadoPor      Usuario?           @relation("UnidadEliminadoPor", fields: [idEliminadoPor], references: [idUsuario], onDelete: Restrict, onUpdate: NoAction)
   documentos        UnidadDocumento[]
+  fotos             UnidadFoto[]
+  cotizacionItems   CotizacionItem[]
   valorizacionItems ValorizacionItem[]
 
   @@index([idProveedor], map: "idx_unidades_id_proveedor")
@@ -444,6 +502,7 @@ model Unidad {
 model UnidadDocumento {
   idDocumentoUnidad String                  @id @default(dbgenerated("gen_random_uuid()")) @map("id_documento_unidad") @db.Uuid
   idUnidad          String                  @map("id_unidad") @db.Uuid
+  idArchivo         String?                 @map("id_archivo") @db.Uuid
   tipoDocumento     TipoDocumentoUnidadEnum @map("tipo_documento")
   numeroDocumento   String?                 @map("numero_documento") @db.VarChar(80)
   entidadEmisora    String?                 @map("entidad_emisora") @db.VarChar(120)
@@ -459,13 +518,42 @@ model UnidadDocumento {
   eliminadoEn       DateTime?               @map("eliminado_en") @db.Timestamptz
 
   unidad         Unidad   @relation(fields: [idUnidad], references: [idUnidad], onDelete: Restrict, onUpdate: NoAction)
+  archivo        Archivo? @relation(fields: [idArchivo], references: [idArchivo], onDelete: Restrict, onUpdate: NoAction)
   creadoPor      Usuario? @relation("UnidadDocumentoCreadoPor", fields: [idCreadoPor], references: [idUsuario], onDelete: Restrict, onUpdate: NoAction)
   actualizadoPor Usuario? @relation("UnidadDocumentoActualizadoPor", fields: [idActualizadoPor], references: [idUsuario], onDelete: Restrict, onUpdate: NoAction)
   eliminadoPor   Usuario? @relation("UnidadDocumentoEliminadoPor", fields: [idEliminadoPor], references: [idUsuario], onDelete: Restrict, onUpdate: NoAction)
 
   @@index([idUnidad], map: "idx_unidad_documentos_id_unidad")
+  @@index([idArchivo], map: "idx_unidad_documentos_id_archivo")
   @@index([fechaVencimiento], map: "idx_unidad_documentos_fecha_vencimiento")
   @@map("unidad_documentos")
+}
+
+model UnidadFoto {
+  idFotoUnidad     String                  @id @default(dbgenerated("gen_random_uuid()")) @map("id_foto_unidad") @db.Uuid
+  idUnidad         String                  @map("id_unidad") @db.Uuid
+  idArchivo        String                  @map("id_archivo") @db.Uuid
+  categoria        CategoriaFotoUnidadEnum @default(OTRO) @map("categoria")
+  descripcion      String?                 @map("descripcion") @db.VarChar(300)
+  fechaToma        DateTime?               @map("fecha_toma") @db.Date
+  orden            Int                     @default(0) @map("orden") @db.SmallInt
+  esPortada        Boolean                 @default(false) @map("es_portada")
+  idCreadoPor      String?                 @map("id_creado_por") @db.Uuid
+  creadoEn         DateTime                @default(now()) @map("creado_en") @db.Timestamptz
+  idActualizadoPor String?                 @map("id_actualizado_por") @db.Uuid
+  actualizadoEn    DateTime                @default(now()) @updatedAt @map("actualizado_en") @db.Timestamptz
+  idEliminadoPor   String?                 @map("id_eliminado_por") @db.Uuid
+  eliminadoEn      DateTime?               @map("eliminado_en") @db.Timestamptz
+
+  unidad         Unidad   @relation(fields: [idUnidad], references: [idUnidad], onDelete: Restrict, onUpdate: NoAction)
+  archivo        Archivo  @relation(fields: [idArchivo], references: [idArchivo], onDelete: Restrict, onUpdate: NoAction)
+  creadoPor      Usuario? @relation("UnidadFotoCreadoPor", fields: [idCreadoPor], references: [idUsuario], onDelete: Restrict, onUpdate: NoAction)
+  actualizadoPor Usuario? @relation("UnidadFotoActualizadoPor", fields: [idActualizadoPor], references: [idUsuario], onDelete: Restrict, onUpdate: NoAction)
+  eliminadoPor   Usuario? @relation("UnidadFotoEliminadoPor", fields: [idEliminadoPor], references: [idUsuario], onDelete: Restrict, onUpdate: NoAction)
+
+  @@index([idUnidad], map: "idx_unidad_fotos_id_unidad")
+  @@index([idArchivo], map: "idx_unidad_fotos_id_archivo")
+  @@map("unidad_fotos")
 }
 
 model Servicio {
@@ -492,55 +580,32 @@ model Servicio {
   eliminadoPor      Usuario?            @relation("ServicioEliminadoPor", fields: [idEliminadoPor], references: [idUsuario], onDelete: Restrict, onUpdate: NoAction)
   proveedores       ProveedorServicio[]
   tarifarios        TarifarioServicio[]
+  cotizacionItems   CotizacionItem[]
   valorizacionItems ValorizacionItem[]
 
   @@map("servicios")
 }
 
 model TarifarioServicio {
-  idTarifaServicio   String                 @id @default(dbgenerated("gen_random_uuid()")) @map("id_tarifa_servicio") @db.Uuid
-  codigo             String                 @map("codigo") @db.VarChar(30)
-  idServicio         String?                @map("id_servicio") @db.Uuid
-  tipoUnidad         String                 @map("tipo_unidad") @db.VarChar(50)
-  modalidadServicio  ModalidadServicioEnum  @map("modalidad_servicio")
-  modalidadOperativa ModalidadOperativaEnum @map("modalidad_operativa")
-  unidadCobro        UnidadCobroTarifaEnum  @map("unidad_cobro")
-  ciudadRuta         String                 @map("ciudad_ruta") @db.VarChar(120)
-  kmIncluido         Int?                   @map("km_incluido")
-  moneda             MonedaEnum             @default(PEN) @map("moneda")
-  tarifaBase         Decimal                @map("tarifa_base") @db.Decimal(12, 2)
-  tarifaKmAdicional  Decimal?               @map("tarifa_km_adicional") @db.Decimal(12, 4)
-  vigenteDesde       DateTime               @map("vigente_desde") @db.Date
-  vigenteHasta       DateTime?              @map("vigente_hasta") @db.Date
-  observaciones      String?                @map("observaciones") @db.Text
-  activo             Boolean                @default(true) @map("activo")
-  idCreadoPor        String?                @map("id_creado_por") @db.Uuid
-  creadoEn           DateTime               @default(now()) @map("creado_en") @db.Timestamptz
-  idActualizadoPor   String?                @map("id_actualizado_por") @db.Uuid
-  actualizadoEn      DateTime               @default(now()) @updatedAt @map("actualizado_en") @db.Timestamptz
-  idEliminadoPor     String?                @map("id_eliminado_por") @db.Uuid
-  eliminadoEn        DateTime?              @map("eliminado_en") @db.Timestamptz
-
-  servicio          Servicio?          @relation(fields: [idServicio], references: [idServicio], onDelete: Restrict, onUpdate: NoAction)
-  creadoPor         Usuario?           @relation("TarifarioServicioCreadoPor", fields: [idCreadoPor], references: [idUsuario], onDelete: Restrict, onUpdate: NoAction)
-  actualizadoPor    Usuario?           @relation("TarifarioServicioActualizadoPor", fields: [idActualizadoPor], references: [idUsuario], onDelete: Restrict, onUpdate: NoAction)
-  eliminadoPor      Usuario?           @relation("TarifarioServicioEliminadoPor", fields: [idEliminadoPor], references: [idUsuario], onDelete: Restrict, onUpdate: NoAction)
-  valorizacionItems ValorizacionItem[]
-
-  @@index([idServicio], map: "idx_tarifario_servicios_id_servicio")
-  @@index([tipoUnidad], map: "idx_tarifario_servicios_tipo_unidad")
-  @@index([modalidadServicio], map: "idx_tarifario_servicios_modalidad")
-  @@map("tarifario_servicios")
-}
-
-model TarifarioCorrectivo {
-  idTarifaCorrectivo String                  @id @default(dbgenerated("gen_random_uuid()")) @map("id_tarifa_correctivo") @db.Uuid
+  idTarifaServicio   String                  @id @default(dbgenerated("gen_random_uuid()")) @map("id_tarifa_servicio") @db.Uuid
   codigo             String                  @map("codigo") @db.VarChar(30)
-  categoria          CategoriaCorrectivoEnum @map("categoria")
+  idServicio         String                  @map("id_servicio") @db.Uuid
+  idProveedor        String?                 @map("id_proveedor") @db.Uuid
   descripcion        String                  @map("descripcion") @db.VarChar(200)
-  monedaCosto        MonedaEnum              @default(PEN) @map("moneda_costo")
-  costoReferencial   Decimal                 @map("costo_referencial") @db.Decimal(12, 2)
-  margenMarkupPct    Decimal                 @default(125.00) @map("margen_markup_pct") @db.Decimal(6, 2)
+  unidadCobro        UnidadCobroTarifaEnum   @map("unidad_cobro")
+  moneda             MonedaEnum              @default(PEN) @map("moneda")
+  tarifaBase         Decimal                 @map("tarifa_base") @db.Decimal(12, 2)
+  monedaCosto        MonedaEnum?             @map("moneda_costo")
+  costoReferencial   Decimal?                @map("costo_referencial") @db.Decimal(12, 2)
+  margenMarkupPct    Decimal?                @map("margen_markup_pct") @db.Decimal(6, 2)
+  tipoUnidad         String?                 @map("tipo_unidad") @db.VarChar(50)
+  modalidadServicio  ModalidadServicioEnum?  @map("modalidad_servicio")
+  modalidadOperativa ModalidadOperativaEnum? @map("modalidad_operativa")
+  ciudadRuta         String?                 @map("ciudad_ruta") @db.VarChar(120)
+  kmIncluido         Int?                    @map("km_incluido")
+  tarifaKmAdicional  Decimal?                @map("tarifa_km_adicional") @db.Decimal(12, 4)
+  vigenteDesde       DateTime                @map("vigente_desde") @db.Date
+  vigenteHasta       DateTime?               @map("vigente_hasta") @db.Date
   observaciones      String?                 @map("observaciones") @db.Text
   activo             Boolean                 @default(true) @map("activo")
   idCreadoPor        String?                 @map("id_creado_por") @db.Uuid
@@ -550,18 +615,26 @@ model TarifarioCorrectivo {
   idEliminadoPor     String?                 @map("id_eliminado_por") @db.Uuid
   eliminadoEn        DateTime?               @map("eliminado_en") @db.Timestamptz
 
-  creadoPor      Usuario? @relation("TarifarioCorrectivoCreadoPor", fields: [idCreadoPor], references: [idUsuario], onDelete: Restrict, onUpdate: NoAction)
-  actualizadoPor Usuario? @relation("TarifarioCorrectivoActualizadoPor", fields: [idActualizadoPor], references: [idUsuario], onDelete: Restrict, onUpdate: NoAction)
-  eliminadoPor   Usuario? @relation("TarifarioCorrectivoEliminadoPor", fields: [idEliminadoPor], references: [idUsuario], onDelete: Restrict, onUpdate: NoAction)
+  servicio          Servicio           @relation(fields: [idServicio], references: [idServicio], onDelete: Restrict, onUpdate: NoAction)
+  proveedor         Proveedor?         @relation(fields: [idProveedor], references: [idProveedor], onDelete: Restrict, onUpdate: NoAction)
+  creadoPor         Usuario?           @relation("TarifarioServicioCreadoPor", fields: [idCreadoPor], references: [idUsuario], onDelete: Restrict, onUpdate: NoAction)
+  actualizadoPor    Usuario?           @relation("TarifarioServicioActualizadoPor", fields: [idActualizadoPor], references: [idUsuario], onDelete: Restrict, onUpdate: NoAction)
+  eliminadoPor      Usuario?           @relation("TarifarioServicioEliminadoPor", fields: [idEliminadoPor], references: [idUsuario], onDelete: Restrict, onUpdate: NoAction)
+  cotizacionItems   CotizacionItem[]
+  valorizacionItems ValorizacionItem[]
 
-  @@index([categoria], map: "idx_tarifario_correctivos_categoria")
-  @@map("tarifario_correctivos")
+  @@index([idServicio], map: "idx_tarifario_servicios_id_servicio")
+  @@index([idProveedor], map: "idx_tarifario_servicios_id_proveedor")
+  @@index([tipoUnidad], map: "idx_tarifario_servicios_tipo_unidad")
+  @@index([modalidadServicio], map: "idx_tarifario_servicios_modalidad")
+  @@map("tarifario_servicios")
 }
 
 model ProveedorServicio {
   idProveedorServicio String            @id @default(dbgenerated("gen_random_uuid()")) @map("id_proveedor_servicio") @db.Uuid
   idProveedor         String            @map("id_proveedor") @db.Uuid
   idServicio          String            @map("id_servicio") @db.Uuid
+  descripcionTarifa   String            @map("descripcion_tarifa") @db.VarChar(200)
   moneda              MonedaEnum?       @map("moneda")
   costoReferencial    Decimal?          @map("costo_referencial") @db.Decimal(12, 4)
   unidadMedida        UnidadMedidaEnum? @map("unidad_medida")
@@ -586,7 +659,104 @@ model ProveedorServicio {
 }
 
 // ============================================================================
-// 6. VALORIZACIONES A CLIENTES (CABECERA Y DETALLE)
+// 6. COTIZACIONES COMERCIALES (MÓDULO 2 — REGULARES Y SPOT)
+// ============================================================================
+
+model Cotizacion {
+  idCotizacion       String                    @id @default(dbgenerated("gen_random_uuid()")) @map("id_cotizacion") @db.Uuid
+  codigoCotizacion   String                    @map("codigo_cotizacion") @db.VarChar(40)
+  idCliente          String                    @map("id_cliente") @db.Uuid
+  idOperacion        String?                   @map("id_operacion") @db.Uuid
+  idContacto         String?                   @map("id_contacto") @db.Uuid
+  atencionNombre     String?                   @map("atencion_nombre") @db.VarChar(150)
+  canalOrigen        CanalOrigenCotizacionEnum @default(CORREO) @map("canal_origen")
+  modalidadServicio  ModalidadServicioEnum     @map("modalidad_servicio")
+  modalidadOperativa ModalidadOperativaEnum?   @map("modalidad_operativa")
+  moneda             MonedaEnum                @default(PEN) @map("moneda")
+  incluyeIgv         Boolean                   @default(false) @map("incluye_igv")
+  estado             EstadoCotizacionEnum      @default(BORRADOR) @map("estado")
+  fechaEmision       DateTime                  @map("fecha_emision") @db.Date
+  fechaVigencia      DateTime?                 @map("fecha_vigencia") @db.Date
+  fechaAprobacion    DateTime?                 @map("fecha_aprobacion") @db.Date
+  periodoServicio    String?                   @map("periodo_servicio") @db.VarChar(160)
+  condicionesPago    String?                   @map("condiciones_pago") @db.Text
+  diasCredito        Int?                      @map("dias_credito") @db.SmallInt
+  subtotalEstimado   Decimal                   @default(0) @map("subtotal_estimado") @db.Decimal(12, 2)
+  igvEstimado        Decimal                   @default(0) @map("igv_estimado") @db.Decimal(12, 2)
+  totalEstimado      Decimal                   @default(0) @map("total_estimado") @db.Decimal(12, 2)
+  motivoRechazo      String?                   @map("motivo_rechazo") @db.Text
+  observaciones      String?                   @map("observaciones") @db.Text
+  idCreadoPor        String?                   @map("id_creado_por") @db.Uuid
+  creadoEn           DateTime                  @default(now()) @map("creado_en") @db.Timestamptz
+  idActualizadoPor   String?                   @map("id_actualizado_por") @db.Uuid
+  actualizadoEn      DateTime                  @default(now()) @updatedAt @map("actualizado_en") @db.Timestamptz
+  idEliminadoPor     String?                   @map("id_eliminado_por") @db.Uuid
+  eliminadoEn        DateTime?                 @map("eliminado_en") @db.Timestamptz
+
+  cliente        Cliente           @relation(fields: [idCliente], references: [idCliente], onDelete: Restrict, onUpdate: NoAction)
+  operacion      OperacionCliente? @relation(fields: [idOperacion, idCliente], references: [idOperacion, idCliente], onDelete: Restrict, onUpdate: NoAction)
+  contacto       ContactoCliente?  @relation(fields: [idContacto], references: [idContacto], onDelete: Restrict, onUpdate: NoAction)
+  creadoPor      Usuario?          @relation("CotizacionCreadoPor", fields: [idCreadoPor], references: [idUsuario], onDelete: Restrict, onUpdate: NoAction)
+  actualizadoPor Usuario?          @relation("CotizacionActualizadoPor", fields: [idActualizadoPor], references: [idUsuario], onDelete: Restrict, onUpdate: NoAction)
+  eliminadoPor   Usuario?          @relation("CotizacionEliminadoPor", fields: [idEliminadoPor], references: [idUsuario], onDelete: Restrict, onUpdate: NoAction)
+  items          CotizacionItem[]
+  valorizaciones Valorizacion[]
+
+  @@index([idCliente], map: "idx_cotizaciones_id_cliente")
+  @@index([idOperacion], map: "idx_cotizaciones_id_operacion")
+  @@index([estado], map: "idx_cotizaciones_estado")
+  @@index([modalidadServicio], map: "idx_cotizaciones_modalidad")
+  @@index([fechaEmision], map: "idx_cotizaciones_fecha_emision")
+  @@map("cotizaciones")
+}
+
+model CotizacionItem {
+  idCotizacionItem       String                @id @default(dbgenerated("gen_random_uuid()")) @map("id_cotizacion_item") @db.Uuid
+  idCotizacion           String                @map("id_cotizacion") @db.Uuid
+  idTarifaServicio       String?               @map("id_tarifa_servicio") @db.Uuid
+  idServicio             String?               @map("id_servicio") @db.Uuid
+  idUnidad               String?               @map("id_unidad") @db.Uuid
+  idProveedorAsignado    String?               @map("id_proveedor_asignado") @db.Uuid
+  orden                  Int                   @default(1) @map("orden") @db.SmallInt
+  tipoUnidad             String?               @map("tipo_unidad") @db.VarChar(60)
+  descripcion            String                @map("descripcion") @db.VarChar(240)
+  cantidadUnidades       Int                   @default(1) @map("cantidad_unidades") @db.SmallInt
+  cantidadPeriodos       Decimal               @default(1) @map("cantidad_periodos") @db.Decimal(10, 2)
+  unidadCobro            UnidadCobroTarifaEnum @map("unidad_cobro")
+  tarifaPactada          Decimal               @map("tarifa_pactada") @db.Decimal(12, 2)
+  kmLibreIncluido        Int?                  @map("km_libre_incluido")
+  tarifaKmExcedente      Decimal?              @map("tarifa_km_excedente") @db.Decimal(12, 4)
+  tarifaProveedorPactada Decimal?              @map("tarifa_proveedor_pactada") @db.Decimal(12, 2)
+  rutaOSede              String?               @map("ruta_o_sede") @db.VarChar(150)
+  esOpcional             Boolean               @default(false) @map("es_opcional")
+  subtotalLinea          Decimal               @default(0) @map("subtotal_linea") @db.Decimal(12, 2)
+  observaciones          String?               @map("observaciones") @db.Text
+  idCreadoPor            String?               @map("id_creado_por") @db.Uuid
+  creadoEn               DateTime              @default(now()) @map("creado_en") @db.Timestamptz
+  idActualizadoPor       String?               @map("id_actualizado_por") @db.Uuid
+  actualizadoEn          DateTime              @default(now()) @updatedAt @map("actualizado_en") @db.Timestamptz
+  idEliminadoPor         String?               @map("id_eliminado_por") @db.Uuid
+  eliminadoEn            DateTime?             @map("eliminado_en") @db.Timestamptz
+
+  cotizacion        Cotizacion         @relation(fields: [idCotizacion], references: [idCotizacion], onDelete: Restrict, onUpdate: NoAction)
+  tarifaServicio    TarifarioServicio? @relation(fields: [idTarifaServicio], references: [idTarifaServicio], onDelete: Restrict, onUpdate: NoAction)
+  servicio          Servicio?          @relation(fields: [idServicio], references: [idServicio], onDelete: Restrict, onUpdate: NoAction)
+  unidad            Unidad?            @relation(fields: [idUnidad], references: [idUnidad], onDelete: Restrict, onUpdate: NoAction)
+  proveedorAsignado Proveedor?         @relation(fields: [idProveedorAsignado], references: [idProveedor], onDelete: Restrict, onUpdate: NoAction)
+  creadoPor         Usuario?           @relation("CotizacionItemCreadoPor", fields: [idCreadoPor], references: [idUsuario], onDelete: Restrict, onUpdate: NoAction)
+  actualizadoPor    Usuario?           @relation("CotizacionItemActualizadoPor", fields: [idActualizadoPor], references: [idUsuario], onDelete: Restrict, onUpdate: NoAction)
+  eliminadoPor      Usuario?           @relation("CotizacionItemEliminadoPor", fields: [idEliminadoPor], references: [idUsuario], onDelete: Restrict, onUpdate: NoAction)
+  valorizacionItems ValorizacionItem[]
+
+  @@index([idCotizacion], map: "idx_cotizacion_items_id_cotizacion")
+  @@index([idTarifaServicio], map: "idx_cotizacion_items_id_tarifa_servicio")
+  @@index([idUnidad], map: "idx_cotizacion_items_id_unidad")
+  @@index([idProveedorAsignado], map: "idx_cotizacion_items_id_proveedor")
+  @@map("cotizacion_items")
+}
+
+// ============================================================================
+// 7. VALORIZACIONES A CLIENTES (CABECERA Y DETALLE)
 // ============================================================================
 
 model Valorizacion {
@@ -615,6 +785,7 @@ model Valorizacion {
   eliminadoEn        DateTime?              @map("eliminado_en") @db.Timestamptz
 
   operacion              OperacionCliente   @relation(fields: [idOperacion], references: [idOperacion], onDelete: Restrict, onUpdate: NoAction)
+  cotizacion             Cotizacion?        @relation(fields: [idCotizacion], references: [idCotizacion], onDelete: Restrict, onUpdate: NoAction)
   valorizacionAbsorbente Valorizacion?      @relation("ValorizacionAbsorbe", fields: [idValAbsorbente], references: [idValorizacion], onDelete: SetNull, onUpdate: NoAction)
   valorizacionesAbsorb   Valorizacion[]     @relation("ValorizacionAbsorbe")
   creadoPor              Usuario?           @relation("ValorizacionCreadoPor", fields: [idCreadoPor], references: [idUsuario], onDelete: Restrict, onUpdate: NoAction)
@@ -631,6 +802,7 @@ model Valorizacion {
 model ValorizacionItem {
   idValorizacionItem String           @id @default(dbgenerated("gen_random_uuid()")) @map("id_valorizacion_item") @db.Uuid
   idValorizacion     String           @map("id_valorizacion") @db.Uuid
+  idCotizacionItem   String?          @map("id_cotizacion_item") @db.Uuid
   idUnidad           String?          @map("id_unidad") @db.Uuid
   idTarifaServicio   String?          @map("id_tarifa_servicio") @db.Uuid
   idControlKm        String?          @map("id_control_km") @db.Uuid
@@ -653,17 +825,118 @@ model ValorizacionItem {
   eliminadoEn        DateTime?        @map("eliminado_en") @db.Timestamptz
 
   valorizacion   Valorizacion       @relation(fields: [idValorizacion], references: [idValorizacion], onDelete: Restrict, onUpdate: NoAction)
+  cotizacionItem CotizacionItem?    @relation(fields: [idCotizacionItem], references: [idCotizacionItem], onDelete: Restrict, onUpdate: NoAction)
   unidad         Unidad?            @relation(fields: [idUnidad], references: [idUnidad], onDelete: Restrict, onUpdate: NoAction)
   tarifaServicio TarifarioServicio? @relation(fields: [idTarifaServicio], references: [idTarifaServicio], onDelete: Restrict, onUpdate: NoAction)
   proveedor      Proveedor?         @relation(fields: [idProveedor], references: [idProveedor], onDelete: Restrict, onUpdate: NoAction)
   servicio       Servicio?          @relation(fields: [idServicio], references: [idServicio], onDelete: Restrict, onUpdate: NoAction)
-  creadoPor      Usuario?     @relation("ValorizacionItemCreadoPor", fields: [idCreadoPor], references: [idUsuario], onDelete: Restrict, onUpdate: NoAction)
-  actualizadoPor Usuario?     @relation("ValorizacionItemActualizadoPor", fields: [idActualizadoPor], references: [idUsuario], onDelete: Restrict, onUpdate: NoAction)
-  eliminadoPor   Usuario?     @relation("ValorizacionItemEliminadoPor", fields: [idEliminadoPor], references: [idUsuario], onDelete: Restrict, onUpdate: NoAction)
+  creadoPor      Usuario?           @relation("ValorizacionItemCreadoPor", fields: [idCreadoPor], references: [idUsuario], onDelete: Restrict, onUpdate: NoAction)
+  actualizadoPor Usuario?           @relation("ValorizacionItemActualizadoPor", fields: [idActualizadoPor], references: [idUsuario], onDelete: Restrict, onUpdate: NoAction)
+  eliminadoPor   Usuario?           @relation("ValorizacionItemEliminadoPor", fields: [idEliminadoPor], references: [idUsuario], onDelete: Restrict, onUpdate: NoAction)
 
   @@index([idValorizacion], map: "idx_valorizacion_items_id_valorizacion")
+  @@index([idCotizacionItem], map: "idx_valorizacion_items_id_cotizacion_item")
   @@index([idUnidad], map: "idx_valorizacion_items_id_unidad")
   @@index([idProveedor], map: "idx_valorizacion_items_id_proveedor")
   @@index([idServicio], map: "idx_valorizacion_items_id_servicio")
   @@map("valorizacion_items")
+}
+
+// ============================================================================
+// 8. CONFIGURACIÓN DE LA EMPRESA EMISORA (MEMBRETE Y CUENTAS PARA DOCUMENTOS)
+// ============================================================================
+
+model EmpresaConfiguracion {
+  idEmpresa             String    @id @default(dbgenerated("gen_random_uuid()")) @map("id_empresa") @db.Uuid
+  ruc                   String    @map("ruc") @db.VarChar(11)
+  razonSocial           String    @map("razon_social") @db.VarChar(200)
+  nombreComercial       String?   @map("nombre_comercial") @db.VarChar(200)
+  coberturaTexto        String?   @map("cobertura_texto") @db.VarChar(200)
+  correoFacturacion     String?   @map("correo_facturacion") @db.VarChar(150)
+  telefono              String?   @map("telefono") @db.VarChar(40)
+  sitioWeb              String?   @map("sitio_web") @db.VarChar(200)
+  direccion             String?   @map("direccion") @db.Text
+  ubigeoDistInei        String    @map("ubigeo_dist_inei") @db.Char(6)
+  codigoPostal          String?   @map("codigo_postal") @db.VarChar(20)
+  cuentaDetraccionBn    String?   @map("cuenta_detraccion_bn") @db.VarChar(50)
+  condicionesCotizacion String?   @map("condiciones_cotizacion") @db.Text
+  pieDocumento          String?   @map("pie_documento") @db.VarChar(250)
+  logoBytes             Bytes?    @map("logo_bytes")
+  logoMimeType          String?   @map("logo_mime_type") @db.VarChar(50)
+  logoNombreArchivo     String?   @map("logo_nombre_archivo") @db.VarChar(180)
+  logoTamanoBytes       Int?      @map("logo_tamano_bytes")
+  logoActualizadoEn     DateTime? @map("logo_actualizado_en") @db.Timestamptz
+  activo                Boolean   @default(true) @map("activo")
+  idCreadoPor           String?   @map("id_creado_por") @db.Uuid
+  creadoEn              DateTime  @default(now()) @map("creado_en") @db.Timestamptz
+  idActualizadoPor      String?   @map("id_actualizado_por") @db.Uuid
+  actualizadoEn         DateTime  @default(now()) @updatedAt @map("actualizado_en") @db.Timestamptz
+  idEliminadoPor        String?   @map("id_eliminado_por") @db.Uuid
+  eliminadoEn           DateTime? @map("eliminado_en") @db.Timestamptz
+
+  ubigeo           Ubigeo                  @relation(fields: [ubigeoDistInei], references: [ubigeoDistInei], onDelete: Restrict, onUpdate: NoAction)
+  creadoPor        Usuario?                @relation("EmpresaConfigCreadoPor", fields: [idCreadoPor], references: [idUsuario], onDelete: Restrict, onUpdate: NoAction)
+  actualizadoPor   Usuario?                @relation("EmpresaConfigActualizadoPor", fields: [idActualizadoPor], references: [idUsuario], onDelete: Restrict, onUpdate: NoAction)
+  eliminadoPor     Usuario?                @relation("EmpresaConfigEliminadoPor", fields: [idEliminadoPor], references: [idUsuario], onDelete: Restrict, onUpdate: NoAction)
+  cuentasBancarias CuentaBancariaEmpresa[]
+
+  @@index([ubigeoDistInei], map: "idx_empresa_configuracion_ubigeo_inei")
+  @@map("empresa_configuracion")
+}
+
+model CuentaBancariaEmpresa {
+  idCuentaBancariaEmpresa String                 @id @default(dbgenerated("gen_random_uuid()")) @map("id_cuenta_bancaria_empresa") @db.Uuid
+  idEmpresa               String                 @map("id_empresa") @db.Uuid
+  banco                   String                 @map("banco") @db.VarChar(80)
+  tipoCuenta              TipoCuentaBancariaEnum @default(CORRIENTE) @map("tipo_cuenta")
+  moneda                  MonedaEnum             @default(PEN) @map("moneda")
+  numeroCuenta            String                 @map("numero_cuenta") @db.VarChar(50)
+  cci                     String?                @map("cci") @db.VarChar(30)
+  titular                 String?                @map("titular") @db.VarChar(200)
+  esPrincipal             Boolean                @default(false) @map("es_principal")
+  mostrarEnDocumentos     Boolean                @default(true) @map("mostrar_en_documentos")
+  activo                  Boolean                @default(true) @map("activo")
+  idCreadoPor             String?                @map("id_creado_por") @db.Uuid
+  creadoEn                DateTime               @default(now()) @map("creado_en") @db.Timestamptz
+  idActualizadoPor        String?                @map("id_actualizado_por") @db.Uuid
+  actualizadoEn           DateTime               @default(now()) @updatedAt @map("actualizado_en") @db.Timestamptz
+  idEliminadoPor          String?                @map("id_eliminado_por") @db.Uuid
+  eliminadoEn             DateTime?              @map("eliminado_en") @db.Timestamptz
+
+  empresa        EmpresaConfiguracion @relation(fields: [idEmpresa], references: [idEmpresa], onDelete: Restrict, onUpdate: NoAction)
+  creadoPor      Usuario?             @relation("CuentaEmpresaCreadoPor", fields: [idCreadoPor], references: [idUsuario], onDelete: Restrict, onUpdate: NoAction)
+  actualizadoPor Usuario?             @relation("CuentaEmpresaActualizadoPor", fields: [idActualizadoPor], references: [idUsuario], onDelete: Restrict, onUpdate: NoAction)
+  eliminadoPor   Usuario?             @relation("CuentaEmpresaEliminadoPor", fields: [idEliminadoPor], references: [idUsuario], onDelete: Restrict, onUpdate: NoAction)
+
+  @@index([idEmpresa], map: "idx_cuentas_bancarias_empresa_id_empresa")
+  @@map("cuentas_bancarias_empresa")
+}
+
+// ============================================================================
+// 9. REPOSITORIO TRANSVERSAL DE ARCHIVOS (STORAGE PORTABLE)
+// ============================================================================
+
+model Archivo {
+  idArchivo        String            @id @default(dbgenerated("gen_random_uuid()")) @map("id_archivo") @db.Uuid
+  storageDriver    StorageDriverEnum @default(LOCAL) @map("storage_driver")
+  storageKey       String            @map("storage_key") @db.VarChar(500)
+  nombreOriginal   String            @map("nombre_original") @db.VarChar(255)
+  mimeType         String            @map("mime_type") @db.VarChar(100)
+  tamanoBytes      Int               @map("tamano_bytes")
+  sha256           String            @map("sha256") @db.Char(64)
+  idCreadoPor      String?           @map("id_creado_por") @db.Uuid
+  creadoEn         DateTime          @default(now()) @map("creado_en") @db.Timestamptz
+  idActualizadoPor String?           @map("id_actualizado_por") @db.Uuid
+  actualizadoEn    DateTime          @default(now()) @updatedAt @map("actualizado_en") @db.Timestamptz
+  idEliminadoPor   String?           @map("id_eliminado_por") @db.Uuid
+  eliminadoEn      DateTime?         @map("eliminado_en") @db.Timestamptz
+
+  creadoPor        Usuario?          @relation("ArchivoCreadoPor", fields: [idCreadoPor], references: [idUsuario], onDelete: Restrict, onUpdate: NoAction)
+  actualizadoPor   Usuario?          @relation("ArchivoActualizadoPor", fields: [idActualizadoPor], references: [idUsuario], onDelete: Restrict, onUpdate: NoAction)
+  eliminadoPor     Usuario?          @relation("ArchivoEliminadoPor", fields: [idEliminadoPor], references: [idUsuario], onDelete: Restrict, onUpdate: NoAction)
+  unidadFotos      UnidadFoto[]
+  unidadDocumentos UnidadDocumento[]
+
+  @@index([sha256], map: "idx_archivos_sha256")
+  @@map("archivos")
 }

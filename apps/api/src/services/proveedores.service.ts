@@ -6,6 +6,7 @@ import type {
   ProveedorDisponibilidadDto,
   ProveedorDto,
   ProveedorServicioDto,
+  ProveedorServicioListadoDto,
   UbigeoDto,
   UnidadMedida,
   UnidadResumenDto,
@@ -16,6 +17,7 @@ import type {
   CreateCuentaBancariaParsed,
   CreateProveedorParsed,
   CreateProveedorServicioParsed,
+  ListProveedorServiciosQuery,
   UpdateCuentaBancariaParsed,
   UpdateProveedorParsed,
   UpdateProveedorServicioParsed,
@@ -112,6 +114,7 @@ function mapProveedorServicio(ps: {
   idProveedorServicio: string;
   idProveedor: string;
   idServicio: string;
+  descripcionTarifa: string;
   moneda: 'PEN' | 'USD' | null;
   costoReferencial: Prisma.Decimal | null;
   unidadMedida: UnidadMedida | null;
@@ -138,6 +141,7 @@ function mapProveedorServicio(ps: {
     idProveedor: ps.idProveedor,
     idServicio: ps.idServicio,
     servicio: mapServicio(ps.servicio),
+    descripcionTarifa: ps.descripcionTarifa,
     moneda: ps.moneda,
     costoReferencial: ps.costoReferencial ? ps.costoReferencial.toFixed(2) : null,
     unidadMedida: ps.unidadMedida,
@@ -266,7 +270,12 @@ export const proveedoresService = {
           include: {
             servicio: true,
           },
-          orderBy: [{ activo: 'desc' }, { servicio: { categoria: 'asc' } }, { servicio: { nombreServicio: 'asc' } }],
+          orderBy: [
+            { activo: 'desc' },
+            { servicio: { categoria: 'asc' } },
+            { servicio: { nombreServicio: 'asc' } },
+            { descripcionTarifa: 'asc' },
+          ],
         },
         unidades: {
           where: { eliminadoEn: null },
@@ -419,12 +428,14 @@ export const proveedoresService = {
         throw new AppError(404, 'PROVEEDOR_NOT_FOUND', 'El proveedor solicitado no existe.');
       }
 
-      const [cuentasCount, unidadesCount, serviciosCount, itemsCount] = await Promise.all([
-        tx.cuentaBancariaProveedor.count({ where: { idProveedor, eliminadoEn: null } }),
-        tx.unidad.count({ where: { idProveedor, eliminadoEn: null } }),
-        tx.proveedorServicio.count({ where: { idProveedor, eliminadoEn: null } }),
-        tx.valorizacionItem.count({ where: { idProveedor, eliminadoEn: null } }),
-      ]);
+      const [cuentasCount, unidadesCount, serviciosCount, tarifariosCount, itemsCount] =
+        await Promise.all([
+          tx.cuentaBancariaProveedor.count({ where: { idProveedor, eliminadoEn: null } }),
+          tx.unidad.count({ where: { idProveedor, eliminadoEn: null } }),
+          tx.proveedorServicio.count({ where: { idProveedor, eliminadoEn: null } }),
+          tx.tarifarioServicio.count({ where: { idProveedor, eliminadoEn: null } }),
+          tx.valorizacionItem.count({ where: { idProveedor, eliminadoEn: null } }),
+        ]);
 
       if (unidadesCount > 0) {
         throw new AppError(
@@ -434,11 +445,11 @@ export const proveedoresService = {
         );
       }
 
-      if (serviciosCount > 0) {
+      if (serviciosCount > 0 || tarifariosCount > 0) {
         throw new AppError(
           409,
           'PROVEEDOR_HAS_SERVICIOS',
-          'No se puede eliminar el proveedor porque tiene servicios asignados en su portafolio. Elimínelos primero o desactive el proveedor.',
+          'No se puede eliminar el proveedor porque tiene tarifas registradas en el tarifario. Elimínelas primero o desactive el proveedor.',
         );
       }
 
@@ -500,6 +511,12 @@ export const proveedoresService = {
 
     const created = await rawPrisma.$transaction(async (tx) => {
       if (input.esPrincipal) {
+        await tx.$queryRaw`
+          SELECT id_proveedor
+          FROM public.proveedores
+          WHERE id_proveedor = ${idProveedor}::uuid AND eliminado_en IS NULL
+          FOR UPDATE
+        `;
         await tx.cuentaBancariaProveedor.updateMany({
           where: {
             idProveedor,
@@ -583,6 +600,12 @@ export const proveedoresService = {
 
     const updated = await rawPrisma.$transaction(async (tx) => {
       if (input.esPrincipal === true) {
+        await tx.$queryRaw`
+          SELECT id_proveedor
+          FROM public.proveedores
+          WHERE id_proveedor = ${existing.idProveedor}::uuid AND eliminado_en IS NULL
+          FOR UPDATE
+        `;
         await tx.cuentaBancariaProveedor.updateMany({
           where: {
             idProveedor: existing.idProveedor,
@@ -632,13 +655,74 @@ export const proveedoresService = {
     });
   },
 
+  async listAllServiciosProveedores(
+    filters: ListProveedorServiciosQuery,
+  ): Promise<ProveedorServicioListadoDto[]> {
+    const where: Prisma.ProveedorServicioWhereInput = {
+      proveedor: { eliminadoEn: null },
+      servicio: { eliminadoEn: null },
+    };
+
+    if (filters.q) {
+      const escaped = escapeLikeQuery(filters.q);
+      where.OR = [
+        { descripcionTarifa: { contains: escaped, mode: 'insensitive' } },
+        { observaciones: { contains: escaped, mode: 'insensitive' } },
+        { proveedor: { nomProveedor: { contains: escaped, mode: 'insensitive' } } },
+        { proveedor: { docProveedor: { contains: escaped, mode: 'insensitive' } } },
+        { servicio: { nombreServicio: { contains: escaped, mode: 'insensitive' } } },
+        { servicio: { codigo: { contains: escaped, mode: 'insensitive' } } },
+      ];
+    }
+    if (filters.idProveedor) where.idProveedor = filters.idProveedor;
+    if (filters.idServicio) where.idServicio = filters.idServicio;
+    if (filters.categoria) {
+      where.servicio = { eliminadoEn: null, categoria: filters.categoria };
+    }
+    if (filters.moneda) where.moneda = filters.moneda;
+    if (filters.activo !== undefined) where.activo = filters.activo;
+
+    const rows = await prisma.proveedorServicio.findMany({
+      where,
+      include: {
+        servicio: true,
+        proveedor: {
+          select: {
+            idProveedor: true,
+            nomProveedor: true,
+            docProveedor: true,
+            activo: true,
+          },
+        },
+      },
+      orderBy: [
+        { activo: 'desc' },
+        { servicio: { categoria: 'asc' } },
+        { proveedor: { nomProveedor: 'asc' } },
+        { descripcionTarifa: 'asc' },
+      ],
+      take: filters.limit,
+      skip: filters.offset,
+    });
+
+    return rows.map((row) => ({
+      ...mapProveedorServicio(row),
+      proveedor: row.proveedor,
+    }));
+  },
+
   async listServiciosProveedor(idProveedor: string): Promise<ProveedorServicioDto[]> {
     await ensureProveedorExists(idProveedor);
 
     const rows = await prisma.proveedorServicio.findMany({
       where: { idProveedor },
       include: { servicio: true },
-      orderBy: [{ activo: 'desc' }, { servicio: { categoria: 'asc' } }, { servicio: { nombreServicio: 'asc' } }],
+      orderBy: [
+        { activo: 'desc' },
+        { servicio: { categoria: 'asc' } },
+        { servicio: { nombreServicio: 'asc' } },
+        { descripcionTarifa: 'asc' },
+      ],
     });
 
     return rows.map(mapProveedorServicio);
@@ -669,6 +753,7 @@ export const proveedoresService = {
       where: {
         idProveedor,
         idServicio: input.idServicio,
+        descripcionTarifa: { equals: input.descripcionTarifa, mode: 'insensitive' },
       },
       select: { idProveedorServicio: true },
     });
@@ -676,7 +761,8 @@ export const proveedoresService = {
       throw new AppError(
         409,
         'DUPLICATE_PROVEEDOR_SERVICIO',
-        `El servicio "${servicio.nombreServicio}" ya está asignado a este proveedor.`,
+        `Ya existe una tarifa de compra "${input.descripcionTarifa}" para el servicio "${servicio.nombreServicio}" en este proveedor.`,
+        { descripcionTarifa: ['Esta tarifa de compra ya está registrada para el servicio elegido.'] },
       );
     }
 
@@ -684,6 +770,7 @@ export const proveedoresService = {
       data: {
         idProveedor,
         idServicio: input.idServicio,
+        descripcionTarifa: input.descripcionTarifa,
         moneda: input.moneda ?? null,
         costoReferencial:
           input.costoReferencial !== undefined && input.costoReferencial !== null
@@ -710,6 +797,9 @@ export const proveedoresService = {
       where: { idProveedorServicio },
       select: {
         idProveedorServicio: true,
+        idProveedor: true,
+        idServicio: true,
+        descripcionTarifa: true,
         moneda: true,
         costoReferencial: true,
       },
@@ -718,8 +808,31 @@ export const proveedoresService = {
       throw new AppError(
         404,
         'PROVEEDOR_SERVICIO_NOT_FOUND',
-        'La asignación de servicio del proveedor no existe.',
+        'La tarifa de compra del proveedor no existe.',
       );
+    }
+
+    if (
+      input.descripcionTarifa !== undefined &&
+      input.descripcionTarifa.toLowerCase() !== existing.descripcionTarifa.toLowerCase()
+    ) {
+      const duplicate = await prisma.proveedorServicio.findFirst({
+        where: {
+          idProveedor: existing.idProveedor,
+          idServicio: existing.idServicio,
+          descripcionTarifa: { equals: input.descripcionTarifa, mode: 'insensitive' },
+          NOT: { idProveedorServicio },
+        },
+        select: { idProveedorServicio: true },
+      });
+      if (duplicate) {
+        throw new AppError(
+          409,
+          'DUPLICATE_PROVEEDOR_SERVICIO',
+          `Ya existe otra tarifa de compra "${input.descripcionTarifa}" para este servicio en el proveedor.`,
+          { descripcionTarifa: ['Esta descripción de tarifa ya existe para este servicio.'] },
+        );
+      }
     }
 
     const nextMoneda = input.moneda !== undefined ? input.moneda : existing.moneda;
@@ -734,14 +847,17 @@ export const proveedoresService = {
       throw new AppError(
         400,
         'VALIDATION_ERROR',
-        'Debe seleccionar la moneda cuando existe un costo referencial.',
-        { moneda: ['Debe seleccionar la moneda cuando existe un costo referencial.'] },
+        'Debe seleccionar la moneda cuando existe un costo de compra.',
+        { moneda: ['Debe seleccionar la moneda cuando existe un costo de compra.'] },
       );
     }
 
     const updated = await prisma.proveedorServicio.update({
       where: { idProveedorServicio, eliminadoEn: null },
       data: {
+        ...(input.descripcionTarifa !== undefined
+          ? { descripcionTarifa: input.descripcionTarifa }
+          : {}),
         ...(input.moneda !== undefined ? { moneda: input.moneda } : {}),
         ...(input.costoReferencial !== undefined
           ? {

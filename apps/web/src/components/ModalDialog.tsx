@@ -6,7 +6,7 @@ interface ModalDialogProps {
   subtitle?: string;
   onClose: () => void;
   children: ReactNode;
-  size?: 'md' | 'sm';
+  size?: 'md' | 'sm' | 'lg';
 }
 
 /**

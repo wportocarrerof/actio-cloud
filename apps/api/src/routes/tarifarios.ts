@@ -2,12 +2,9 @@ import type { FastifyInstance } from 'fastify';
 import type { Env } from '../config/env.js';
 import { uuidSchema } from '../domain/clientes.js';
 import {
-  createTarifarioCorrectivoSchema,
   createTarifarioServicioSchema,
-  listTarifarioCorrectivosQuerySchema,
   listTarifarioServiciosQuerySchema,
   tarifarioDisponibilidadQuerySchema,
-  updateTarifarioCorrectivoSchema,
   updateTarifarioServicioSchema,
 } from '../domain/servicios-tarifarios.js';
 import { resolveActorId } from '../lib/audit.js';
@@ -19,7 +16,7 @@ export async function tarifariosRoutes(
 ): Promise<void> {
   const actorOptions = { allowDevHeaderFallback: options.env.NODE_ENV !== 'production' };
 
-  // Tarifario de Servicios (Precios Comerciales)
+  // Tarifario Único de Venta (tarifario_servicios)
   app.get('/api/tarifarios/servicios', async (request) => {
     const query = listTarifarioServiciosQuerySchema.parse(request.query);
     return serviciosTarifariosService.listTarifarioServicios(query);
@@ -53,48 +50,6 @@ export async function tarifariosRoutes(
       const idTarifaServicio = uuidSchema.parse(request.params.idTarifaServicio);
       const actorId = await resolveActorId(request, actorOptions);
       await serviciosTarifariosService.deleteTarifarioServicio(idTarifaServicio, actorId);
-      return reply.code(204).send();
-    },
-  );
-
-  // Tarifario de Implementos y Correctivos
-  app.get('/api/tarifarios/correctivos', async (request) => {
-    const query = listTarifarioCorrectivosQuerySchema.parse(request.query);
-    return serviciosTarifariosService.listTarifarioCorrectivos(query);
-  });
-
-  app.get('/api/tarifarios/correctivos/disponibilidad', async (request) => {
-    const query = tarifarioDisponibilidadQuerySchema.parse(request.query);
-    return serviciosTarifariosService.checkTarifarioCorrectivoDisponibilidad(query);
-  });
-
-  app.post('/api/tarifarios/correctivos', async (request, reply) => {
-    const body = createTarifarioCorrectivoSchema.parse(request.body);
-    const actorId = await resolveActorId(request, actorOptions);
-    const created = await serviciosTarifariosService.createTarifarioCorrectivo(body, actorId);
-    return reply.code(201).send(created);
-  });
-
-  app.patch<{ Params: { idTarifaCorrectivo: string } }>(
-    '/api/tarifarios/correctivos/:idTarifaCorrectivo',
-    async (request) => {
-      const idTarifaCorrectivo = uuidSchema.parse(request.params.idTarifaCorrectivo);
-      const body = updateTarifarioCorrectivoSchema.parse(request.body);
-      const actorId = await resolveActorId(request, actorOptions);
-      return serviciosTarifariosService.updateTarifarioCorrectivo(
-        idTarifaCorrectivo,
-        body,
-        actorId,
-      );
-    },
-  );
-
-  app.delete<{ Params: { idTarifaCorrectivo: string } }>(
-    '/api/tarifarios/correctivos/:idTarifaCorrectivo',
-    async (request, reply) => {
-      const idTarifaCorrectivo = uuidSchema.parse(request.params.idTarifaCorrectivo);
-      const actorId = await resolveActorId(request, actorOptions);
-      await serviciosTarifariosService.deleteTarifarioCorrectivo(idTarifaCorrectivo, actorId);
       return reply.code(204).send();
     },
   );

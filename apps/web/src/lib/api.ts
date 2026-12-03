@@ -1,24 +1,33 @@
 import type {
   ApiErrorResponse,
-  CategoriaCorrectivo,
+  CambiarEstadoCotizacionInput,
+  CanalOrigenCotizacion,
   CategoriaServicio,
   ClienteDetalleDto,
   ClienteDisponibilidadDto,
   ClienteDto,
   Combustible,
   ContactoClienteDto,
+  CotizacionDetalleDto,
+  CotizacionDisponibilidadDto,
+  CotizacionDto,
   CreateClienteInput,
   CreateContactoInput,
+  CreateCotizacionInput,
+  CreateCotizacionItemInput,
+  CreateCuentaBancariaEmpresaInput,
   CreateCuentaBancariaInput,
   CreateOperacionInput,
   CreateProveedorInput,
   CreateProveedorServicioInput,
   CreateServicioInput,
-  CreateTarifarioCorrectivoInput,
   CreateTarifarioServicioInput,
   CreateUnidadDocumentoInput,
   CreateUnidadInput,
+  CuentaBancariaEmpresaDto,
   CuentaBancariaProveedorDto,
+  EmpresaConfiguracionDto,
+  EstadoCotizacion,
   EstadoUnidad,
   HealthResponse,
   ModalidadOperativa,
@@ -29,9 +38,9 @@ import type {
   ProveedorDisponibilidadDto,
   ProveedorDto,
   ProveedorServicioDto,
+  ProveedorServicioListadoDto,
   ServicioDisponibilidadDto,
   ServicioDto,
-  TarifarioCorrectivoDto,
   TarifarioDisponibilidadDto,
   TarifarioServicioDto,
   UbigeoDepartamentoDto,
@@ -41,17 +50,23 @@ import type {
   UnidadDisponibilidadDto,
   UnidadDocumentoDto,
   UnidadDto,
+  UnidadFotoDto,
   UpdateClienteInput,
   UpdateContactoInput,
+  UpdateCotizacionInput,
+  UpdateCotizacionItemInput,
+  UpdateCuentaBancariaEmpresaInput,
   UpdateCuentaBancariaInput,
+  UpdateEmpresaConfiguracionInput,
   UpdateOperacionInput,
   UpdateProveedorInput,
   UpdateProveedorServicioInput,
   UpdateServicioInput,
-  UpdateTarifarioCorrectivoInput,
   UpdateTarifarioServicioInput,
   UpdateUnidadDocumentoInput,
+  UpdateUnidadFotoInput,
   UpdateUnidadInput,
+  UploadEmpresaLogoInput,
 } from '@actio/shared';
 
 export class ApiClientError extends Error {
@@ -68,14 +83,56 @@ export class ApiClientError extends Error {
   }
 }
 
+const DEFAULT_HTTP_TIMEOUT_MS = 20_000;
+const UPLOAD_HTTP_TIMEOUT_MS = 60_000;
+
 async function requestJson<T>(url: string, init?: RequestInit): Promise<T> {
-  const response = await fetch(url, {
-    ...init,
-    headers: {
-      ...(init?.body ? { 'Content-Type': 'application/json' } : {}),
-      ...init?.headers,
-    },
-  });
+  const controller = new AbortController();
+  const externalSignal = init?.signal;
+  let timedOut = false;
+
+  const onExternalAbort = () => {
+    controller.abort(externalSignal?.reason);
+  };
+
+  if (externalSignal) {
+    if (externalSignal.aborted) {
+      controller.abort(externalSignal.reason);
+    } else {
+      externalSignal.addEventListener('abort', onExternalAbort, { once: true });
+    }
+  }
+
+  const isFormData = typeof FormData !== 'undefined' && init?.body instanceof FormData;
+  const timeoutMs = isFormData ? UPLOAD_HTTP_TIMEOUT_MS : DEFAULT_HTTP_TIMEOUT_MS;
+
+  const timeoutId = setTimeout(() => {
+    timedOut = true;
+    controller.abort();
+  }, timeoutMs);
+
+  let response: Response;
+  try {
+    response = await fetch(url, {
+      ...init,
+      signal: controller.signal,
+      headers: {
+        ...(init?.body && !isFormData ? { 'Content-Type': 'application/json' } : {}),
+        ...init?.headers,
+      },
+    });
+  } catch (err) {
+    if (timedOut) {
+      throw new ApiClientError(408, {
+        error: 'La solicitud tardó demasiado en responder. Verifique su conexión e intente nuevamente.',
+        code: 'REQUEST_TIMEOUT',
+      });
+    }
+    throw err;
+  } finally {
+    clearTimeout(timeoutId);
+    externalSignal?.removeEventListener('abort', onExternalAbort);
+  }
 
   if (response.status === 204) {
     return undefined as T;
@@ -278,6 +335,15 @@ export const api = {
     });
   },
 
+  listCuentasBancarias(
+    idProveedor: string,
+    signal?: AbortSignal,
+  ): Promise<CuentaBancariaProveedorDto[]> {
+    return requestJson<CuentaBancariaProveedorDto[]>(`/api/proveedores/${idProveedor}/cuentas`, {
+      signal,
+    });
+  },
+
   createCuentaBancaria(
     idProveedor: string,
     input: CreateCuentaBancariaInput,
@@ -358,6 +424,46 @@ export const api = {
   deleteServicio(idServicio: string): Promise<void> {
     return requestJson<void>(`/api/servicios/${idServicio}`, {
       method: 'DELETE',
+    });
+  },
+
+  listAllServiciosProveedores(
+    filters: {
+      q?: string;
+      idProveedor?: string;
+      idServicio?: string;
+      categoria?: 'all' | CategoriaServicio;
+      moneda?: 'all' | Moneda;
+      activo?: 'all' | 'true' | 'false';
+    } = {},
+    signal?: AbortSignal,
+  ): Promise<ProveedorServicioListadoDto[]> {
+    const params = new URLSearchParams();
+    if (filters.q?.trim()) params.set('q', filters.q.trim());
+    if (filters.idProveedor) params.set('idProveedor', filters.idProveedor);
+    if (filters.idServicio) params.set('idServicio', filters.idServicio);
+    if (filters.categoria && filters.categoria !== 'all') {
+      params.set('categoria', filters.categoria);
+    }
+    if (filters.moneda && filters.moneda !== 'all') {
+      params.set('moneda', filters.moneda);
+    }
+    if (filters.activo && filters.activo !== 'all') {
+      params.set('activo', filters.activo);
+    }
+    const qs = params.toString();
+    return requestJson<ProveedorServicioListadoDto[]>(
+      `/api/proveedor-servicios${qs ? `?${qs}` : ''}`,
+      { signal },
+    );
+  },
+
+  listServiciosProveedor(
+    idProveedor: string,
+    signal?: AbortSignal,
+  ): Promise<ProveedorServicioDto[]> {
+    return requestJson<ProveedorServicioDto[]>(`/api/proveedores/${idProveedor}/servicios`, {
+      signal,
     });
   },
 
@@ -474,6 +580,48 @@ export const api = {
     });
   },
 
+  uploadUnidadDocumentoArchivo(
+    idDocumentoUnidad: string,
+    file: File,
+  ): Promise<UnidadDocumentoDto> {
+    const formData = new FormData();
+    formData.append('file', file);
+    return requestJson<UnidadDocumentoDto>(`/api/unidad-documentos/${idDocumentoUnidad}/archivo`, {
+      method: 'PUT',
+      body: formData,
+    });
+  },
+
+  deleteUnidadDocumentoArchivo(idDocumentoUnidad: string): Promise<UnidadDocumentoDto> {
+    return requestJson<UnidadDocumentoDto>(`/api/unidad-documentos/${idDocumentoUnidad}/archivo`, {
+      method: 'DELETE',
+    });
+  },
+
+  listUnidadFotos(idUnidad: string, signal?: AbortSignal): Promise<UnidadFotoDto[]> {
+    return requestJson<UnidadFotoDto[]>(`/api/unidades/${idUnidad}/fotos`, { signal });
+  },
+
+  uploadUnidadFoto(idUnidad: string, formData: FormData): Promise<UnidadFotoDto> {
+    return requestJson<UnidadFotoDto>(`/api/unidades/${idUnidad}/fotos`, {
+      method: 'POST',
+      body: formData,
+    });
+  },
+
+  updateUnidadFoto(idFotoUnidad: string, input: UpdateUnidadFotoInput): Promise<UnidadFotoDto> {
+    return requestJson<UnidadFotoDto>(`/api/unidad-fotos/${idFotoUnidad}`, {
+      method: 'PATCH',
+      body: JSON.stringify(input),
+    });
+  },
+
+  deleteUnidadFoto(idFotoUnidad: string): Promise<void> {
+    return requestJson<void>(`/api/unidad-fotos/${idFotoUnidad}`, {
+      method: 'DELETE',
+    });
+  },
+
   // Submódulo 1.4 — Tarifarios Comerciales
   checkTarifarioServicioDisponibilidad(
     params: { codigo: string; excludeId?: string },
@@ -490,6 +638,9 @@ export const api = {
   listTarifarioServicios(
     filters: {
       q?: string;
+      categoria?: 'all' | CategoriaServicio;
+      idServicio?: string;
+      idProveedor?: string;
       modalidadServicio?: 'all' | ModalidadServicio;
       modalidadOperativa?: 'all' | ModalidadOperativa;
       moneda?: 'all' | Moneda;
@@ -499,6 +650,11 @@ export const api = {
   ): Promise<TarifarioServicioDto[]> {
     const params = new URLSearchParams();
     if (filters.q?.trim()) params.set('q', filters.q.trim());
+    if (filters.categoria && filters.categoria !== 'all') {
+      params.set('categoria', filters.categoria);
+    }
+    if (filters.idServicio) params.set('idServicio', filters.idServicio);
+    if (filters.idProveedor) params.set('idProveedor', filters.idProveedor);
     if (filters.modalidadServicio && filters.modalidadServicio !== 'all') {
       params.set('modalidadServicio', filters.modalidadServicio);
     }
@@ -540,60 +696,162 @@ export const api = {
     });
   },
 
-  checkTarifarioCorrectivoDisponibilidad(
-    params: { codigo: string; excludeId?: string },
+  // Módulo 2 — Gestión de Cotizaciones (Planes Regulares y Spot)
+  checkCotizacionDisponibilidad(
+    params: { codigoCotizacion: string; excludeId?: string },
     signal?: AbortSignal,
-  ): Promise<TarifarioDisponibilidadDto> {
-    const qs = new URLSearchParams({ codigo: params.codigo });
+  ): Promise<CotizacionDisponibilidadDto> {
+    const qs = new URLSearchParams({ codigoCotizacion: params.codigoCotizacion });
     if (params.excludeId) qs.set('excludeId', params.excludeId);
-    return requestJson<TarifarioDisponibilidadDto>(
-      `/api/tarifarios/correctivos/disponibilidad?${qs.toString()}`,
+    return requestJson<CotizacionDisponibilidadDto>(
+      `/api/cotizaciones/disponibilidad?${qs.toString()}`,
       { signal },
     );
   },
 
-  listTarifarioCorrectivos(
+  listCotizaciones(
     filters: {
       q?: string;
-      categoria?: 'all' | CategoriaCorrectivo;
-      monedaCosto?: 'all' | Moneda;
-      activo?: 'all' | 'true' | 'false';
+      estado?: 'all' | EstadoCotizacion;
+      canalOrigen?: 'all' | CanalOrigenCotizacion;
+      modalidadServicio?: 'all' | ModalidadServicio;
+      modalidadOperativa?: 'all' | ModalidadOperativa;
+      moneda?: 'all' | Moneda;
+      idCliente?: string;
     } = {},
     signal?: AbortSignal,
-  ): Promise<TarifarioCorrectivoDto[]> {
+  ): Promise<CotizacionDto[]> {
     const params = new URLSearchParams();
     if (filters.q?.trim()) params.set('q', filters.q.trim());
-    if (filters.categoria && filters.categoria !== 'all') {
-      params.set('categoria', filters.categoria);
+    if (filters.estado && filters.estado !== 'all') params.set('estado', filters.estado);
+    if (filters.canalOrigen && filters.canalOrigen !== 'all') {
+      params.set('canalOrigen', filters.canalOrigen);
     }
-    if (filters.monedaCosto && filters.monedaCosto !== 'all') {
-      params.set('monedaCosto', filters.monedaCosto);
+    if (filters.modalidadServicio && filters.modalidadServicio !== 'all') {
+      params.set('modalidadServicio', filters.modalidadServicio);
     }
-    if (filters.activo && filters.activo !== 'all') {
-      params.set('activo', filters.activo);
+    if (filters.modalidadOperativa && filters.modalidadOperativa !== 'all') {
+      params.set('modalidadOperativa', filters.modalidadOperativa);
     }
+    if (filters.moneda && filters.moneda !== 'all') params.set('moneda', filters.moneda);
+    if (filters.idCliente) params.set('idCliente', filters.idCliente);
     const qs = params.toString();
-    return requestJson<TarifarioCorrectivoDto[]>(
-      `/api/tarifarios/correctivos${qs ? `?${qs}` : ''}`,
-      { signal },
-    );
+    return requestJson<CotizacionDto[]>(`/api/cotizaciones${qs ? `?${qs}` : ''}`, { signal });
   },
 
-  createTarifarioCorrectivo(
-    input: CreateTarifarioCorrectivoInput,
-  ): Promise<TarifarioCorrectivoDto> {
-    return requestJson<TarifarioCorrectivoDto>('/api/tarifarios/correctivos', {
+  getCotizacionDetalle(idCotizacion: string, signal?: AbortSignal): Promise<CotizacionDetalleDto> {
+    return requestJson<CotizacionDetalleDto>(`/api/cotizaciones/${idCotizacion}`, { signal });
+  },
+
+  createCotizacion(input: CreateCotizacionInput): Promise<CotizacionDetalleDto> {
+    return requestJson<CotizacionDetalleDto>('/api/cotizaciones', {
       method: 'POST',
       body: JSON.stringify(input),
     });
   },
 
-  updateTarifarioCorrectivo(
-    idTarifaCorrectivo: string,
-    input: UpdateTarifarioCorrectivoInput,
-  ): Promise<TarifarioCorrectivoDto> {
-    return requestJson<TarifarioCorrectivoDto>(
-      `/api/tarifarios/correctivos/${idTarifaCorrectivo}`,
+  updateCotizacion(
+    idCotizacion: string,
+    input: UpdateCotizacionInput,
+  ): Promise<CotizacionDetalleDto> {
+    return requestJson<CotizacionDetalleDto>(`/api/cotizaciones/${idCotizacion}`, {
+      method: 'PATCH',
+      body: JSON.stringify(input),
+    });
+  },
+
+  cambiarEstadoCotizacion(
+    idCotizacion: string,
+    input: CambiarEstadoCotizacionInput,
+  ): Promise<CotizacionDetalleDto> {
+    return requestJson<CotizacionDetalleDto>(`/api/cotizaciones/${idCotizacion}/estado`, {
+      method: 'POST',
+      body: JSON.stringify(input),
+    });
+  },
+
+  duplicarCotizacion(idCotizacion: string): Promise<CotizacionDetalleDto> {
+    return requestJson<CotizacionDetalleDto>(`/api/cotizaciones/${idCotizacion}/duplicar`, {
+      method: 'POST',
+    });
+  },
+
+  deleteCotizacion(idCotizacion: string): Promise<void> {
+    return requestJson<void>(`/api/cotizaciones/${idCotizacion}`, {
+      method: 'DELETE',
+    });
+  },
+
+  createCotizacionItem(
+    idCotizacion: string,
+    input: CreateCotizacionItemInput,
+  ): Promise<CotizacionDetalleDto> {
+    return requestJson<CotizacionDetalleDto>(`/api/cotizaciones/${idCotizacion}/items`, {
+      method: 'POST',
+      body: JSON.stringify(input),
+    });
+  },
+
+  updateCotizacionItem(
+    idCotizacionItem: string,
+    input: UpdateCotizacionItemInput,
+  ): Promise<CotizacionDetalleDto> {
+    return requestJson<CotizacionDetalleDto>(`/api/cotizacion-items/${idCotizacionItem}`, {
+      method: 'PATCH',
+      body: JSON.stringify(input),
+    });
+  },
+
+  deleteCotizacionItem(idCotizacionItem: string): Promise<CotizacionDetalleDto> {
+    return requestJson<CotizacionDetalleDto>(`/api/cotizacion-items/${idCotizacionItem}`, {
+      method: 'DELETE',
+    });
+  },
+
+  // Empresa Emisora (Configuración de documentos, logo y cuentas)
+  getEmpresa(signal?: AbortSignal): Promise<EmpresaConfiguracionDto> {
+    return requestJson<EmpresaConfiguracionDto>('/api/empresa', { signal });
+  },
+
+  updateEmpresa(input: UpdateEmpresaConfiguracionInput): Promise<EmpresaConfiguracionDto> {
+    return requestJson<EmpresaConfiguracionDto>('/api/empresa', {
+      method: 'PUT',
+      body: JSON.stringify(input),
+    });
+  },
+
+  uploadEmpresaLogo(input: UploadEmpresaLogoInput): Promise<EmpresaConfiguracionDto> {
+    return requestJson<EmpresaConfiguracionDto>('/api/empresa/logo', {
+      method: 'PUT',
+      body: JSON.stringify(input),
+    });
+  },
+
+  deleteEmpresaLogo(): Promise<EmpresaConfiguracionDto> {
+    return requestJson<EmpresaConfiguracionDto>('/api/empresa/logo', {
+      method: 'DELETE',
+    });
+  },
+
+  listCuentasEmpresa(signal?: AbortSignal): Promise<CuentaBancariaEmpresaDto[]> {
+    return requestJson<CuentaBancariaEmpresaDto[]>('/api/empresa/cuentas', { signal });
+  },
+
+  createCuentaEmpresa(
+    input: CreateCuentaBancariaEmpresaInput,
+  ): Promise<CuentaBancariaEmpresaDto> {
+    return requestJson<CuentaBancariaEmpresaDto>('/api/empresa/cuentas', {
+      method: 'POST',
+      body: JSON.stringify(input),
+    });
+  },
+
+  updateCuentaEmpresa(
+    idCuentaBancariaEmpresa: string,
+    input: UpdateCuentaBancariaEmpresaInput,
+  ): Promise<CuentaBancariaEmpresaDto> {
+    return requestJson<CuentaBancariaEmpresaDto>(
+      `/api/empresa/cuentas/${idCuentaBancariaEmpresa}`,
       {
         method: 'PATCH',
         body: JSON.stringify(input),
@@ -601,8 +859,8 @@ export const api = {
     );
   },
 
-  deleteTarifarioCorrectivo(idTarifaCorrectivo: string): Promise<void> {
-    return requestJson<void>(`/api/tarifarios/correctivos/${idTarifaCorrectivo}`, {
+  deleteCuentaEmpresa(idCuentaBancariaEmpresa: string): Promise<void> {
+    return requestJson<void>(`/api/empresa/cuentas/${idCuentaBancariaEmpresa}`, {
       method: 'DELETE',
     });
   },

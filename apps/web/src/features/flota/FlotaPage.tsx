@@ -1,12 +1,15 @@
-import type {
-  CreateUnidadDocumentoInput,
-  CreateUnidadInput,
-  ProveedorDto,
-  UnidadDetalleDto,
-  UnidadDocumentoDto,
-  UnidadDto,
-  UpdateUnidadDocumentoInput,
-  UpdateUnidadInput,
+import {
+  CATEGORIA_FOTO_UNIDAD_LABELS,
+  type CreateUnidadDocumentoInput,
+  type CreateUnidadInput,
+  type ProveedorDto,
+  type UnidadDetalleDto,
+  type UnidadDocumentoDto,
+  type UnidadDto,
+  type UnidadFotoDto,
+  type UpdateUnidadDocumentoInput,
+  type UpdateUnidadFotoInput,
+  type UpdateUnidadInput,
 } from '@actio/shared';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ConfirmDialog } from '../../components/ConfirmDialog';
@@ -17,13 +20,23 @@ import {
   type EstadoOperativoFiltro,
   type OrigenFiltro,
 } from './FlotaListView';
-import { UnidadDetailView } from './UnidadDetailView';
-import { UnidadDocumentoFormDialog } from './UnidadDocumentoFormDialog';
-import { UnidadFormDialog } from './UnidadFormDialog';
+import { UnidadDetailView, type UnidadDetailTab } from './UnidadDetailView';
+import {
+  UnidadDocumentoFormDialog,
+  type DocumentoAttachmentChange,
+} from './UnidadDocumentoFormDialog';
+import { UnidadFormDialog, type UnidadFormFotosChanges } from './UnidadFormDialog';
+import { UnidadFotoEditDialog } from './UnidadFotoEditDialog';
+import { UnidadFotoLightboxDialog } from './UnidadFotoLightboxDialog';
+import {
+  UnidadFotoUploadDialog,
+  type FotoUploadDraftItem,
+} from './UnidadFotoUploadDialog';
 
 type DeleteTarget =
   | { kind: 'unidad'; item: UnidadDto }
-  | { kind: 'documento'; item: UnidadDocumentoDto };
+  | { kind: 'documento'; item: UnidadDocumentoDto }
+  | { kind: 'foto'; item: UnidadFotoDto };
 
 interface FlotaPageProps {
   onOpenProveedor?: (idProveedor: string) => void;
@@ -58,6 +71,7 @@ export function FlotaPage({ onOpenProveedor }: FlotaPageProps) {
   const [proveedores, setProveedores] = useState<ProveedorDto[]>([]);
   const [activeUnidadId, setActiveUnidadId] = useState<string | null>(initialUnidadId);
   const [detalle, setDetalle] = useState<UnidadDetalleDto | null>(null);
+  const [detailTab, setDetailTab] = useState<UnidadDetailTab>('documentos');
 
   const [search, setSearch] = useState('');
   const [origenFiltro, setOrigenFiltro] = useState<OrigenFiltro>('all');
@@ -74,6 +88,10 @@ export function FlotaPage({ onOpenProveedor }: FlotaPageProps) {
 
   const [docModalOpen, setDocModalOpen] = useState(false);
   const [editingDoc, setEditingDoc] = useState<UnidadDocumentoDto | null>(null);
+
+  const [uploadFotosModalOpen, setUploadFotosModalOpen] = useState(false);
+  const [editingFoto, setEditingFoto] = useState<UnidadFotoDto | null>(null);
+  const [lightboxIndex, setLightboxIndex] = useState<number | null>(null);
 
   const [deleteTarget, setDeleteTarget] = useState<DeleteTarget | null>(null);
   const [deleteBusy, setDeleteBusy] = useState(false);
@@ -152,6 +170,7 @@ export function FlotaPage({ onOpenProveedor }: FlotaPageProps) {
 
   const openUnidadDetail = useCallback((idUnidad: string) => {
     setActiveUnidadId(idUnidad);
+    setDetailTab('documentos');
     setPageError(null);
     writeUnidadToLocation(idUnidad, false);
     window.scrollTo({ top: 0, behavior: 'instant' });
@@ -161,6 +180,7 @@ export function FlotaPage({ onOpenProveedor }: FlotaPageProps) {
     (replace = false) => {
       setActiveUnidadId(null);
       setDetalle(null);
+      setLightboxIndex(null);
       setPageError(null);
       writeUnidadToLocation(null, replace);
       window.scrollTo({ top: 0, behavior: 'instant' });
@@ -211,20 +231,49 @@ export function FlotaPage({ onOpenProveedor }: FlotaPageProps) {
     return () => controller.abort();
   }, [activeUnidadId, loadDetalle]);
 
-  const handleSaveUnidad = async (data: CreateUnidadInput | UpdateUnidadInput) => {
+  const handleSaveUnidad = async (
+    data: CreateUnidadInput | UpdateUnidadInput,
+    fotosChanges: UnidadFormFotosChanges,
+  ) => {
+    let targetUnidadId: string;
+    const isEdit = Boolean(editingUnidad);
+
     if (editingUnidad) {
       await api.updateUnidad(editingUnidad.idUnidad, data);
-      if (activeUnidadId === editingUnidad.idUnidad) {
-        listDirtyRef.current = true;
-        await loadDetalle(editingUnidad.idUnidad);
+      targetUnidadId = editingUnidad.idUnidad;
+    } else {
+      const created = await api.createUnidad(data as CreateUnidadInput);
+      targetUnidadId = created.idUnidad;
+    }
+
+    for (const idFoto of fotosChanges.deletePhotoIds) {
+      await api.deleteUnidadFoto(idFoto);
+    }
+
+    for (const item of fotosChanges.newPhotos) {
+      const formData = new FormData();
+      formData.append('categoria', item.categoria);
+      if (item.descripcion) formData.append('descripcion', item.descripcion);
+      if (item.fechaToma) formData.append('fechaToma', item.fechaToma);
+      if (item.esPortada) formData.append('esPortada', 'true');
+      formData.append('file', item.file);
+      await api.uploadUnidadFoto(targetUnidadId, formData);
+    }
+
+    if (fotosChanges.setPortadaExistingId) {
+      await api.updateUnidadFoto(fotosChanges.setPortadaExistingId, { esPortada: true });
+    }
+
+    listDirtyRef.current = true;
+    if (isEdit) {
+      if (activeUnidadId === targetUnidadId) {
+        await loadDetalle(targetUnidadId);
       } else {
         await loadUnidades();
       }
       showToast('Unidad actualizada correctamente.');
     } else {
-      const created = await api.createUnidad(data as CreateUnidadInput);
-      listDirtyRef.current = true;
-      openUnidadDetail(created.idUnidad);
+      openUnidadDetail(targetUnidadId);
       showToast('Unidad registrada correctamente.');
     }
   };
@@ -244,17 +293,84 @@ export function FlotaPage({ onOpenProveedor }: FlotaPageProps) {
 
   const handleSaveDocumento = async (
     data: CreateUnidadDocumentoInput | UpdateUnidadDocumentoInput,
+    attachment: DocumentoAttachmentChange,
   ) => {
     if (!detalle) return;
+    let savedDoc: UnidadDocumentoDto;
     if (editingDoc) {
-      await api.updateUnidadDocumento(editingDoc.idDocumentoUnidad, data);
-      showToast('Documento vehicular actualizado.');
+      savedDoc = await api.updateUnidadDocumento(editingDoc.idDocumentoUnidad, data);
     } else {
-      await api.createUnidadDocumento(detalle.idUnidad, data as CreateUnidadDocumentoInput);
-      showToast('Documento vehicular registrado.');
+      savedDoc = await api.createUnidadDocumento(
+        detalle.idUnidad,
+        data as CreateUnidadDocumentoInput,
+      );
     }
+
+    if (attachment.file) {
+      await api.uploadUnidadDocumentoArchivo(savedDoc.idDocumentoUnidad, attachment.file);
+    } else if (attachment.removeExisting && savedDoc.idArchivo) {
+      await api.deleteUnidadDocumentoArchivo(savedDoc.idDocumentoUnidad);
+    }
+
     listDirtyRef.current = true;
     await loadDetalle(detalle.idUnidad);
+    showToast(
+      editingDoc ? 'Documento vehicular actualizado.' : 'Documento vehicular registrado.',
+    );
+  };
+
+  const handleUploadFotosBatch = async (
+    items: FotoUploadDraftItem[],
+    onProgress: (completed: number, total: number) => void,
+  ) => {
+    if (!detalle) return;
+    let completed = 0;
+    for (const item of items) {
+      const formData = new FormData();
+      formData.append('categoria', item.categoria);
+      if (item.descripcion) formData.append('descripcion', item.descripcion);
+      if (item.fechaToma) formData.append('fechaToma', item.fechaToma);
+      if (item.esPortada) formData.append('esPortada', 'true');
+      formData.append('file', item.file);
+
+      await api.uploadUnidadFoto(detalle.idUnidad, formData);
+      completed += 1;
+      onProgress(completed, items.length);
+    }
+
+    listDirtyRef.current = true;
+    await loadDetalle(detalle.idUnidad);
+    setDetailTab('fotos');
+    showToast(
+      items.length === 1
+        ? 'Fotografía registrada correctamente.'
+        : `${items.length} fotografías registradas correctamente.`,
+    );
+  };
+
+  const handleUpdateFoto = async (idFotoUnidad: string, data: UpdateUnidadFotoInput) => {
+    if (!detalle) return;
+    await api.updateUnidadFoto(idFotoUnidad, data);
+    listDirtyRef.current = true;
+    await loadDetalle(detalle.idUnidad);
+    showToast('Fotografía actualizada.');
+  };
+
+  const handleSetFotoPortada = async (foto: UnidadFotoDto) => {
+    if (!detalle) return;
+    try {
+      await api.updateUnidadFoto(foto.idFotoUnidad, { esPortada: true });
+      listDirtyRef.current = true;
+      await loadDetalle(detalle.idUnidad);
+      if (lightboxIndex !== null) setLightboxIndex(0);
+      showToast('Foto de portada actualizada.');
+    } catch (error) {
+      setPageError(
+        error instanceof ApiClientError
+          ? error.message
+          : 'No se pudo actualizar la foto de portada.',
+      );
+    }
   };
 
   const handleConfirmDelete = async () => {
@@ -269,7 +385,7 @@ export function FlotaPage({ onOpenProveedor }: FlotaPageProps) {
         listDirtyRef.current = true;
         backToList(true);
         showToast('Unidad eliminada lógicamente.');
-      } else {
+      } else if (deleteTarget.kind === 'documento') {
         await api.deleteUnidadDocumento(deleteTarget.item.idDocumentoUnidad);
         setDeleteTarget(null);
         if (detalle) {
@@ -277,6 +393,15 @@ export function FlotaPage({ onOpenProveedor }: FlotaPageProps) {
           await loadDetalle(detalle.idUnidad);
         }
         showToast('Documento vehicular eliminado lógicamente.');
+      } else {
+        await api.deleteUnidadFoto(deleteTarget.item.idFotoUnidad);
+        setDeleteTarget(null);
+        setLightboxIndex(null);
+        if (detalle) {
+          listDirtyRef.current = true;
+          await loadDetalle(detalle.idUnidad);
+        }
+        showToast('Fotografía eliminada del registro.');
       }
     } catch (error) {
       if (error instanceof ApiClientError) {
@@ -295,6 +420,12 @@ export function FlotaPage({ onOpenProveedor }: FlotaPageProps) {
       return {
         title: 'Eliminar unidad',
         message: `¿Confirma la eliminación lógica de la unidad "${deleteTarget.item.placa}" (${deleteTarget.item.marca} ${deleteTarget.item.modelo})?`,
+      };
+    }
+    if (deleteTarget.kind === 'foto') {
+      return {
+        title: 'Eliminar fotografía',
+        message: `¿Confirma eliminar la fotografía "${CATEGORIA_FOTO_UNIDAD_LABELS[deleteTarget.item.categoria]}" (${deleteTarget.item.archivo.nombreOriginal}) del registro fotográfico?`,
       };
     }
     return {
@@ -324,6 +455,8 @@ export function FlotaPage({ onOpenProveedor }: FlotaPageProps) {
           key={activeUnidadId}
           detalle={detalle}
           loading={loadingDetail}
+          activeTab={detailTab}
+          onTabChange={setDetailTab}
           onBack={() => backToList(false)}
           onEditUnidad={(u) => {
             setEditingUnidad(u);
@@ -346,6 +479,14 @@ export function FlotaPage({ onOpenProveedor }: FlotaPageProps) {
           onDeleteDocumento={(doc) => {
             setDeleteError(null);
             setDeleteTarget({ kind: 'documento', item: doc });
+          }}
+          onOpenUploadFotos={() => setUploadFotosModalOpen(true)}
+          onOpenLightbox={(index) => setLightboxIndex(index)}
+          onSetFotoPortada={(foto) => void handleSetFotoPortada(foto)}
+          onEditFoto={(foto) => setEditingFoto(foto)}
+          onDeleteFoto={(foto) => {
+            setDeleteError(null);
+            setDeleteTarget({ kind: 'foto', item: foto });
           }}
         />
       ) : (
@@ -386,6 +527,33 @@ export function FlotaPage({ onOpenProveedor }: FlotaPageProps) {
         documento={editingDoc}
         onClose={() => setDocModalOpen(false)}
         onSubmit={handleSaveDocumento}
+      />
+
+      <UnidadFotoUploadDialog
+        open={uploadFotosModalOpen}
+        unidadPlaca={detalle?.placa ?? ''}
+        existingPhotosCount={detalle?.fotos.length ?? 0}
+        onClose={() => setUploadFotosModalOpen(false)}
+        onUploadBatch={handleUploadFotosBatch}
+      />
+
+      <UnidadFotoEditDialog
+        open={editingFoto !== null}
+        unidadPlaca={detalle?.placa ?? ''}
+        foto={editingFoto}
+        onClose={() => setEditingFoto(null)}
+        onSubmit={handleUpdateFoto}
+      />
+
+      <UnidadFotoLightboxDialog
+        open={lightboxIndex !== null}
+        unidadPlaca={detalle?.placa ?? ''}
+        fotos={detalle?.fotos ?? []}
+        activeIndex={lightboxIndex ?? 0}
+        onChangeIndex={setLightboxIndex}
+        onClose={() => setLightboxIndex(null)}
+        onSetPortada={(foto) => void handleSetFotoPortada(foto)}
+        onEditFoto={(foto) => setEditingFoto(foto)}
       />
 
       <ConfirmDialog

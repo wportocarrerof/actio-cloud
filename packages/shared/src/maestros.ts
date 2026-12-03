@@ -288,6 +288,77 @@ export const ESTADO_VIGENCIA_LABELS: Record<EstadoVigenciaDocumento, string> = {
 export const ALERTAS_MANTENIMIENTO = ['OK', 'PROXIMO', 'VENCIDO'] as const;
 export type AlertaMantenimiento = (typeof ALERTAS_MANTENIMIENTO)[number];
 
+export const CATEGORIAS_FOTO_UNIDAD = [
+  'FRONTAL',
+  'POSTERIOR',
+  'LATERAL_IZQ',
+  'LATERAL_DER',
+  'INTERIOR',
+  'TABLERO_ODOMETRO',
+  'MOTOR',
+  'OTRO',
+] as const;
+export type CategoriaFotoUnidad = (typeof CATEGORIAS_FOTO_UNIDAD)[number];
+
+export const CATEGORIA_FOTO_UNIDAD_LABELS: Record<CategoriaFotoUnidad, string> = {
+  FRONTAL: 'Frontal',
+  POSTERIOR: 'Posterior',
+  LATERAL_IZQ: 'Lateral izquierdo',
+  LATERAL_DER: 'Lateral derecho',
+  INTERIOR: 'Interior / Cabina',
+  TABLERO_ODOMETRO: 'Tablero / Odómetro',
+  MOTOR: 'Motor',
+  OTRO: 'Detalle / Otro',
+};
+
+export const FOTO_UNIDAD_MIME_TYPES = ['image/jpeg', 'image/png', 'image/webp'] as const;
+export type FotoUnidadMimeType = (typeof FOTO_UNIDAD_MIME_TYPES)[number];
+
+export const FOTO_UNIDAD_MAX_BYTES = 8 * 1024 * 1024; // 8 MiB
+export const MAX_FOTOS_POR_UNIDAD = 30;
+
+export const DOCUMENTO_ADJUNTO_MIME_TYPES = [
+  'application/pdf',
+  'image/jpeg',
+  'image/png',
+  'image/webp',
+] as const;
+export type DocumentoAdjuntoMimeType = (typeof DOCUMENTO_ADJUNTO_MIME_TYPES)[number];
+
+export const DOCUMENTO_ADJUNTO_MAX_BYTES = 10 * 1024 * 1024; // 10 MiB
+
+export interface ArchivoAdjuntoDto {
+  idArchivo: string;
+  nombreOriginal: string;
+  mimeType: string;
+  tamanoBytes: number;
+  url: string;
+  urlDescarga: string;
+  creadoEn: string;
+}
+
+export interface UnidadFotoDto {
+  idFotoUnidad: string;
+  idUnidad: string;
+  idArchivo: string;
+  categoria: CategoriaFotoUnidad;
+  descripcion: string | null;
+  fechaToma: string | null;
+  orden: number;
+  esPortada: boolean;
+  archivo: ArchivoAdjuntoDto;
+  creadoEn: string;
+  actualizadoEn: string;
+}
+
+export interface UpdateUnidadFotoInput {
+  categoria?: CategoriaFotoUnidad;
+  descripcion?: string | null;
+  fechaToma?: string | null;
+  orden?: number;
+  esPortada?: boolean;
+}
+
 export const CATEGORIAS_SERVICIO = [
   'FLOTA',
   'PERSONAL',
@@ -342,6 +413,8 @@ export interface UnidadResumenProveedorDto {
 export interface UnidadDocumentoDto {
   idDocumentoUnidad: string;
   idUnidad: string;
+  idArchivo: string | null;
+  archivo: ArchivoAdjuntoDto | null;
   tipoDocumento: TipoDocumentoUnidad;
   numeroDocumento: string | null;
   entidadEmisora: string | null;
@@ -374,6 +447,8 @@ export interface UnidadDto {
   alertaMantenimiento: AlertaMantenimiento;
   estado: EstadoUnidad;
   fotosUrls: string[];
+  totalFotos: number;
+  fotoPortadaUrl: string | null;
   activo: boolean;
   totalDocumentos: number;
   documentosPorVencer: number;
@@ -384,6 +459,7 @@ export interface UnidadDto {
 
 export interface UnidadDetalleDto extends UnidadDto {
   documentos: UnidadDocumentoDto[];
+  fotos: UnidadFotoDto[];
 }
 
 export interface UnidadResumenDto {
@@ -451,6 +527,7 @@ export interface ProveedorServicioDto {
   idProveedor: string;
   idServicio: string;
   servicio: ServicioDto;
+  descripcionTarifa: string;
   moneda: 'PEN' | 'USD' | null;
   costoReferencial: string | null;
   unidadMedida: UnidadMedida | null;
@@ -461,8 +538,13 @@ export interface ProveedorServicioDto {
   actualizadoEn: string;
 }
 
+export interface ProveedorServicioListadoDto extends ProveedorServicioDto {
+  proveedor: UnidadResumenProveedorDto;
+}
+
 export interface CreateProveedorServicioInput {
   idServicio: string;
+  descripcionTarifa: string;
   moneda?: 'PEN' | 'USD' | null;
   costoReferencial?: number | string | null;
   unidadMedida?: UnidadMedida | null;
@@ -471,6 +553,7 @@ export interface CreateProveedorServicioInput {
 }
 
 export interface UpdateProveedorServicioInput {
+  descripcionTarifa?: string;
   moneda?: 'PEN' | 'USD' | null;
   costoReferencial?: number | string | null;
   unidadMedida?: UnidadMedida | null;
@@ -482,12 +565,19 @@ export interface UpdateProveedorServicioInput {
 // Submódulo 1.4 — Catálogo Maestro de Servicios y Tarifarios Comerciales
 // ============================================================================
 
-export const MODALIDADES_SERVICIO = ['REGULAR', 'SPOT'] as const;
+export const MODALIDADES_SERVICIO = [
+  'REGULAR',
+  'SPOT',
+  'IMPLEMENTACION',
+  'CORRECTIVO',
+] as const;
 export type ModalidadServicio = (typeof MODALIDADES_SERVICIO)[number];
 
 export const MODALIDAD_SERVICIO_LABELS: Record<ModalidadServicio, string> = {
-  REGULAR: 'Regular',
-  SPOT: 'Spot',
+  REGULAR: 'Alquiler Regular',
+  SPOT: 'Spot / Traslado',
+  IMPLEMENTACION: 'Implementación / Proyecto',
+  CORRECTIVO: 'Correctivo / Reparación',
 };
 
 export const MODALIDADES_OPERATIVA = ['MAQUINA_SECA', 'TODO_COSTO'] as const;
@@ -498,13 +588,15 @@ export const MODALIDAD_OPERATIVA_LABELS: Record<ModalidadOperativa, string> = {
   TODO_COSTO: 'Todo Costo',
 };
 
-export const UNIDADES_COBRO_TARIFA = ['MENSUAL', 'DIARIO', 'RUTA'] as const;
+export const UNIDADES_COBRO_TARIFA = ['MENSUAL', 'DIARIO', 'RUTA', 'SERVICIO', 'UNIDAD'] as const;
 export type UnidadCobroTarifa = (typeof UNIDADES_COBRO_TARIFA)[number];
 
 export const UNIDAD_COBRO_TARIFA_LABELS: Record<UnidadCobroTarifa, string> = {
   MENSUAL: 'Mensual',
   DIARIO: 'Diario',
   RUTA: 'Por ruta',
+  SERVICIO: 'Por servicio',
+  UNIDAD: 'Por unidad',
 };
 
 export const ESTADOS_VIGENCIA_TARIFA = ['VIGENTE', 'PROGRAMADA', 'VENCIDA'] as const;
@@ -516,14 +608,16 @@ export const ESTADO_VIGENCIA_TARIFA_LABELS: Record<EstadoVigenciaTarifa, string>
   VENCIDA: 'Vencida',
 };
 
-export const CATEGORIAS_CORRECTIVO = ['IMPLEMENTO', 'REPARACION', 'ADICIONAL'] as const;
-export type CategoriaCorrectivo = (typeof CATEGORIAS_CORRECTIVO)[number];
-
-export const CATEGORIA_CORRECTIVO_LABELS: Record<CategoriaCorrectivo, string> = {
-  IMPLEMENTO: 'Implemento',
-  REPARACION: 'Reparación',
-  ADICIONAL: 'Adicional',
-};
+export function servicioUsaCamposFlota(
+  servicio: Pick<ServicioDto, 'categoria' | 'vinculoUnidad' | 'requiereKm' | 'aplicaModalidad'>,
+): boolean {
+  return (
+    servicio.categoria === 'FLOTA' ||
+    servicio.vinculoUnidad === 'OBLIGATORIA' ||
+    servicio.requiereKm ||
+    servicio.aplicaModalidad
+  );
+}
 
 export interface ServicioDisponibilidadDto {
   codigoDisponible: boolean;
@@ -531,7 +625,7 @@ export interface ServicioDisponibilidadDto {
 }
 
 export interface CreateServicioInput {
-  codigo: string;
+  codigo?: string | null;
   nombreServicio: string;
   categoria?: CategoriaServicio;
   unidadMedida?: UnidadMedida;
@@ -553,21 +647,32 @@ export interface TarifarioServicioResumenServicioDto {
   idServicio: string;
   codigo: string;
   nombreServicio: string;
+  categoria: CategoriaServicio;
+  unidadMedida: UnidadMedida;
+  vinculoUnidad: VinculoUnidad;
+  requiereKm: boolean;
+  aplicaModalidad: boolean;
 }
 
 export interface TarifarioServicioDto {
   idTarifaServicio: string;
   codigo: string;
-  idServicio: string | null;
-  servicio: TarifarioServicioResumenServicioDto | null;
-  tipoUnidad: string;
-  modalidadServicio: ModalidadServicio;
-  modalidadOperativa: ModalidadOperativa;
+  idServicio: string;
+  servicio: TarifarioServicioResumenServicioDto;
+  idProveedor: string | null;
+  proveedor: UnidadResumenProveedorDto | null;
+  descripcion: string;
   unidadCobro: UnidadCobroTarifa;
-  ciudadRuta: string;
-  kmIncluido: number | null;
   moneda: 'PEN' | 'USD';
   tarifaBase: string;
+  monedaCosto: 'PEN' | 'USD' | null;
+  costoReferencial: string | null;
+  margenMarkupPct: string | null;
+  tipoUnidad: string | null;
+  modalidadServicio: ModalidadServicio | null;
+  modalidadOperativa: ModalidadOperativa | null;
+  ciudadRuta: string | null;
+  kmIncluido: number | null;
   tarifaKmAdicional: string | null;
   vigenteDesde: string;
   vigenteHasta: string | null;
@@ -579,49 +684,26 @@ export interface TarifarioServicioDto {
 }
 
 export interface CreateTarifarioServicioInput {
-  codigo: string;
-  idServicio?: string | null;
-  tipoUnidad: string;
-  modalidadServicio: ModalidadServicio;
-  modalidadOperativa: ModalidadOperativa;
+  codigo?: string | null;
+  idServicio: string;
+  idProveedor?: string | null;
+  descripcion: string;
   unidadCobro: UnidadCobroTarifa;
-  ciudadRuta: string;
-  kmIncluido?: number | null;
   moneda: 'PEN' | 'USD';
   tarifaBase: number | string;
+  monedaCosto?: 'PEN' | 'USD' | null;
+  costoReferencial?: number | string | null;
+  margenMarkupPct?: number | string | null;
+  tipoUnidad?: string | null;
+  modalidadServicio?: ModalidadServicio | null;
+  modalidadOperativa?: ModalidadOperativa | null;
+  ciudadRuta?: string | null;
+  kmIncluido?: number | null;
   tarifaKmAdicional?: number | string | null;
-  vigenteDesde: string;
+  vigenteDesde?: string | null;
   vigenteHasta?: string | null;
   observaciones?: string | null;
   activo?: boolean;
 }
 
 export type UpdateTarifarioServicioInput = Partial<CreateTarifarioServicioInput>;
-
-export interface TarifarioCorrectivoDto {
-  idTarifaCorrectivo: string;
-  codigo: string;
-  categoria: CategoriaCorrectivo;
-  descripcion: string;
-  monedaCosto: 'PEN' | 'USD';
-  costoReferencial: string;
-  margenMarkupPct: string;
-  precioReferencialVenta: string;
-  observaciones: string | null;
-  activo: boolean;
-  creadoEn: string;
-  actualizadoEn: string;
-}
-
-export interface CreateTarifarioCorrectivoInput {
-  codigo: string;
-  categoria: CategoriaCorrectivo;
-  descripcion: string;
-  monedaCosto: 'PEN' | 'USD';
-  costoReferencial: number | string;
-  margenMarkupPct: number | string;
-  observaciones?: string | null;
-  activo?: boolean;
-}
-
-export type UpdateTarifarioCorrectivoInput = Partial<CreateTarifarioCorrectivoInput>;

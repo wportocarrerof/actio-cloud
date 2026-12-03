@@ -6,6 +6,7 @@ import {
   createProveedorSchema,
   createProveedorServicioSchema,
   listProveedoresQuerySchema,
+  listProveedorServiciosQuerySchema,
   proveedorDisponibilidadQuerySchema,
   updateCuentaBancariaSchema,
   updateProveedorSchema,
@@ -101,6 +102,12 @@ export async function proveedoresRoutes(app: FastifyInstance, options: { env: En
       return reply.code(204).send();
     },
   );
+
+  // Listado global de tarifas de compra de todos los proveedores
+  app.get('/api/proveedor-servicios', async (request) => {
+    const query = listProveedorServiciosQuerySchema.parse(request.query);
+    return proveedoresService.listAllServiciosProveedores(query);
+  });
 
   // Servicios que brinda un Proveedor (N:M proveedor_servicios)
   app.get<{ Params: { idProveedor: string } }>(

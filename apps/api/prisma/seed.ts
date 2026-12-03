@@ -3,9 +3,10 @@ import { readFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
-  CategoriaCorrectivoEnum,
+  CanalOrigenCotizacionEnum,
   CategoriaServicioEnum,
   CombustibleEnum,
+  EstadoCotizacionEnum,
   EstadoUnidadEnum,
   EstadoValorizacionEnum,
   ModalidadOperativaEnum,
@@ -100,62 +101,56 @@ async function main(): Promise<void> {
 
   const adminId = usuariosMap.get(RolUsuarioEnum.ADMINISTRACION) ?? null;
 
-  // 3. Servicios maestros (catálogo único con reglas de comportamiento)
+  // 2.5 Configuración de la Empresa Emisora (idempotente — registro único activo)
+  const existingEmpresa = await prisma.empresaConfiguracion.findFirst({
+    where: { eliminadoEn: null },
+  });
+  if (!existingEmpresa) {
+    await prisma.empresaConfiguracion.create({
+      data: {
+        ruc: '20609398974',
+        razonSocial: 'ACTIO PERÚ C&M E.I.R.L.',
+        nombreComercial: 'ACTIO PERÚ',
+        coberturaTexto: 'Arequipa, Lima y operaciones a nivel nacional',
+        correoFacturacion: 'informes@actioperu.com',
+        telefono: '(+51) 993 403 610',
+        sitioWeb: 'https://actioperu.com/',
+        direccion: 'Juan Manuel Polar 513 M.M.',
+        ubigeoDistInei: '040109', // Arequipa / Arequipa / Mariano Melgar
+        codigoPostal: '04002',
+        cuentaDetraccionBn: null,
+        condicionesCotizacion:
+          'Incluye monitoreo GPS, SOAT vigente, póliza de seguro y mantenimiento preventivo cada 5,000 km. No incluye correctivos, siniestros ni desgastes prematuros imputables a la operación.',
+        pieDocumento: 'Área Comercial — Documento emitido desde Actio Cloud',
+        idCreadoPor: adminId,
+        idActualizadoPor: adminId,
+      },
+    });
+  }
+
+  // 3. Servicios maestros (catálogo único y limpio de 8 servicios base)
   const catalogoServicios = [
     {
-      codigo: 'ALQ-REG',
-      nombreServicio: 'Alquiler Unidad Regular',
+      codigo: 'ALQ-VEH',
+      nombreServicio: 'Alquiler de vehículo',
       categoria: CategoriaServicioEnum.FLOTA,
       unidadMedida: UnidadMedidaEnum.MES,
       vinculoUnidad: VinculoUnidadEnum.OBLIGATORIA,
       requiereKm: true,
       aplicaModalidad: true,
       esTercerizable: true,
-      descripcion: 'Alquiler mensual continuo de unidad vehicular bajo contrato regular.',
+      descripcion: 'Alquiler de unidades vehiculares (por día o mensual, regular o spot).',
     },
     {
-      codigo: 'ALQ-SPOT',
-      nombreServicio: 'Alquiler Unidad Spot',
+      codigo: 'TRAS-UNI',
+      nombreServicio: 'Traslado / Servicio Spot',
       categoria: CategoriaServicioEnum.FLOTA,
       unidadMedida: UnidadMedidaEnum.DIA,
       vinculoUnidad: VinculoUnidadEnum.OBLIGATORIA,
       requiereKm: true,
       aplicaModalidad: true,
       esTercerizable: true,
-      descripcion: 'Alquiler puntual por días o ruta específica.',
-    },
-    {
-      codigo: 'TRANS-PERS',
-      nombreServicio: 'Transporte de Personal',
-      categoria: CategoriaServicioEnum.FLOTA,
-      unidadMedida: UnidadMedidaEnum.MES,
-      vinculoUnidad: VinculoUnidadEnum.OBLIGATORIA,
-      requiereKm: true,
-      aplicaModalidad: true,
-      esTercerizable: true,
-      descripcion: 'Servicio de traslado de personal con unidad operada o todo costo.',
-    },
-    {
-      codigo: 'EXC-KM',
-      nombreServicio: 'Exceso de Kilometraje',
-      categoria: CategoriaServicioEnum.FLOTA,
-      unidadMedida: UnidadMedidaEnum.KM,
-      vinculoUnidad: VinculoUnidadEnum.OBLIGATORIA,
-      requiereKm: true,
-      aplicaModalidad: false,
-      esTercerizable: false,
-      descripcion: 'Kilómetros recorridos por encima del límite contratado.',
-    },
-    {
-      codigo: 'RETEN',
-      nombreServicio: 'Unidad Retén',
-      categoria: CategoriaServicioEnum.FLOTA,
-      unidadMedida: UnidadMedidaEnum.DIA,
-      vinculoUnidad: VinculoUnidadEnum.OBLIGATORIA,
-      requiereKm: true,
-      aplicaModalidad: false,
-      esTercerizable: true,
-      descripcion: 'Unidad de respaldo asignada durante mantenimiento o reparación de unidad titular.',
+      descripcion: 'Traslados puntuales, rutas interprovinciales o servicios spot con unidad.',
     },
     {
       codigo: 'COND',
@@ -166,40 +161,52 @@ async function main(): Promise<void> {
       requiereKm: false,
       aplicaModalidad: false,
       esTercerizable: true,
-      descripcion: 'Asignación de conductor / relevo para unidad vehicular.',
+      descripcion: 'Asignación de conductor o relevo para unidad vehicular.',
     },
     {
       codigo: 'LAV',
-      nombreServicio: 'Lavado de Unidad',
+      nombreServicio: 'Lavado de vehículo',
       categoria: CategoriaServicioEnum.ADICIONAL,
       unidadMedida: UnidadMedidaEnum.SERVICIO,
       vinculoUnidad: VinculoUnidadEnum.OPCIONAL,
       requiereKm: false,
       aplicaModalidad: false,
       esTercerizable: true,
-      descripcion: 'Lavado general o especial de unidad vehicular.',
+      descripcion: 'Lavado general, interior/exterior o de chasis de unidad vehicular.',
     },
     {
-      codigo: 'COMB',
-      nombreServicio: 'Reposición de Combustible',
+      codigo: 'IMPL',
+      nombreServicio: 'Implementos y equipamiento',
       categoria: CategoriaServicioEnum.ADICIONAL,
-      unidadMedida: UnidadMedidaEnum.SERVICIO,
+      unidadMedida: UnidadMedidaEnum.UNIDAD,
       vinculoUnidad: VinculoUnidadEnum.OPCIONAL,
       requiereKm: false,
       aplicaModalidad: false,
       esTercerizable: true,
-      descripcion: 'Abastecimiento o reposición de combustible al cierre de servicio.',
+      descripcion:
+        'Suministro, instalación o reposición de implementos de seguridad y equipamiento vehicular.',
     },
     {
       codigo: 'CORR',
-      nombreServicio: 'Mantenimiento Correctivo / Incidencia',
+      nombreServicio: 'Mantenimiento correctivo / taller',
       categoria: CategoriaServicioEnum.CORRECTIVO,
       unidadMedida: UnidadMedidaEnum.SERVICIO,
       vinculoUnidad: VinculoUnidadEnum.OPCIONAL,
       requiereKm: false,
       aplicaModalidad: false,
       esTercerizable: true,
-      descripcion: 'Reparación en taller o reposición de implementos por incidencia.',
+      descripcion: 'Mantenimientos, reparaciones en taller o atención de incidencias.',
+    },
+    {
+      codigo: 'ALIM',
+      nombreServicio: 'Alimentación',
+      categoria: CategoriaServicioEnum.VIATICOS,
+      unidadMedida: UnidadMedidaEnum.DIA,
+      vinculoUnidad: VinculoUnidadEnum.NO_APLICA,
+      requiereKm: false,
+      aplicaModalidad: false,
+      esTercerizable: true,
+      descripcion: 'Viáticos de alimentación para personal o conductores en operación.',
     },
     {
       codigo: 'HOSP',
@@ -212,54 +219,8 @@ async function main(): Promise<void> {
       esTercerizable: true,
       descripcion: 'Alojamiento de conductores o personal operativo en ruta.',
     },
-    {
-      codigo: 'ALIM',
-      nombreServicio: 'Alimentación',
-      categoria: CategoriaServicioEnum.VIATICOS,
-      unidadMedida: UnidadMedidaEnum.DIA,
-      vinculoUnidad: VinculoUnidadEnum.NO_APLICA,
-      requiereKm: false,
-      aplicaModalidad: false,
-      esTercerizable: true,
-      descripcion: 'Viáticos de alimentación para personal en operación.',
-    },
-    {
-      codigo: 'PEAJE',
-      nombreServicio: 'Peaje',
-      categoria: CategoriaServicioEnum.ADICIONAL,
-      unidadMedida: UnidadMedidaEnum.SERVICIO,
-      vinculoUnidad: VinculoUnidadEnum.OPCIONAL,
-      requiereKm: false,
-      aplicaModalidad: false,
-      esTercerizable: false,
-      descripcion: 'Reembolso de peajes incurridos en ruta.',
-    },
-    {
-      codigo: 'PARK',
-      nombreServicio: 'Parking / Cochera',
-      categoria: CategoriaServicioEnum.ADICIONAL,
-      unidadMedida: UnidadMedidaEnum.DIA,
-      vinculoUnidad: VinculoUnidadEnum.OPCIONAL,
-      requiereKm: false,
-      aplicaModalidad: false,
-      esTercerizable: true,
-      descripcion: 'Estacionamiento o cochera temporal para unidad.',
-    },
-    {
-      codigo: 'SERV-GEN',
-      nombreServicio: 'Servicios Generales',
-      categoria: CategoriaServicioEnum.GENERAL,
-      unidadMedida: UnidadMedidaEnum.SERVICIO,
-      vinculoUnidad: VinculoUnidadEnum.NO_APLICA,
-      requiereKm: false,
-      aplicaModalidad: false,
-      esTercerizable: true,
-      descripcion:
-        'Servicios generales, administrativos o de soporte no vinculados directamente a una unidad vehicular.',
-    },
   ];
 
-  const serviciosMap = new Map<string, string>();
   const serviciosPorCodigo = new Map<string, string>();
   for (const srv of catalogoServicios) {
     const existing = await prisma.servicio.findFirst({
@@ -291,7 +252,6 @@ async function main(): Promise<void> {
             idActualizadoPor: adminId,
           },
         });
-    serviciosMap.set(srv.nombreServicio, record.idServicio);
     serviciosPorCodigo.set(srv.codigo, record.idServicio);
   }
 
@@ -392,7 +352,7 @@ async function main(): Promise<void> {
     requiereFirmaVal: false,
   });
 
-  await upsertOperacion({
+  const opSdlaSur = await upsertOperacion({
     idCliente: clienteSdla.idCliente,
     ubigeoDistInei: '040101',
     nombreOperacion: 'OPERACION SUR',
@@ -470,6 +430,26 @@ async function main(): Promise<void> {
     ubigeoDistInei: '040101',
   });
 
+  const provRestaurante = await upsertProveedor({
+    nomProveedor: 'RESTAURANTE LA TERRAZA S.A.C.',
+    docProveedor: '20607112233',
+    dirProveedor: 'Av. Cayma 315, Arequipa',
+    nomContacto: 'Lucía Mendoza',
+    telefProveedor: '+51 959 601 234',
+    emailProveedor: 'reservas@laterraza-aqp.local',
+    ubigeoDistInei: '040101',
+  });
+
+  const provHotel = await upsertProveedor({
+    nomProveedor: 'HOTEL VISTA VERDE S.A.C.',
+    docProveedor: '20608223344',
+    dirProveedor: 'Calle Santa Catalina 214, Arequipa',
+    nomContacto: 'Marco Delgado',
+    telefProveedor: '+51 958 702 345',
+    emailProveedor: 'corporativo@hotelvistaverde.local',
+    ubigeoDistInei: '040101',
+  });
+
   const cuentasSeed = [
     {
       idProveedor: provFlota.idProveedor,
@@ -501,6 +481,26 @@ async function main(): Promise<void> {
       titular: 'TALLER MECANICO AREQUIPA E.I.R.L.',
       esPrincipal: true,
     },
+    {
+      idProveedor: provRestaurante.idProveedor,
+      banco: 'BCP',
+      tipoCuenta: TipoCuentaBancariaEnum.CORRIENTE,
+      moneda: MonedaEnum.PEN,
+      numeroCuenta: '215-7744110-0-12',
+      cci: '002-215-007744110012-19',
+      titular: 'RESTAURANTE LA TERRAZA S.A.C.',
+      esPrincipal: true,
+    },
+    {
+      idProveedor: provHotel.idProveedor,
+      banco: 'Interbank',
+      tipoCuenta: TipoCuentaBancariaEnum.CORRIENTE,
+      moneda: MonedaEnum.PEN,
+      numeroCuenta: '300-3004455667',
+      cci: '003-300-003004455667-10',
+      titular: 'HOTEL VISTA VERDE S.A.C.',
+      esPrincipal: true,
+    },
   ];
 
   for (const cuenta of cuentasSeed) {
@@ -522,10 +522,11 @@ async function main(): Promise<void> {
     }
   }
 
-  // 5b. Servicios que brindan los proveedores (puente N:M proveedor_servicios)
+  // 5b. Tarifas de compra por proveedor (N variantes por proveedor y servicio)
   const provServiciosSeed: Array<{
     idProveedor: string;
     codigoServicio: string;
+    descripcionTarifa: string;
     moneda: MonedaEnum | null;
     costoReferencial: string | null;
     unidadMedida: UnidadMedidaEnum | null;
@@ -533,43 +534,84 @@ async function main(): Promise<void> {
   }> = [
     {
       idProveedor: provFlota.idProveedor,
-      codigoServicio: 'ALQ-REG',
+      codigoServicio: 'ALQ-VEH',
+      descripcionTarifa: 'Alquiler diario Sedán',
       moneda: MonedaEnum.USD,
-      costoReferencial: '95.0000',
+      costoReferencial: '120.0000',
       unidadMedida: UnidadMedidaEnum.DIA,
-      observaciones: 'Tarifa referencial subarriendo camioneta pickup 4x4.',
+      observaciones: 'Tarifa de compra diaria por unidad Sedán sin conductor.',
     },
     {
       idProveedor: provFlota.idProveedor,
-      codigoServicio: 'ALQ-SPOT',
-      moneda: MonedaEnum.PEN,
-      costoReferencial: '320.0000',
-      unidadMedida: UnidadMedidaEnum.DIA,
-      observaciones: 'Tarifa spot máquina seca Arequipa/Sur.',
+      codigoServicio: 'ALQ-VEH',
+      descripcionTarifa: 'Alquiler mensual Sedán',
+      moneda: MonedaEnum.USD,
+      costoReferencial: '1300.0000',
+      unidadMedida: UnidadMedidaEnum.MES,
+      observaciones: 'Tarifa de compra mensual pactada por unidad Sedán.',
     },
     {
       idProveedor: provFlota.idProveedor,
-      codigoServicio: 'RETEN',
+      codigoServicio: 'ALQ-VEH',
+      descripcionTarifa: 'Alquiler diario Camioneta 4x4',
       moneda: MonedaEnum.USD,
-      costoReferencial: '85.0000',
+      costoReferencial: '140.0000',
       unidadMedida: UnidadMedidaEnum.DIA,
-      observaciones: 'Tarifa unidad retén de contingencia.',
+      observaciones: 'Tarifa de compra diaria por camioneta Pickup 4x4.',
+    },
+    {
+      idProveedor: provFlota.idProveedor,
+      codigoServicio: 'ALQ-VEH',
+      descripcionTarifa: 'Alquiler mensual Camioneta 4x4',
+      moneda: MonedaEnum.USD,
+      costoReferencial: '1750.0000',
+      unidadMedida: UnidadMedidaEnum.MES,
+      observaciones: 'Tarifa de compra mensual por camioneta Pickup 4x4.',
     },
     {
       idProveedor: provTaller.idProveedor,
       codigoServicio: 'CORR',
+      descripcionTarifa: 'Mantenimiento preventivo 10,000 km',
       moneda: MonedaEnum.PEN,
-      costoReferencial: null,
+      costoReferencial: '280.0000',
       unidadMedida: UnidadMedidaEnum.SERVICIO,
-      observaciones: 'Cotización según informe técnico de evento.',
+      observaciones: 'Incluye cambio de aceite, filtros y revisión general.',
+    },
+    {
+      idProveedor: provTaller.idProveedor,
+      codigoServicio: 'CORR',
+      descripcionTarifa: 'Mantenimiento preventivo 20,000 km',
+      moneda: MonedaEnum.PEN,
+      costoReferencial: '360.0000',
+      unidadMedida: UnidadMedidaEnum.SERVICIO,
+      observaciones: 'Mantenimiento mayor con afinamiento y revisión de frenos.',
     },
     {
       idProveedor: provTaller.idProveedor,
       codigoServicio: 'LAV',
+      descripcionTarifa: 'Lavado completo salón y chasis',
       moneda: MonedaEnum.PEN,
       costoReferencial: '35.0000',
       unidadMedida: UnidadMedidaEnum.SERVICIO,
-      observaciones: 'Lavado completo salón y chasis.',
+      observaciones: 'Lavado interior, exterior y chasis.',
+    },
+    {
+      idProveedor: provRestaurante.idProveedor,
+      codigoServicio: 'ALIM',
+      descripcionTarifa: 'Menú ejecutivo corporativo estándar',
+      moneda: MonedaEnum.PEN,
+      costoReferencial: '28.0000',
+      unidadMedida: UnidadMedidaEnum.DIA,
+      observaciones: 'Almuerzo ejecutivo corporativo en convenio.',
+    },
+    {
+      idProveedor: provHotel.idProveedor,
+      codigoServicio: 'HOSP',
+      descripcionTarifa: 'Habitación doble corporativa con desayuno',
+      moneda: MonedaEnum.PEN,
+      costoReferencial: '180.0000',
+      unidadMedida: UnidadMedidaEnum.DIA,
+      observaciones: 'Tarifa corporativa por noche con desayuno incluido.',
     },
   ];
 
@@ -580,6 +622,7 @@ async function main(): Promise<void> {
       where: {
         idProveedor: ps.idProveedor,
         idServicio,
+        descripcionTarifa: { equals: ps.descripcionTarifa, mode: 'insensitive' },
         eliminadoEn: null,
       },
     });
@@ -588,6 +631,7 @@ async function main(): Promise<void> {
         data: {
           idProveedor: ps.idProveedor,
           idServicio,
+          descripcionTarifa: ps.descripcionTarifa,
           moneda: ps.moneda,
           costoReferencial: ps.costoReferencial,
           unidadMedida: ps.unidadMedida,
@@ -750,11 +794,87 @@ async function main(): Promise<void> {
     }
   }
 
-  // 6.5. Tarifarios comerciales de servicios e implementos/correctivos
-  const tarifarioServiciosSeed = [
+  // 6.5. Tarifario Unificado (Servicio + Proveedor o ACTIO Propio + Costo + Precio de Venta)
+  const tarifarioServiciosSeed: Array<{
+    codigo: string;
+    codigoServicio: string;
+    idProveedor?: string | null;
+    descripcion: string;
+    unidadCobro: UnidadCobroTarifaEnum;
+    moneda: MonedaEnum;
+    tarifaBase: string;
+    monedaCosto?: MonedaEnum | null;
+    costoReferencial?: string | null;
+    margenMarkupPct?: string | null;
+    tipoUnidad?: string | null;
+    modalidadServicio?: ModalidadServicioEnum | null;
+    modalidadOperativa?: ModalidadOperativaEnum | null;
+    ciudadRuta?: string | null;
+    kmIncluido?: number | null;
+    tarifaKmAdicional?: string | null;
+    vigenteDesde: Date;
+    vigenteHasta: Date | null;
+    observaciones: string;
+  }> = [
     {
-      codigo: 'TAR-REG-PKP-AQP',
-      idServicio: serviciosPorCodigo.get('ALQ-REG') ?? null,
+      codigo: 'TAR-SED-DIA',
+      codigoServicio: 'ALQ-VEH',
+      idProveedor: null,
+      descripcion: 'Alquiler Sedán por día (Flota propia)',
+      tipoUnidad: 'Sedán',
+      modalidadServicio: ModalidadServicioEnum.SPOT,
+      modalidadOperativa: ModalidadOperativaEnum.MAQUINA_SECA,
+      unidadCobro: UnidadCobroTarifaEnum.DIARIO,
+      ciudadRuta: 'Arequipa / Lima',
+      moneda: MonedaEnum.USD,
+      tarifaBase: '140.00',
+      vigenteDesde: new Date('2026-01-01'),
+      vigenteHasta: null,
+      observaciones: 'Tarifa diaria estándar de venta para unidad Sedán propia.',
+    },
+    {
+      codigo: 'TAR-SED-MES',
+      codigoServicio: 'ALQ-VEH',
+      idProveedor: provFlota.idProveedor,
+      descripcion: 'Alquiler Sedán mensual (4,500 km)',
+      tipoUnidad: 'Sedán',
+      modalidadServicio: ModalidadServicioEnum.REGULAR,
+      modalidadOperativa: ModalidadOperativaEnum.MAQUINA_SECA,
+      unidadCobro: UnidadCobroTarifaEnum.MENSUAL,
+      ciudadRuta: 'Arequipa Metropolitana',
+      kmIncluido: 4500,
+      moneda: MonedaEnum.USD,
+      monedaCosto: MonedaEnum.USD,
+      costoReferencial: '1300.00',
+      tarifaBase: '1600.00',
+      tarifaKmAdicional: '0.3500',
+      vigenteDesde: new Date('2026-01-01'),
+      vigenteHasta: null,
+      observaciones: 'Tarifa mensual corporativa para unidad Sedán subarrendada.',
+    },
+    {
+      codigo: 'TAR-4X4-DIA',
+      codigoServicio: 'ALQ-VEH',
+      idProveedor: provFlota.idProveedor,
+      descripcion: 'Alquiler Camioneta 4x4 por día',
+      tipoUnidad: 'Camioneta Pickup',
+      modalidadServicio: ModalidadServicioEnum.SPOT,
+      modalidadOperativa: ModalidadOperativaEnum.MAQUINA_SECA,
+      unidadCobro: UnidadCobroTarifaEnum.DIARIO,
+      ciudadRuta: 'Arequipa / Sur',
+      moneda: MonedaEnum.USD,
+      monedaCosto: MonedaEnum.USD,
+      costoReferencial: '140.00',
+      tarifaBase: '165.00',
+      vigenteDesde: new Date('2026-01-01'),
+      vigenteHasta: null,
+      observaciones: 'Tarifa diaria estándar para camioneta Pickup 4x4.',
+    },
+    {
+      codigo: 'TAR-4X4-MES',
+      codigoServicio: 'ALQ-VEH',
+      idProveedor: provFlota.idProveedor,
+      descripcion: 'Alquiler Camioneta 4x4 mensual (4,500 km)',
       tipoUnidad: 'Camioneta Pickup',
       modalidadServicio: ModalidadServicioEnum.REGULAR,
       modalidadOperativa: ModalidadOperativaEnum.MAQUINA_SECA,
@@ -762,31 +882,37 @@ async function main(): Promise<void> {
       ciudadRuta: 'Arequipa Metropolitana',
       kmIncluido: 4500,
       moneda: MonedaEnum.USD,
+      monedaCosto: MonedaEnum.USD,
+      costoReferencial: '1750.00',
       tarifaBase: '2200.00',
       tarifaKmAdicional: '0.4500',
       vigenteDesde: new Date('2026-01-01'),
       vigenteHasta: null,
-      observaciones: 'Tarifa base mensual 4x4 sin conductor para operaciones mineras y logísticas.',
+      observaciones: 'Tarifa mensual corporativa para camioneta Pickup 4x4.',
     },
     {
-      codigo: 'TAR-REG-MIN-LIM',
-      idServicio: serviciosPorCodigo.get('TRANS-PERS') ?? null,
-      tipoUnidad: 'Minibús / Bus',
+      codigo: 'TAR-4X4-PROP',
+      codigoServicio: 'ALQ-VEH',
+      idProveedor: null,
+      descripcion: 'Alquiler Camioneta 4x4 mensual — Flota ACTIO (4,500 km)',
+      tipoUnidad: 'Camioneta Pickup',
       modalidadServicio: ModalidadServicioEnum.REGULAR,
-      modalidadOperativa: ModalidadOperativaEnum.TODO_COSTO,
+      modalidadOperativa: ModalidadOperativaEnum.MAQUINA_SECA,
       unidadCobro: UnidadCobroTarifaEnum.MENSUAL,
-      ciudadRuta: 'Lima / Callao (Aeropuerto)',
-      kmIncluido: 5000,
+      ciudadRuta: 'Arequipa / Lima',
+      kmIncluido: 4500,
       moneda: MonedaEnum.USD,
-      tarifaBase: '3450.00',
-      tarifaKmAdicional: '0.6500',
+      tarifaBase: '2150.00',
+      tarifaKmAdicional: '0.4500',
       vigenteDesde: new Date('2026-01-01'),
       vigenteHasta: null,
-      observaciones: 'Incluye conductor habilitado, combustible y peajes urbanos.',
+      observaciones: 'Tarifa mensual con unidad propia ACTIO.',
     },
     {
-      codigo: 'TAR-SPOT-VAN-AQP',
-      idServicio: serviciosPorCodigo.get('ALQ-SPOT') ?? null,
+      codigo: 'TAR-SPOT-AQP',
+      codigoServicio: 'TRAS-UNI',
+      idProveedor: null,
+      descripcion: 'Traslado Van con conductor (Arequipa – Matarani)',
       tipoUnidad: 'Van',
       modalidadServicio: ModalidadServicioEnum.SPOT,
       modalidadOperativa: ModalidadOperativaEnum.TODO_COSTO,
@@ -794,122 +920,295 @@ async function main(): Promise<void> {
       ciudadRuta: 'Arequipa - Matarani / Mollendo',
       kmIncluido: 250,
       moneda: MonedaEnum.PEN,
+      monedaCosto: MonedaEnum.PEN,
+      costoReferencial: '450.00',
       tarifaBase: '620.00',
       tarifaKmAdicional: '2.2000',
       vigenteDesde: new Date('2026-01-01'),
-      vigenteHasta: new Date('2026-12-31'),
-      observaciones: 'Servicio puntual diario con traslado de personal técnico.',
+      vigenteHasta: null,
+      observaciones: 'Servicio puntual diario todo costo para traslado de personal técnico.',
     },
     {
-      codigo: 'TAR-SPOT-SUV-CUS',
-      idServicio: serviciosPorCodigo.get('ALQ-SPOT') ?? null,
-      tipoUnidad: 'SUV',
-      modalidadServicio: ModalidadServicioEnum.SPOT,
-      modalidadOperativa: ModalidadOperativaEnum.MAQUINA_SECA,
-      unidadCobro: UnidadCobroTarifaEnum.RUTA,
-      ciudadRuta: 'Arequipa - Cusco (Ida y Vuelta)',
-      kmIncluido: 1100,
+      codigo: 'TAR-LAV-COMP',
+      codigoServicio: 'LAV',
+      idProveedor: provTaller.idProveedor,
+      descripcion: 'Lavado completo interior y exterior',
+      unidadCobro: UnidadCobroTarifaEnum.SERVICIO,
       moneda: MonedaEnum.PEN,
-      tarifaBase: '1850.00',
-      tarifaKmAdicional: '1.8000',
-      vigenteDesde: new Date('2026-03-01'),
+      monedaCosto: MonedaEnum.PEN,
+      costoReferencial: '35.00',
+      tarifaBase: '50.00',
+      vigenteDesde: new Date('2026-01-01'),
       vigenteHasta: null,
-      observaciones: 'Tarifa cerrada por ruta interprovincial.',
+      observaciones: 'Lavado completo de salón, carrocería y chasis.',
     },
-  ];
-
-  for (const tar of tarifarioServiciosSeed) {
-    const existing = await prisma.tarifarioServicio.findFirst({
-      where: { codigo: tar.codigo, eliminadoEn: null },
-    });
-    if (!existing) {
-      await prisma.tarifarioServicio.create({
-        data: {
-          ...tar,
-          idCreadoPor: adminId,
-          idActualizadoPor: adminId,
-        },
-      });
-    }
-  }
-
-  const tarifarioCorrectivosSeed = [
+    {
+      codigo: 'TAR-ALIM-EJE',
+      codigoServicio: 'ALIM',
+      idProveedor: provRestaurante.idProveedor,
+      descripcion: 'Menú ejecutivo corporativo',
+      unidadCobro: UnidadCobroTarifaEnum.DIARIO,
+      moneda: MonedaEnum.PEN,
+      monedaCosto: MonedaEnum.PEN,
+      costoReferencial: '28.00',
+      tarifaBase: '35.00',
+      vigenteDesde: new Date('2026-01-01'),
+      vigenteHasta: null,
+      observaciones: 'Viático diario de alimentación para personal en operación.',
+    },
+    {
+      codigo: 'TAR-HOSP-DOB',
+      codigoServicio: 'HOSP',
+      idProveedor: provHotel.idProveedor,
+      descripcion: 'Habitación doble corporativa con desayuno',
+      unidadCobro: UnidadCobroTarifaEnum.DIARIO,
+      moneda: MonedaEnum.PEN,
+      monedaCosto: MonedaEnum.PEN,
+      costoReferencial: '180.00',
+      tarifaBase: '220.00',
+      vigenteDesde: new Date('2026-01-01'),
+      vigenteHasta: null,
+      observaciones: 'Hospedaje corporativo por noche con desayuno incluido.',
+    },
     {
       codigo: 'IMP-BOT-01',
-      categoria: CategoriaCorrectivoEnum.IMPLEMENTO,
-      descripcion: 'Botiquín de primeros auxilios normado MTC',
+      codigoServicio: 'IMPL',
+      idProveedor: null,
+      descripcion: 'Botiquín normado MTC',
+      unidadCobro: UnidadCobroTarifaEnum.UNIDAD,
+      moneda: MonedaEnum.PEN,
+      tarifaBase: '81.25',
       monedaCosto: MonedaEnum.PEN,
       costoReferencial: '65.00',
       margenMarkupPct: '125.00',
-      observaciones: 'Reposición por pérdida o vencimiento de insumos.',
+      vigenteDesde: new Date('2026-01-01'),
+      vigenteHasta: null,
+      observaciones: 'Reposición de botiquín normado MTC.',
     },
     {
       codigo: 'IMP-EXT-06',
-      categoria: CategoriaCorrectivoEnum.IMPLEMENTO,
-      descripcion: 'Extintor PQS 6 kg con soporte y certificado vigente',
+      codigoServicio: 'IMPL',
+      idProveedor: null,
+      descripcion: 'Extintor PQS 6 kg',
+      unidadCobro: UnidadCobroTarifaEnum.UNIDAD,
+      moneda: MonedaEnum.PEN,
+      tarifaBase: '137.50',
       monedaCosto: MonedaEnum.PEN,
       costoReferencial: '110.00',
       margenMarkupPct: '125.00',
-      observaciones: 'Incluye recarga o reposición completa según acta.',
+      vigenteDesde: new Date('2026-01-01'),
+      vigenteHasta: null,
+      observaciones: 'Extintor PQS 6 kg con soporte y certificado vigente.',
     },
     {
-      codigo: 'IMP-FAR-PIR',
-      categoria: CategoriaCorrectivoEnum.IMPLEMENTO,
-      descripcion: 'Faro pirata LED magnético / neblinero de techo',
+      codigo: 'CORR-MANT-10K',
+      codigoServicio: 'CORR',
+      idProveedor: provTaller.idProveedor,
+      descripcion: 'Mantenimiento preventivo 10,000 km',
+      unidadCobro: UnidadCobroTarifaEnum.SERVICIO,
+      moneda: MonedaEnum.PEN,
+      tarifaBase: '350.00',
       monedaCosto: MonedaEnum.PEN,
-      costoReferencial: '140.00',
+      costoReferencial: '280.00',
       margenMarkupPct: '125.00',
-      observaciones: 'Requerido para operaciones mineras y nocturnas.',
-    },
-    {
-      codigo: 'REP-PAR-4X4',
-      categoria: CategoriaCorrectivoEnum.REPARACION,
-      descripcion: 'Planchado y pintura de paño / parachoques',
-      monedaCosto: MonedaEnum.USD,
-      costoReferencial: '180.00',
-      margenMarkupPct: '125.00',
-      observaciones: 'Costo referencial por paño según cotización de taller homologado.',
-    },
-    {
-      codigo: 'ADI-CON-SEG',
-      categoria: CategoriaCorrectivoEnum.ADICIONAL,
-      descripcion: 'Kit de 2 conos de seguridad reflectivos 28" + tacos',
-      monedaCosto: MonedaEnum.PEN,
-      costoReferencial: '95.00',
-      margenMarkupPct: '125.00',
-      observaciones: 'Implementos de seguridad vial estándar.',
+      vigenteDesde: new Date('2026-01-01'),
+      vigenteHasta: null,
+      observaciones: 'Servicio de mantenimiento preventivo en taller homologado.',
     },
   ];
 
-  for (const corr of tarifarioCorrectivosSeed) {
-    const existing = await prisma.tarifarioCorrectivo.findFirst({
-      where: { codigo: corr.codigo, eliminadoEn: null },
+  const tarifariosPorCodigo = new Map<string, string>();
+  for (const tar of tarifarioServiciosSeed) {
+    const idServicio = serviciosPorCodigo.get(tar.codigoServicio);
+    if (!idServicio) continue;
+    const existing = await prisma.tarifarioServicio.findFirst({
+      where: { codigo: tar.codigo, eliminadoEn: null },
     });
-    if (!existing) {
-      await prisma.tarifarioCorrectivo.create({
-        data: {
-          ...corr,
-          idCreadoPor: adminId,
-          idActualizadoPor: adminId,
-        },
-      });
-    }
+    const record = existing
+      ? await prisma.tarifarioServicio.update({
+          where: { idTarifaServicio: existing.idTarifaServicio },
+          data: {
+            idProveedor: tar.idProveedor ?? null,
+            monedaCosto: tar.monedaCosto ?? existing.monedaCosto,
+            costoReferencial: tar.costoReferencial ?? existing.costoReferencial,
+            idActualizadoPor: adminId,
+          },
+        })
+      : await prisma.tarifarioServicio.create({
+          data: {
+            codigo: tar.codigo,
+            idServicio,
+            idProveedor: tar.idProveedor ?? null,
+            descripcion: tar.descripcion,
+            unidadCobro: tar.unidadCobro,
+            moneda: tar.moneda,
+            tarifaBase: tar.tarifaBase,
+            monedaCosto: tar.monedaCosto ?? null,
+            costoReferencial: tar.costoReferencial ?? null,
+            margenMarkupPct: tar.margenMarkupPct ?? null,
+            tipoUnidad: tar.tipoUnidad ?? null,
+            modalidadServicio: tar.modalidadServicio ?? null,
+            modalidadOperativa: tar.modalidadOperativa ?? null,
+            ciudadRuta: tar.ciudadRuta ?? null,
+            kmIncluido: tar.kmIncluido ?? null,
+            tarifaKmAdicional: tar.tarifaKmAdicional ?? null,
+            vigenteDesde: tar.vigenteDesde,
+            vigenteHasta: tar.vigenteHasta,
+            observaciones: tar.observaciones,
+            idCreadoPor: adminId,
+            idActualizadoPor: adminId,
+          },
+        });
+    tarifariosPorCodigo.set(tar.codigo, record.idTarifaServicio);
   }
 
-  // 7. Valorización de ejemplo (USD, IGV 18%, con ítem cobrable y unidad retén asumida por Actio)
+  // 6.8. Cotizaciones Comerciales semilla (2 ejemplos limpios: Regular USD y Spot PEN con viático)
+  const comercialId = usuariosMap.get(RolUsuarioEnum.COMERCIAL) ?? adminId;
+
+  const cotizacionG4sCode = '2026-G4S-COT-0001';
+  let cotG4s = await prisma.cotizacion.findFirst({
+    where: { codigoCotizacion: cotizacionG4sCode, eliminadoEn: null },
+  });
+  if (!cotG4s) {
+    cotG4s = await prisma.cotizacion.create({
+      data: {
+        codigoCotizacion: cotizacionG4sCode,
+        idCliente: clienteG4s.idCliente,
+        idOperacion: opG4sTalma.idOperacion,
+        atencionNombre: 'Coordinación Operaciones G4S — Talma Lima',
+        canalOrigen: CanalOrigenCotizacionEnum.CORREO,
+        modalidadServicio: ModalidadServicioEnum.REGULAR,
+        modalidadOperativa: ModalidadOperativaEnum.MAQUINA_SECA,
+        moneda: MonedaEnum.USD,
+        estado: EstadoCotizacionEnum.APROBADA,
+        fechaEmision: new Date('2026-10-15'),
+        fechaVigencia: new Date('2026-10-30'),
+        fechaAprobacion: new Date('2026-10-20'),
+        periodoServicio: 'NOVIEMBRE 2026 A ABRIL 2027 — SEDE TALMA LIMA',
+        condicionesPago:
+          'Emisión de OC al iniciar el servicio. Plazo de aprobación de valorización: 48 h. Crédito 30 días. Precios no incluyen IGV.',
+        diasCredito: 30,
+        subtotalEstimado: '4400.00',
+        igvEstimado: '792.00',
+        totalEstimado: '5192.00',
+        observaciones: 'Acuerdo marco para 2 camionetas Pickup 4x4 homologadas para operación.',
+        idCreadoPor: comercialId,
+        idActualizadoPor: comercialId,
+        items: {
+          create: [
+            {
+              orden: 1,
+              idTarifaServicio: tarifariosPorCodigo.get('TAR-4X4-MES') ?? null,
+              idServicio: serviciosPorCodigo.get('ALQ-VEH') ?? null,
+              idProveedorAsignado: provFlota.idProveedor,
+              tipoUnidad: 'Camioneta Pickup',
+              descripcion: 'Alquiler Camioneta 4x4 mensual (4,500 km)',
+              cantidadUnidades: 2,
+              cantidadPeriodos: '1.00',
+              unidadCobro: UnidadCobroTarifaEnum.MENSUAL,
+              tarifaPactada: '2200.00',
+              kmLibreIncluido: 4500,
+              tarifaKmExcedente: '0.4500',
+              tarifaProveedorPactada: '1750.00',
+              rutaOSede: 'Lima / Callao — Talma',
+              subtotalLinea: '4400.00',
+              idCreadoPor: comercialId,
+              idActualizadoPor: comercialId,
+            },
+          ],
+        },
+      },
+    });
+  }
+
+  const cotizacionSdlaCode = '2026-SDLA-COT-0001';
+  const existingCotSdla = await prisma.cotizacion.findFirst({
+    where: { codigoCotizacion: cotizacionSdlaCode, eliminadoEn: null },
+  });
+  if (!existingCotSdla) {
+    await prisma.cotizacion.create({
+      data: {
+        codigoCotizacion: cotizacionSdlaCode,
+        idCliente: clienteSdla.idCliente,
+        idOperacion: opSdlaSur.idOperacion,
+        atencionNombre: 'Srta. Fiorella Peña — Adm. de Contratos',
+        canalOrigen: CanalOrigenCotizacionEnum.WHATSAPP,
+        modalidadServicio: ModalidadServicioEnum.SPOT,
+        modalidadOperativa: ModalidadOperativaEnum.TODO_COSTO,
+        moneda: MonedaEnum.PEN,
+        estado: EstadoCotizacionEnum.BORRADOR,
+        fechaEmision: new Date('2026-12-01'),
+        fechaVigencia: new Date('2026-12-15'),
+        periodoServicio: 'DEL 03 AL 05 DE DICIEMBRE 2026 (3 DÍAS) — RUTA MATARANI',
+        condicionesPago:
+          'Emisión de OS al confirmar el servicio. Crédito 15 días. Tarifas en PEN no incluyen IGV.',
+        diasCredito: 15,
+        subtotalEstimado: '1965.00',
+        igvEstimado: '353.70',
+        totalEstimado: '2318.70',
+        observaciones: 'Servicio spot de traslado con alimentación para personal en ruta.',
+        idCreadoPor: comercialId,
+        idActualizadoPor: comercialId,
+        items: {
+          create: [
+            {
+              orden: 1,
+              idTarifaServicio: tarifariosPorCodigo.get('TAR-SPOT-AQP') ?? null,
+              idServicio: serviciosPorCodigo.get('TRAS-UNI') ?? null,
+              tipoUnidad: 'Van',
+              descripcion: 'Traslado Van con conductor (Arequipa – Matarani)',
+              cantidadUnidades: 1,
+              cantidadPeriodos: '3.00',
+              unidadCobro: UnidadCobroTarifaEnum.DIARIO,
+              tarifaPactada: '620.00',
+              kmLibreIncluido: 250,
+              tarifaKmExcedente: '2.2000',
+              tarifaProveedorPactada: '450.00',
+              rutaOSede: 'Arequipa - Matarani / Mollendo',
+              subtotalLinea: '1860.00',
+              idCreadoPor: comercialId,
+              idActualizadoPor: comercialId,
+            },
+            {
+              orden: 2,
+              idTarifaServicio: tarifariosPorCodigo.get('TAR-ALIM-EJE') ?? null,
+              idServicio: serviciosPorCodigo.get('ALIM') ?? null,
+              idProveedorAsignado: provRestaurante.idProveedor,
+              idUnidad: null,
+              tipoUnidad: null,
+              descripcion: 'Menú ejecutivo corporativo',
+              cantidadUnidades: 1,
+              cantidadPeriodos: '3.00',
+              unidadCobro: UnidadCobroTarifaEnum.DIARIO,
+              tarifaPactada: '35.00',
+              kmLibreIncluido: null,
+              tarifaKmExcedente: null,
+              tarifaProveedorPactada: '28.00',
+              rutaOSede: 'Arequipa - Matarani',
+              subtotalLinea: '105.00',
+              idCreadoPor: comercialId,
+              idActualizadoPor: comercialId,
+            },
+          ],
+        },
+      },
+    });
+  }
+
+  // 7. Valorización de ejemplo (USD, IGV 18%, vinculada a la cotización regular G4S)
   const codigoDemo = '2026-VAL01-G4S';
   const existingVal = await prisma.valorizacion.findFirst({
     where: { codigoValorizacion: codigoDemo, eliminadoEn: null },
   });
 
   if (!existingVal) {
-    const srvAlquiler = serviciosMap.get('Alquiler Unidad Regular') ?? null;
-    const srvReten = serviciosMap.get('Unidad Retén') ?? null;
+    const srvAlquiler = serviciosPorCodigo.get('ALQ-VEH') ?? null;
 
     await prisma.valorizacion.create({
       data: {
         codigoValorizacion: codigoDemo,
         idOperacion: opG4sTalma.idOperacion,
+        idCotizacion: cotG4s.idCotizacion,
         periodoInicio: new Date('2026-10-29'),
         periodoFin: new Date('2026-11-28'),
         tipoValorizacion: TipoValorizacionEnum.REG,
@@ -939,7 +1238,7 @@ async function main(): Promise<void> {
             {
               idUnidad: unidadReten.idUnidad,
               idProveedor: provFlota.idProveedor,
-              idServicio: srvReten,
+              idServicio: srvAlquiler,
               tipoConcepto: TipoConceptoEnum.RETEN,
               fechaInicio: new Date('2026-11-12'),
               fechaFin: new Date('2026-11-14'),

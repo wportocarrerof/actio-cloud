@@ -1,5 +1,6 @@
 import type { FastifyInstance } from 'fastify';
 import type { Env } from '../config/env.js';
+import { createUnidadFotoMetaSchema, updateUnidadFotoSchema } from '../domain/archivos.js';
 import { uuidSchema } from '../domain/clientes.js';
 import {
   createUnidadDocumentoSchema,
@@ -10,9 +11,14 @@ import {
   updateUnidadSchema,
 } from '../domain/flota.js';
 import { resolveActorId } from '../lib/audit.js';
+import { readSingleMultipartUpload } from '../lib/multipart.js';
+import type { StorageAdapter } from '../lib/storage.js';
 import { flotaService } from '../services/flota.service.js';
 
-export async function flotaRoutes(app: FastifyInstance, options: { env: Env }): Promise<void> {
+export async function flotaRoutes(
+  app: FastifyInstance,
+  options: { env: Env; storage: StorageAdapter },
+): Promise<void> {
   const actorOptions = { allowDevHeaderFallback: options.env.NODE_ENV !== 'production' };
 
   app.get('/api/unidades', async (request) => {
@@ -60,6 +66,53 @@ export async function flotaRoutes(app: FastifyInstance, options: { env: Env }): 
     },
   );
 
+  // Registro fotográfico de una Unidad
+  app.get<{ Params: { idUnidad: string } }>(
+    '/api/unidades/:idUnidad/fotos',
+    async (request) => {
+      const idUnidad = uuidSchema.parse(request.params.idUnidad);
+      return flotaService.listFotosUnidad(idUnidad);
+    },
+  );
+
+  app.post<{ Params: { idUnidad: string } }>(
+    '/api/unidades/:idUnidad/fotos',
+    async (request, reply) => {
+      const idUnidad = uuidSchema.parse(request.params.idUnidad);
+      const { file, fields } = await readSingleMultipartUpload(request);
+      const meta = createUnidadFotoMetaSchema.parse(fields);
+      const actorId = await resolveActorId(request, actorOptions);
+      const created = await flotaService.uploadFotoUnidad(
+        idUnidad,
+        { bytes: file.buffer, fileName: file.filename },
+        meta,
+        actorId,
+        options.storage,
+      );
+      return reply.code(201).send(created);
+    },
+  );
+
+  app.patch<{ Params: { idFotoUnidad: string } }>(
+    '/api/unidad-fotos/:idFotoUnidad',
+    async (request) => {
+      const idFotoUnidad = uuidSchema.parse(request.params.idFotoUnidad);
+      const body = updateUnidadFotoSchema.parse(request.body);
+      const actorId = await resolveActorId(request, actorOptions);
+      return flotaService.updateFotoUnidad(idFotoUnidad, body, actorId);
+    },
+  );
+
+  app.delete<{ Params: { idFotoUnidad: string } }>(
+    '/api/unidad-fotos/:idFotoUnidad',
+    async (request, reply) => {
+      const idFotoUnidad = uuidSchema.parse(request.params.idFotoUnidad);
+      const actorId = await resolveActorId(request, actorOptions);
+      await flotaService.deleteFotoUnidad(idFotoUnidad, actorId);
+      return reply.code(204).send();
+    },
+  );
+
   // Documentos vehiculares de una Unidad
   app.get<{ Params: { idUnidad: string } }>(
     '/api/unidades/:idUnidad/documentos',
@@ -87,6 +140,30 @@ export async function flotaRoutes(app: FastifyInstance, options: { env: Env }): 
       const body = updateUnidadDocumentoSchema.parse(request.body);
       const actorId = await resolveActorId(request, actorOptions);
       return flotaService.updateDocumentoUnidad(idDocumentoUnidad, body, actorId);
+    },
+  );
+
+  app.put<{ Params: { idDocumentoUnidad: string } }>(
+    '/api/unidad-documentos/:idDocumentoUnidad/archivo',
+    async (request) => {
+      const idDocumentoUnidad = uuidSchema.parse(request.params.idDocumentoUnidad);
+      const { file } = await readSingleMultipartUpload(request);
+      const actorId = await resolveActorId(request, actorOptions);
+      return flotaService.uploadArchivoDocumentoUnidad(
+        idDocumentoUnidad,
+        { bytes: file.buffer, fileName: file.filename },
+        actorId,
+        options.storage,
+      );
+    },
+  );
+
+  app.delete<{ Params: { idDocumentoUnidad: string } }>(
+    '/api/unidad-documentos/:idDocumentoUnidad/archivo',
+    async (request) => {
+      const idDocumentoUnidad = uuidSchema.parse(request.params.idDocumentoUnidad);
+      const actorId = await resolveActorId(request, actorOptions);
+      return flotaService.deleteArchivoDocumentoUnidad(idDocumentoUnidad, actorId);
     },
   );
 

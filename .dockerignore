@@ -1,0 +1,20 @@
+# Entornos y secretos locales
+**/.env
+**/.env.*
+!.env.example
+!**/.env.example
+
+# Dependencias y artefactos de compilación
+node_modules
+**/node_modules
+dist
+**/dist
+.turbo
+coverage
+
+# Documentación y archivos locales pesados
+artefactos/
+.git
+.gitignore
+*.log
+.DS_Store

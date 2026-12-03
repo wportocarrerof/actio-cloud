@@ -17,6 +17,7 @@ const testEnv: Env = {
   NODE_ENV: 'test',
   HOST: '127.0.0.1',
   PORT: 3001,
+  TRUST_PROXY: false,
   CORS_ORIGIN: 'http://localhost:5173',
   DATABASE_URL: 'postgresql://postgres:test@localhost:5432/actio_dev?schema=public',
 };
@@ -61,6 +62,7 @@ const mockProveedorServicio: ProveedorServicioDto = {
     descripcion: null,
     activo: true,
   },
+  descripcionTarifa: 'Subarriendo camioneta Pickup 4x4',
   moneda: 'USD',
   costoReferencial: '95.00',
   unidadMedida: 'DIA',
@@ -215,7 +217,7 @@ describe('Rutas Submódulo 1.2 — Proveedores y Cuentas Bancarias', () => {
     expect(spy).toHaveBeenCalledWith(CUENTA_ID, null);
   });
 
-  it('POST /api/proveedores/:idProveedor/servicios asigna servicio y responde 201', async () => {
+  it('POST /api/proveedores/:idProveedor/servicios registra tarifa de compra y responde 201', async () => {
     vi.spyOn(proveedoresService, 'createServicioProveedor').mockResolvedValue(mockProveedorServicio);
     const app = await createTestApp();
 
@@ -224,6 +226,7 @@ describe('Rutas Submódulo 1.2 — Proveedores y Cuentas Bancarias', () => {
       url: `/api/proveedores/${PROVEEDOR_ID}/servicios`,
       payload: {
         idServicio: SERVICIO_ID,
+        descripcionTarifa: 'Subarriendo camioneta Pickup 4x4',
         moneda: 'USD',
         costoReferencial: 95,
         unidadMedida: 'DIA',
@@ -233,6 +236,9 @@ describe('Rutas Submódulo 1.2 — Proveedores y Cuentas Bancarias', () => {
 
     expect(res.statusCode).toBe(201);
     expect(res.json<ProveedorServicioDto>().servicio.codigo).toBe('ALQ-REG');
+    expect(res.json<ProveedorServicioDto>().descripcionTarifa).toBe(
+      'Subarriendo camioneta Pickup 4x4',
+    );
   });
 
   it('POST /api/proveedores/:idProveedor/servicios rechaza costo sin moneda con 400', async () => {
@@ -243,6 +249,7 @@ describe('Rutas Submódulo 1.2 — Proveedores y Cuentas Bancarias', () => {
       url: `/api/proveedores/${PROVEEDOR_ID}/servicios`,
       payload: {
         idServicio: SERVICIO_ID,
+        descripcionTarifa: 'Alquiler diario sedán',
         costoReferencial: 120,
       },
     });
@@ -250,6 +257,42 @@ describe('Rutas Submódulo 1.2 — Proveedores y Cuentas Bancarias', () => {
 
     expect(res.statusCode).toBe(400);
     expect(res.json<ApiErrorResponse>().code).toBe('VALIDATION_ERROR');
+  });
+
+  it('GET /api/proveedor-servicios lista tarifas de compra globales con filtros', async () => {
+    const spy = vi
+      .spyOn(proveedoresService, 'listAllServiciosProveedores')
+      .mockResolvedValue([
+        {
+          ...mockProveedorServicio,
+          proveedor: {
+            idProveedor: PROVEEDOR_ID,
+            nomProveedor: 'RENTA CAR DEL SUR S.A.C.',
+            docProveedor: '20558123456',
+            activo: true,
+          },
+        },
+      ]);
+    const app = await createTestApp();
+
+    const res = await app.inject({
+      method: 'GET',
+      url: '/api/proveedor-servicios?q=Pickup&moneda=USD&activo=true',
+    });
+    await app.close();
+
+    expect(res.statusCode).toBe(200);
+    expect(spy).toHaveBeenCalledWith({
+      q: 'Pickup',
+      idProveedor: undefined,
+      idServicio: undefined,
+      categoria: undefined,
+      moneda: 'USD',
+      activo: true,
+      limit: 100,
+      offset: 0,
+    });
+    expect(res.json()).toHaveLength(1);
   });
 
   it('DELETE /api/proveedor-servicios/:idProveedorServicio responde 204', async () => {

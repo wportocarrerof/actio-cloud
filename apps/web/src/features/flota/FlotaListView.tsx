@@ -371,6 +371,17 @@ export function FlotaListView({
                             onSelectUnidad(unidad.idUnidad);
                           }}
                         >
+                          {unidad.fotoPortadaUrl ? (
+                            <img
+                              src={unidad.fotoPortadaUrl}
+                              alt={`Foto de ${unidad.placa}`}
+                              className="flota-thumb"
+                              width={48}
+                              height={34}
+                              loading="lazy"
+                              decoding="async"
+                            />
+                          ) : null}
                           <span className="prefix-badge">{unidad.placa}</span>
                           <span className="client-name-block">
                             <strong>
@@ -433,6 +444,11 @@ export function FlotaListView({
                               <span className="metric-pill">
                                 {unidad.totalDocumentos}{' '}
                                 {unidad.totalDocumentos === 1 ? 'doc.' : 'docs.'}
+                              </span>
+                            ) : null}
+                            {unidad.totalFotos > 0 ? (
+                              <span className="metric-pill">
+                                {unidad.totalFotos} {unidad.totalFotos === 1 ? 'foto' : 'fotos'}
                               </span>
                             ) : null}
                           </div>

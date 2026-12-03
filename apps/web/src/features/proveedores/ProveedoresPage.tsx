@@ -1,29 +1,29 @@
 import type {
   CreateCuentaBancariaInput,
   CreateProveedorInput,
-  CreateProveedorServicioInput,
+  CreateTarifarioServicioInput,
   CuentaBancariaProveedorDto,
   ProveedorDetalleDto,
   ProveedorDto,
-  ProveedorServicioDto,
   ServicioDto,
+  TarifarioServicioDto,
   UpdateCuentaBancariaInput,
   UpdateProveedorInput,
-  UpdateProveedorServicioInput,
+  UpdateTarifarioServicioInput,
 } from '@actio/shared';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ConfirmDialog } from '../../components/ConfirmDialog';
 import { ApiClientError, api } from '../../lib/api';
+import { TarifarioServicioFormDialog } from '../servicios-tarifarios/TarifarioServicioFormDialog';
 import { CuentaBancariaFormDialog } from './CuentaBancariaFormDialog';
 import { ProveedorDetailView, type ProveedorTab } from './ProveedorDetailView';
 import { ProveedorFormDialog } from './ProveedorFormDialog';
-import { ProveedorServicioFormDialog } from './ProveedorServicioFormDialog';
 import { ProveedoresListView, type EstadoFiltro } from './ProveedoresListView';
 
 type DeleteTarget =
   | { kind: 'proveedor'; item: ProveedorDto }
-  | { kind: 'cuenta'; item: CuentaBancariaProveedorDto }
-  | { kind: 'servicio'; item: ProveedorServicioDto };
+  | { kind: 'cuenta'; item: CuentaBancariaProveedorDto; proveedor: ProveedorDto }
+  | { kind: 'tarifa'; item: TarifarioServicioDto };
 
 interface ProveedoresPageProps {
   onOpenUnidad?: (idUnidad: string) => void;
@@ -33,8 +33,7 @@ function readLocationState(): { proveedorId: string | null; tab: ProveedorTab } 
   const params = new URLSearchParams(window.location.search);
   const id = params.get('proveedor');
   const rawTab = params.get('tab');
-  const tab: ProveedorTab =
-    rawTab === 'flota' ? 'flota' : rawTab === 'cuentas' ? 'cuentas' : 'servicios';
+  const tab: ProveedorTab = rawTab === 'flota' ? 'flota' : 'tarifas';
   return {
     proveedorId: id && id.trim() ? id.trim() : null,
     tab,
@@ -67,29 +66,33 @@ export function ProveedoresPage({ onOpenUnidad }: ProveedoresPageProps) {
   const initialState = useMemo(() => readLocationState(), []);
 
   const [proveedores, setProveedores] = useState<ProveedorDto[]>([]);
-  const [catalogoServicios, setCatalogoServicios] = useState<ServicioDto[]>([]);
+  const [servicios, setServicios] = useState<ServicioDto[]>([]);
   const [activeProveedorId, setActiveProveedorId] = useState<string | null>(
     initialState.proveedorId,
   );
   const [activeTab, setActiveTab] = useState<ProveedorTab>(initialState.tab);
   const [detalle, setDetalle] = useState<ProveedorDetalleDto | null>(null);
+  const [tarifasProveedor, setTarifasProveedor] = useState<TarifarioServicioDto[]>([]);
 
   const [search, setSearch] = useState('');
   const [estadoFiltro, setEstadoFiltro] = useState<EstadoFiltro>('all');
 
   const [loadingList, setLoadingList] = useState(true);
   const [loadingDetail, setLoadingDetail] = useState(false);
+  const [loadingTarifas, setLoadingTarifas] = useState(false);
   const [pageError, setPageError] = useState<string | null>(null);
   const [toast, setToast] = useState<string | null>(null);
 
   const [proveedorModalOpen, setProveedorModalOpen] = useState(false);
   const [editingProveedor, setEditingProveedor] = useState<ProveedorDto | null>(null);
+  const [cuentasRefreshKey, setCuentasRefreshKey] = useState(0);
 
   const [cuentaModalOpen, setCuentaModalOpen] = useState(false);
+  const [cuentaProveedor, setCuentaProveedor] = useState<ProveedorDto | null>(null);
   const [editingCuenta, setEditingCuenta] = useState<CuentaBancariaProveedorDto | null>(null);
 
-  const [servicioModalOpen, setServicioModalOpen] = useState(false);
-  const [editingServicio, setEditingServicio] = useState<ProveedorServicioDto | null>(null);
+  const [tarifaModalOpen, setTarifaModalOpen] = useState(false);
+  const [editingTarifa, setEditingTarifa] = useState<TarifarioServicioDto | null>(null);
 
   const [deleteTarget, setDeleteTarget] = useState<DeleteTarget | null>(null);
   const [deleteBusy, setDeleteBusy] = useState(false);
@@ -109,8 +112,8 @@ export function ProveedoresPage({ onOpenUnidad }: ProveedoresPageProps) {
   useEffect(() => {
     const controller = new AbortController();
     api
-      .listServicios({ activo: 'true', esTercerizable: 'true' }, controller.signal)
-      .then((rows) => setCatalogoServicios(rows))
+      .listServicios({ activo: 'all' }, controller.signal)
+      .then((rows) => setServicios(rows))
       .catch((error: unknown) => {
         if (error instanceof DOMException && error.name === 'AbortError') return;
       });
@@ -156,7 +159,7 @@ export function ProveedoresPage({ onOpenUnidad }: ProveedoresPageProps) {
   }, [loadProveedores]);
 
   const openProveedorDetail = useCallback(
-    (idProveedor: string, tab: ProveedorTab = 'servicios') => {
+    (idProveedor: string, tab: ProveedorTab = 'tarifas') => {
       setActiveProveedorId(idProveedor);
       setActiveTab(tab);
       setPageError(null);
@@ -180,8 +183,9 @@ export function ProveedoresPage({ onOpenUnidad }: ProveedoresPageProps) {
     (replace = false) => {
       setActiveProveedorId(null);
       setDetalle(null);
+      setTarifasProveedor([]);
       setPageError(null);
-      writeLocationState(null, 'servicios', replace);
+      writeLocationState(null, 'tarifas', replace);
       window.scrollTo({ top: 0, behavior: 'instant' });
       if (listDirtyRef.current) {
         void loadProveedores();
@@ -220,15 +224,34 @@ export function ProveedoresPage({ onOpenUnidad }: ProveedoresPageProps) {
     }
   }, []);
 
+  const loadTarifasProveedor = useCallback(async (idProveedor: string, signal?: AbortSignal) => {
+    setLoadingTarifas(true);
+    try {
+      const rows = await api.listTarifarioServicios({ idProveedor }, signal);
+      setTarifasProveedor(rows);
+    } catch (error) {
+      if (error instanceof DOMException && error.name === 'AbortError') return;
+      setTarifasProveedor([]);
+    } finally {
+      if (!signal?.aborted) {
+        setLoadingTarifas(false);
+      }
+    }
+  }, []);
+
   useEffect(() => {
     if (!activeProveedorId) {
       setDetalle(null);
+      setTarifasProveedor([]);
       return;
     }
     const controller = new AbortController();
-    void loadDetalle(activeProveedorId, controller.signal);
+    void Promise.all([
+      loadDetalle(activeProveedorId, controller.signal),
+      loadTarifasProveedor(activeProveedorId, controller.signal),
+    ]);
     return () => controller.abort();
-  }, [activeProveedorId, loadDetalle]);
+  }, [activeProveedorId, loadDetalle, loadTarifasProveedor]);
 
   const handleSaveProveedor = async (data: CreateProveedorInput | UpdateProveedorInput) => {
     if (editingProveedor) {
@@ -262,34 +285,57 @@ export function ProveedoresPage({ onOpenUnidad }: ProveedoresPageProps) {
   };
 
   const handleSaveCuenta = async (data: CreateCuentaBancariaInput | UpdateCuentaBancariaInput) => {
-    if (!detalle) return;
+    if (!cuentaProveedor) return;
     if (editingCuenta) {
       await api.updateCuentaBancaria(editingCuenta.idCuentaBancaria, data);
       showToast('Cuenta bancaria actualizada.');
     } else {
-      await api.createCuentaBancaria(detalle.idProveedor, data as CreateCuentaBancariaInput);
+      await api.createCuentaBancaria(
+        cuentaProveedor.idProveedor,
+        data as CreateCuentaBancariaInput,
+      );
       showToast('Cuenta bancaria registrada.');
     }
+    setCuentasRefreshKey((k) => k + 1);
     listDirtyRef.current = true;
-    await loadDetalle(detalle.idProveedor);
+    if (activeProveedorId === cuentaProveedor.idProveedor) {
+      await loadDetalle(cuentaProveedor.idProveedor);
+    } else {
+      await loadProveedores();
+    }
   };
 
-  const handleSaveServicio = async (
-    data: CreateProveedorServicioInput | UpdateProveedorServicioInput,
+  const handleSaveTarifa = async (
+    data: CreateTarifarioServicioInput | UpdateTarifarioServicioInput,
   ) => {
     if (!detalle) return;
-    if (editingServicio) {
-      await api.updateProveedorServicio(
-        editingServicio.idProveedorServicio,
-        data as UpdateProveedorServicioInput,
+    if (editingTarifa) {
+      await api.updateTarifarioServicio(
+        editingTarifa.idTarifaServicio,
+        data as UpdateTarifarioServicioInput,
       );
-      showToast('Servicio del proveedor actualizado.');
+      showToast('Tarifa actualizada.');
     } else {
-      await api.createProveedorServicio(detalle.idProveedor, data as CreateProveedorServicioInput);
-      showToast('Servicio asignado al proveedor.');
+      await api.createTarifarioServicio({
+        ...(data as CreateTarifarioServicioInput),
+        idProveedor: detalle.idProveedor,
+      });
+      showToast('Tarifa registrada.');
     }
-    listDirtyRef.current = true;
-    await loadDetalle(detalle.idProveedor);
+    await loadTarifasProveedor(detalle.idProveedor);
+  };
+
+  const handleToggleTarifaActivo = async (tar: TarifarioServicioDto) => {
+    if (!detalle) return;
+    try {
+      await api.updateTarifarioServicio(tar.idTarifaServicio, { activo: !tar.activo });
+      await loadTarifasProveedor(detalle.idProveedor);
+      showToast(tar.activo ? 'Tarifa desactivada.' : 'Tarifa activada.');
+    } catch (error) {
+      setPageError(
+        error instanceof ApiClientError ? error.message : 'No se pudo actualizar la tarifa.',
+      );
+    }
   };
 
   const handleConfirmDelete = async () => {
@@ -306,20 +352,23 @@ export function ProveedoresPage({ onOpenUnidad }: ProveedoresPageProps) {
         showToast('Proveedor eliminado lógicamente.');
       } else if (deleteTarget.kind === 'cuenta') {
         await api.deleteCuentaBancaria(deleteTarget.item.idCuentaBancaria);
+        const provId = deleteTarget.proveedor.idProveedor;
         setDeleteTarget(null);
-        if (detalle) {
-          listDirtyRef.current = true;
-          await loadDetalle(detalle.idProveedor);
+        setCuentasRefreshKey((k) => k + 1);
+        listDirtyRef.current = true;
+        if (activeProveedorId === provId) {
+          await loadDetalle(provId);
+        } else {
+          await loadProveedores();
         }
-        showToast('Cuenta bancaria eliminada lógicamente.');
+        showToast('Cuenta bancaria eliminada.');
       } else {
-        await api.deleteProveedorServicio(deleteTarget.item.idProveedorServicio);
+        await api.deleteTarifarioServicio(deleteTarget.item.idTarifaServicio);
         setDeleteTarget(null);
         if (detalle) {
-          listDirtyRef.current = true;
-          await loadDetalle(detalle.idProveedor);
+          await loadTarifasProveedor(detalle.idProveedor);
         }
-        showToast('Servicio retirado del portafolio del proveedor.');
+        showToast('Tarifa eliminada.');
       }
     } catch (error) {
       if (error instanceof ApiClientError) {
@@ -343,19 +392,14 @@ export function ProveedoresPage({ onOpenUnidad }: ProveedoresPageProps) {
     if (deleteTarget.kind === 'cuenta') {
       return {
         title: 'Eliminar cuenta bancaria',
-        message: `¿Confirma la eliminación lógica de la cuenta "${deleteTarget.item.numeroCuenta}" (${deleteTarget.item.banco})?`,
+        message: `¿Confirma la eliminación de la cuenta "${deleteTarget.item.numeroCuenta}" (${deleteTarget.item.banco})?`,
       };
     }
     return {
-      title: 'Quitar servicio del proveedor',
-      message: `¿Confirma retirar "${deleteTarget.item.servicio.nombreServicio}" del portafolio de este proveedor?`,
+      title: 'Eliminar tarifa',
+      message: `¿Confirma eliminar la tarifa "${deleteTarget.item.descripcion}"?`,
     };
   }, [deleteTarget]);
-
-  const assignedServicioIds = useMemo(
-    () => (detalle ? detalle.servicios.map((s) => s.idServicio) : []),
-    [detalle],
-  );
 
   return (
     <div className="page-stack">
@@ -375,7 +419,9 @@ export function ProveedoresPage({ onOpenUnidad }: ProveedoresPageProps) {
         <ProveedorDetailView
           key={activeProveedorId}
           detalle={detalle}
+          tarifas={tarifasProveedor}
           loading={loadingDetail}
+          loadingTarifas={loadingTarifas}
           activeTab={activeTab}
           onTabChange={handleTabChange}
           onBack={() => backToList(false)}
@@ -388,29 +434,18 @@ export function ProveedoresPage({ onOpenUnidad }: ProveedoresPageProps) {
             setDeleteError(null);
             setDeleteTarget({ kind: 'proveedor', item: prov });
           }}
-          onNewCuenta={() => {
-            setEditingCuenta(null);
-            setCuentaModalOpen(true);
+          onNewTarifa={() => {
+            setEditingTarifa(null);
+            setTarifaModalOpen(true);
           }}
-          onEditCuenta={(cta) => {
-            setEditingCuenta(cta);
-            setCuentaModalOpen(true);
+          onEditTarifa={(tar) => {
+            setEditingTarifa(tar);
+            setTarifaModalOpen(true);
           }}
-          onDeleteCuenta={(cta) => {
+          onToggleTarifaActivo={(tar) => void handleToggleTarifaActivo(tar)}
+          onDeleteTarifa={(tar) => {
             setDeleteError(null);
-            setDeleteTarget({ kind: 'cuenta', item: cta });
-          }}
-          onNewServicio={() => {
-            setEditingServicio(null);
-            setServicioModalOpen(true);
-          }}
-          onEditServicio={(ps) => {
-            setEditingServicio(ps);
-            setServicioModalOpen(true);
-          }}
-          onDeleteServicio={(ps) => {
-            setDeleteError(null);
-            setDeleteTarget({ kind: 'servicio', item: ps });
+            setDeleteTarget({ kind: 'tarifa', item: tar });
           }}
           onOpenUnidad={onOpenUnidad}
         />
@@ -437,27 +472,45 @@ export function ProveedoresPage({ onOpenUnidad }: ProveedoresPageProps) {
       <ProveedorFormDialog
         open={proveedorModalOpen}
         proveedor={editingProveedor}
+        cuentasRefreshKey={cuentasRefreshKey}
         onClose={() => setProveedorModalOpen(false)}
         onSubmit={handleSaveProveedor}
+        onNewCuenta={(prov) => {
+          setCuentaProveedor(prov);
+          setEditingCuenta(null);
+          setCuentaModalOpen(true);
+        }}
+        onEditCuenta={(prov, cta) => {
+          setCuentaProveedor(prov);
+          setEditingCuenta(cta);
+          setCuentaModalOpen(true);
+        }}
+        onDeleteCuenta={(prov, cta) => {
+          setDeleteError(null);
+          setDeleteTarget({ kind: 'cuenta', item: cta, proveedor: prov });
+        }}
       />
 
       <CuentaBancariaFormDialog
         open={cuentaModalOpen}
-        proveedorNombre={detalle?.nomProveedor ?? ''}
+        proveedorNombre={cuentaProveedor?.nomProveedor ?? ''}
         cuenta={editingCuenta}
         onClose={() => setCuentaModalOpen(false)}
         onSubmit={handleSaveCuenta}
       />
 
-      <ProveedorServicioFormDialog
-        open={servicioModalOpen}
-        proveedorNombre={detalle?.nomProveedor ?? ''}
-        catalogoServicios={catalogoServicios}
-        assignedServicioIds={assignedServicioIds}
-        proveedorServicio={editingServicio}
-        onClose={() => setServicioModalOpen(false)}
-        onSubmit={handleSaveServicio}
-      />
+      {detalle ? (
+        <TarifarioServicioFormDialog
+          open={tarifaModalOpen}
+          servicios={servicios}
+          proveedores={proveedores.length > 0 ? proveedores : [detalle]}
+          tarifa={editingTarifa}
+          defaultProveedorId={detalle.idProveedor}
+          lockProveedor
+          onClose={() => setTarifaModalOpen(false)}
+          onSubmit={handleSaveTarifa}
+        />
+      ) : null}
 
       <ConfirmDialog
         open={deleteTarget !== null}

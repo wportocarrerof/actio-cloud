@@ -1,0 +1,732 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Actio Cloud — Mapa General del Sistema</title>
+  <link rel="stylesheet" href="_shared/miro-theme.css" />
+</head>
+<body>
+
+  <!-- BARRA SUPERIOR MIRO -->
+  <header class="miro-header">
+    <div class="miro-header-left">
+      <a href="index.html" class="brand-link" title="Mapa General de Actio Cloud">
+        <span class="brand-mark">
+          <svg width="13" height="13" viewBox="0 0 14 14" fill="none" aria-hidden="true">
+            <rect x="2" y="2" width="4" height="4" rx="1" fill="#60A5FA"/>
+            <rect x="8" y="2" width="4" height="4" rx="1" fill="#FFFFFF"/>
+            <rect x="2" y="8" width="4" height="4" rx="1" fill="#FFFFFF"/>
+            <rect x="8" y="8" width="4" height="4" rx="1" fill="#34D399"/>
+          </svg>
+        </span>
+        <span class="brand-name">Actio Cloud</span>
+      </a>
+      <span class="header-sep"></span>
+      <h1 class="page-title">Mapa General — Estado Actual vs. Pendiente</h1>
+      <span class="header-sep header-sep--sub"></span>
+      <span class="page-subtitle">Clic en un módulo para detalles o flujo</span>
+    </div>
+
+    <div class="miro-header-right">
+      <select id="roleFilter" class="role-select" aria-label="Filtrar pasos por área">
+        <option value="ALL">Todas las áreas</option>
+        <option value="Comercial">Área: Comercial</option>
+        <option value="Operaciones">Área: Operaciones</option>
+        <option value="Administración">Área: Administración</option>
+        <option value="Gerencia">Área: Gerencia</option>
+        <option value="Cliente">Participa: Cliente</option>
+      </select>
+      <button id="openDictionary" type="button" class="header-btn" title="Abrir diccionario de términos y procesos">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 1 0-5H20"/></svg>
+        <span>Diccionario</span>
+      </button>
+      <span class="pill-soft">Avance Fase 1: 2 de 6 módulos</span>
+      <span class="pill-primary">Fase 1 · ACTIO Perú</span>
+    </div>
+  </header>
+
+  <!-- PIZARRA PRINCIPAL -->
+  <div id="boardWrap" class="miro-workspace">
+
+    <!-- ETIQUETA DE DOCUMENTO VIVO -->
+    <div class="living-doc-badge" title="Estos flujos pueden ajustarse según los requerimientos del cliente">
+      <span class="living-doc-dot"></span>
+      <span>Mapa vivo · Sujeto a ajustes con el cliente</span>
+    </div>
+
+    <!-- BARRA FLOTANTE IZQUIERDA (MIRO) -->
+    <aside class="miro-toolbar" aria-label="Herramientas de pizarra">
+      <button type="button" class="miro-tool-btn active" title="Arrastra para moverte · Clic para inspeccionar">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M5 3l14 9-6.2 1.8L10 20 5 3z"/></svg>
+      </button>
+      <button id="toolDict" type="button" class="miro-tool-btn" title="Abrir diccionario de procesos y términos">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 1 0-5H20"/></svg>
+      </button>
+      <button id="toolNotes" type="button" class="miro-tool-btn" title="Ver guía rápida de uso">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V8Z"/><path d="M15 3v4a2 2 0 0 0 2 2h4"/></svg>
+      </button>
+      <button id="toolFit" type="button" class="miro-tool-btn" title="Centrar diagrama al 100%">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 17L17 7M7 7h10v10"/></svg>
+      </button>
+      <button id="toolGrid" type="button" class="miro-tool-btn" title="Mostrar / ocultar cuadrícula">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg>
+      </button>
+      <div class="miro-tool-divider"></div>
+      <button id="toolExport" type="button" class="miro-tool-btn" title="Descargar imagen PNG">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+      </button>
+    </aside>
+
+    <!-- ÁREA INTERACTIVA DE ZOOM Y PANEO -->
+    <main id="canvasScroll" class="canvas-viewport">
+      <div id="zoomStage" class="zoom-stage">
+        <svg id="flowchartSvg" viewBox="0 0 1400 720" width="100%" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Mapa General del Sistema Actio Cloud">
+          <defs>
+            <filter id="cardShadow" x="-8%" y="-8%" width="116%" height="124%">
+              <feDropShadow dx="0" dy="4" stdDeviation="5" flood-color="#0F172A" flood-opacity="0.08"/>
+            </filter>
+            <filter id="pillShadow" x="-15%" y="-15%" width="130%" height="145%">
+              <feDropShadow dx="0" dy="2" stdDeviation="3" flood-color="#0F172A" flood-opacity="0.12"/>
+            </filter>
+            <marker id="arrowDark" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+              <path d="M 1 1.5 L 9 5 L 1 8.5 z" fill="#334155"/>
+            </marker>
+            <marker id="arrowRose" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+              <path d="M 1 1.5 L 9 5 L 1 8.5 z" fill="#E11D48"/>
+            </marker>
+            <marker id="arrowSlate" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+              <path d="M 1 1.5 L 9 5 L 1 8.5 z" fill="#64748B"/>
+            </marker>
+          </defs>
+
+          <!-- ============================================================= -->
+          <!-- ZONA 1 (VERDE): LO QUE SE TIENE ACTUALMENTE (M1 + M2)         -->
+          <!-- ============================================================= -->
+          <g id="zone-actual">
+            <rect x="20" y="14" width="430" height="692" rx="16" fill="#EFFBF5" stroke="#6EE7B7" stroke-width="1.6"/>
+            <rect x="36" y="28" width="218" height="24" rx="12" fill="#D1FAE5"/>
+            <text x="48" y="44" font-size="10.5" font-weight="800" fill="#065F46" letter-spacing="0.4">✓ LO QUE SE TIENE ACTUALMENTE</text>
+
+            <!-- Columna M1 Maestros -->
+            <text x="36" y="72" font-size="10" font-weight="700" fill="#047857" letter-spacing="0.5">MÓDULO 1 · MAESTROS (LISTOS)</text>
+
+            <g class="node-group" data-node="m1-clientes">
+              <rect x="36" y="84" width="194" height="90" rx="12" fill="#1E2448" filter="url(#cardShadow)"/>
+              <rect x="160" y="93" width="58" height="17" rx="8.5" fill="#10B981"/>
+              <text x="189" y="105" text-anchor="middle" font-size="8.8" font-weight="800" fill="#FFFFFF">✓ LISTO</text>
+              <text x="49" y="122" font-size="12.5" font-weight="700" fill="#FFFFFF">1.1 Clientes y Sedes</text>
+              <text x="49" y="142" font-size="10" fill="#CBD5E1">Sedes, contactos, cortes</text>
+              <text x="49" y="157" font-size="10" fill="#94A3B8">y requisitos OC / HES</text>
+            </g>
+
+            <g class="node-group" data-node="m1-proveedores">
+              <rect x="36" y="186" width="194" height="90" rx="12" fill="#1E2448" filter="url(#cardShadow)"/>
+              <rect x="160" y="195" width="58" height="17" rx="8.5" fill="#10B981"/>
+              <text x="189" y="207" text-anchor="middle" font-size="8.8" font-weight="800" fill="#FFFFFF">✓ LISTO</text>
+              <text x="49" y="224" font-size="12.5" font-weight="700" fill="#FFFFFF">1.2 Proveedores</text>
+              <text x="49" y="244" font-size="10" fill="#CBD5E1">Subarrendadores, talleres,</text>
+              <text x="49" y="259" font-size="10" fill="#94A3B8">cuentas bancarias y servicios</text>
+            </g>
+
+            <g class="node-group" data-node="m1-flota">
+              <rect x="36" y="288" width="194" height="90" rx="12" fill="#1E2448" filter="url(#cardShadow)"/>
+              <rect x="160" y="297" width="58" height="17" rx="8.5" fill="#10B981"/>
+              <text x="189" y="309" text-anchor="middle" font-size="8.8" font-weight="800" fill="#FFFFFF">✓ LISTO</text>
+              <text x="49" y="326" font-size="12.5" font-weight="700" fill="#FFFFFF">1.3 Flota y Unidades</text>
+              <text x="49" y="346" font-size="10" fill="#CBD5E1">Placas propias y terceros,</text>
+              <text x="49" y="361" font-size="10" fill="#94A3B8">SOAT, Rev. Técnica y pólizas</text>
+            </g>
+
+            <g class="node-group" data-node="m1-tarifarios">
+              <rect x="36" y="390" width="194" height="90" rx="12" fill="#1E2448" filter="url(#cardShadow)"/>
+              <rect x="160" y="399" width="58" height="17" rx="8.5" fill="#10B981"/>
+              <text x="189" y="411" text-anchor="middle" font-size="8.8" font-weight="800" fill="#FFFFFF">✓ LISTO</text>
+              <text x="49" y="428" font-size="12.5" font-weight="700" fill="#FFFFFF">1.4 Tarifarios</text>
+              <text x="49" y="448" font-size="10" fill="#CBD5E1">Planes Regular / Spot,</text>
+              <text x="49" y="463" font-size="10" fill="#94A3B8">servicios e implementos</text>
+            </g>
+
+            <!-- Base lista (lenguaje usuario) -->
+            <g class="node-group" data-node="base-sistema">
+              <rect x="36" y="498" width="194" height="190" rx="12" fill="#FFFFFF" stroke="#10B981" stroke-width="1.5"/>
+              <text x="133" y="524" text-anchor="middle" font-size="10.5" font-weight="800" fill="#047857">✓ BASE DEL SISTEMA LISTA</text>
+              <line x1="52" y1="536" x2="214" y2="536" stroke="#D1FAE5" stroke-width="1.2"/>
+              <text x="133" y="558" text-anchor="middle" font-size="10.5" font-weight="600" fill="#1E293B">Base de datos centralizada</text>
+              <text x="133" y="579" text-anchor="middle" font-size="10.2" fill="#475569">Datos y cuentas de ACTIO Perú</text>
+              <text x="133" y="600" text-anchor="middle" font-size="10.2" fill="#475569">Historial y borrado seguro</text>
+              <text x="133" y="621" text-anchor="middle" font-size="10.2" fill="#475569">Soles y Dólares + Ubicación</text>
+              <text x="133" y="642" text-anchor="middle" font-size="10.2" fill="#475569">Uso en PC, tablet y celular</text>
+              <rect x="64" y="656" width="138" height="20" rx="10" fill="#D1FAE5"/>
+              <text x="133" y="669.5" text-anchor="middle" font-size="9.5" font-weight="700" fill="#065F46">Clic para ver M1 →</text>
+            </g>
+
+            <!-- Columna M2 Cotizaciones -->
+            <g transform="translate(338, 126)" filter="url(#pillShadow)">
+              <path d="M0,0 L4,14 L7.5,9.5 L13,9 Z" fill="#2563EB"/>
+              <rect x="11" y="8" width="78" height="22" rx="11" fill="#2563EB"/>
+              <text x="50" y="22.5" text-anchor="middle" font-size="10.5" font-weight="700" fill="#FFFFFF">Comercial</text>
+            </g>
+
+            <text x="260" y="182" font-size="9.8" font-weight="700" fill="#0F766E" letter-spacing="0.4">MÓDULO 2 (EN REVISIÓN)</text>
+
+            <g class="node-group" data-node="m2-cotizaciones">
+              <rect x="258" y="192" width="174" height="122" rx="12" fill="#154354" stroke="#2DD4BF" stroke-width="1.8" filter="url(#cardShadow)"/>
+              <rect x="420" y="182" width="18" height="15" rx="3" fill="#FACC15" stroke="#EAB308" stroke-width="1"/>
+              <rect x="292" y="202" width="106" height="18" rx="9" fill="#0EA5E9"/>
+              <text x="345" y="214.5" text-anchor="middle" font-size="8.8" font-weight="800" fill="#FFFFFF">● EN VALIDACIÓN</text>
+              <text x="345" y="240" text-anchor="middle" font-size="13" font-weight="700" fill="#FFFFFF">2. Cotizaciones</text>
+              <text x="345" y="260" text-anchor="middle" font-size="10" fill="#CCFBF1">Planes Regular y Spot</text>
+              <text x="345" y="275" text-anchor="middle" font-size="10" fill="#99F6E4">Web / WhatsApp / Correo</text>
+              <text x="345" y="290" text-anchor="middle" font-size="10" fill="#FDE68A" font-weight="700">Ver flujo detallado →</text>
+            </g>
+
+            <!-- Rombo decisión Cotización -->
+            <g class="node-group" data-node="m2-decision">
+              <polygon points="345,356 416,412 345,468 274,412" fill="#FFE4E6" stroke="#F43F5E" stroke-width="1.6" filter="url(#cardShadow)"/>
+              <text x="345" y="408" text-anchor="middle" font-size="11.5" font-weight="800" fill="#1E2448">¿Cotización</text>
+              <text x="345" y="424" text-anchor="middle" font-size="11.5" font-weight="800" fill="#1E2448">Aprobada?</text>
+            </g>
+
+            <!-- Rechazada / Vencida -->
+            <g class="node-group" data-node="m2-rechazada">
+              <rect x="264" y="514" width="162" height="66" rx="11" fill="#FFFFFF" stroke="#F43F5E" stroke-width="1.5" filter="url(#cardShadow)"/>
+              <text x="345" y="542" text-anchor="middle" font-size="12" font-weight="800" fill="#BE123C">Rechazada / Vencida</text>
+              <text x="345" y="560" text-anchor="middle" font-size="10" fill="#64748B">Cierre comercial trazable</text>
+            </g>
+          </g>
+
+          <!-- ============================================================= -->
+          <!-- ZONA 2 (ÍNDIGO): POR DESARROLLAR EN FASE 1 (M3 – M6)          -->
+          <!-- ============================================================= -->
+          <g id="zone-pendiente">
+            <rect x="468" y="14" width="702" height="692" rx="16" fill="#F4F6FF" stroke="#818CF8" stroke-width="1.6" stroke-dasharray="7 5"/>
+            <rect x="486" y="28" width="286" height="24" rx="12" fill="#E0E7FF"/>
+            <text x="498" y="44" font-size="10.5" font-weight="800" fill="#3730A3" letter-spacing="0.4">○ POR DESARROLLAR EN FASE 1 (M3 – M6)</text>
+
+            <!-- Cursores de Áreas -->
+            <g transform="translate(596, 62)" filter="url(#pillShadow)">
+              <path d="M0,0 L4,14 L7.5,9.5 L13,9 Z" fill="#F43F5E"/>
+              <rect x="11" y="8" width="88" height="22" rx="11" fill="#F43F5E"/>
+              <text x="55" y="22.5" text-anchor="middle" font-size="10.5" font-weight="700" fill="#FFFFFF">Operaciones</text>
+            </g>
+            <g transform="translate(824, 62)" filter="url(#pillShadow)">
+              <path d="M0,0 L4,14 L7.5,9.5 L13,9 Z" fill="#1E2448"/>
+              <rect x="11" y="8" width="104" height="22" rx="11" fill="#1E2448"/>
+              <text x="63" y="22.5" text-anchor="middle" font-size="10.5" font-weight="700" fill="#FFFFFF">Administración</text>
+            </g>
+
+            <!-- Columna M3 Operaciones -->
+            <text x="492" y="114" font-size="10" font-weight="700" fill="#4338CA" letter-spacing="0.5">MÓDULO 3 · OPERACIONES</text>
+
+            <g class="node-group" data-node="m3-asignacion">
+              <rect x="492" y="126" width="184" height="98" rx="12" fill="#EEF2FF" stroke="#818CF8" stroke-width="1.5" stroke-dasharray="5 4" filter="url(#cardShadow)"/>
+              <rect x="592" y="135" width="74" height="17" rx="8.5" fill="#FFFFFF" stroke="#C7D2FE" stroke-width="1"/>
+              <text x="629" y="147" text-anchor="middle" font-size="8.5" font-weight="800" fill="#4338CA">○ PENDIENTE</text>
+              <text x="504" y="170" font-size="12.5" font-weight="700" fill="#1E2448">3.1 Asignación y Actas</text>
+              <text x="504" y="190" font-size="10" fill="#475569">Disponibilidad de flota,</text>
+              <text x="504" y="205" font-size="10" fill="#475569">entrega/devolución con fotos</text>
+            </g>
+
+            <g class="node-group" data-node="m3-retenes">
+              <rect x="492" y="246" width="184" height="98" rx="12" fill="#EEF2FF" stroke="#818CF8" stroke-width="1.5" stroke-dasharray="5 4" filter="url(#cardShadow)"/>
+              <rect x="592" y="255" width="74" height="17" rx="8.5" fill="#FFFFFF" stroke="#C7D2FE" stroke-width="1"/>
+              <text x="629" y="267" text-anchor="middle" font-size="8.5" font-weight="800" fill="#4338CA">○ PENDIENTE</text>
+              <text x="504" y="290" font-size="12.5" font-weight="700" fill="#1E2448">3.2 Retenes y KM</text>
+              <text x="504" y="310" font-size="10" fill="#475569">Reemplazos cobrables/ACTIO,</text>
+              <text x="504" y="325" font-size="10" fill="#475569">odómetros y exceso de KM</text>
+            </g>
+
+            <g class="node-group" data-node="m3-incidencias">
+              <rect x="492" y="366" width="184" height="98" rx="12" fill="#EEF2FF" stroke="#818CF8" stroke-width="1.5" stroke-dasharray="5 4" filter="url(#cardShadow)"/>
+              <rect x="592" y="375" width="74" height="17" rx="8.5" fill="#FFFFFF" stroke="#C7D2FE" stroke-width="1"/>
+              <text x="629" y="387" text-anchor="middle" font-size="8.5" font-weight="800" fill="#4338CA">○ PENDIENTE</text>
+              <text x="504" y="410" font-size="12.5" font-weight="700" fill="#1E2448">3.3 Incidencias / Taller</text>
+              <text x="504" y="430" font-size="10" fill="#475569">Informe, reparaciones, tipo</text>
+              <text x="504" y="445" font-size="10" fill="#475569">de cambio y recargo cliente</text>
+            </g>
+
+            <!-- Columna M4 + M5 Valorizaciones y Seguimiento -->
+            <text x="720" y="114" font-size="10" font-weight="700" fill="#4338CA" letter-spacing="0.5">MÓDULO 4 Y 5 · VALORIZACIONES</text>
+
+            <g class="node-group" data-node="m4-clientes">
+              <rect x="720" y="126" width="188" height="106" rx="12" fill="#EEF2FF" stroke="#818CF8" stroke-width="1.5" stroke-dasharray="5 4" filter="url(#cardShadow)"/>
+              <rect x="896" y="116" width="18" height="15" rx="3" fill="#22C55E" stroke="#16A34A" stroke-width="1"/>
+              <rect x="822" y="135" width="74" height="17" rx="8.5" fill="#FFFFFF" stroke="#C7D2FE" stroke-width="1"/>
+              <text x="859" y="147" text-anchor="middle" font-size="8.5" font-weight="800" fill="#4338CA">○ PENDIENTE</text>
+              <text x="732" y="170" font-size="12.5" font-weight="700" fill="#1E2448">4.1 Valoriz. a Clientes</text>
+              <text x="732" y="190" font-size="10" fill="#475569">Consolida días, KM, extras</text>
+              <text x="732" y="205" font-size="10" fill="#475569">y talleres + IGV 18% (PEN/USD)</text>
+              <text x="732" y="220" font-size="9.5" fill="#6366F1" font-weight="600">Código correlativo automático</text>
+            </g>
+
+            <g class="node-group" data-node="m5-seguimiento">
+              <rect x="720" y="256" width="188" height="100" rx="12" fill="#EEF2FF" stroke="#818CF8" stroke-width="1.5" stroke-dasharray="5 4" filter="url(#cardShadow)"/>
+              <rect x="822" y="265" width="74" height="17" rx="8.5" fill="#FFFFFF" stroke="#C7D2FE" stroke-width="1"/>
+              <text x="859" y="277" text-anchor="middle" font-size="8.5" font-weight="800" fill="#4338CA">○ PENDIENTE</text>
+              <text x="732" y="300" font-size="12.5" font-weight="700" fill="#1E2448">5. Seguimiento y Docs</text>
+              <text x="732" y="320" font-size="10" fill="#475569">Envío al cliente, fechas corte</text>
+              <text x="732" y="335" font-size="10" fill="#475569">y carpeta OC / HES / OS</text>
+            </g>
+
+            <g class="node-group" data-node="m5-ajuste">
+              <rect x="742" y="382" width="144" height="52" rx="10" fill="#FFF1F2" stroke="#FB7185" stroke-width="1.4" stroke-dasharray="4 3"/>
+              <text x="814" y="404" text-anchor="middle" font-size="11" font-weight="800" fill="#BE123C">Ajuste y Reenvío</text>
+              <text x="814" y="421" text-anchor="middle" font-size="9.5" fill="#64748B">Observada ↔ Enviada</text>
+            </g>
+
+            <g class="node-group" data-node="m4-proveedores">
+              <rect x="720" y="458" width="188" height="94" rx="12" fill="#EEF2FF" stroke="#818CF8" stroke-width="1.5" stroke-dasharray="5 4" filter="url(#cardShadow)"/>
+              <rect x="816" y="467" width="80" height="17" rx="8.5" fill="#FEF3C7" stroke="#F59E0B" stroke-width="1"/>
+              <text x="856" y="479" text-anchor="middle" font-size="8.5" font-weight="800" fill="#B45309">⏱ PLAZO 48 h</text>
+              <text x="732" y="502" font-size="12.5" font-weight="700" fill="#1E2448">4.2 Valoriz. Proveedores</text>
+              <text x="732" y="522" font-size="10" fill="#475569">Cruce días trabajados vs. tarifa</text>
+              <text x="732" y="537" font-size="10" fill="#475569">Habilita factura del tercero</text>
+            </g>
+
+            <!-- Columna Derecha: Meta Fase 1 + Decisión + M6 Tablero -->
+            <g class="node-group" data-node="meta-fase1">
+              <rect x="974" y="126" width="174" height="92" rx="12" fill="#2E3192" filter="url(#cardShadow)"/>
+              <rect x="1020" y="135" width="82" height="17" rx="8.5" fill="#6366F1"/>
+              <text x="1061" y="147" text-anchor="middle" font-size="8.5" font-weight="800" fill="#FFFFFF">META FASE 1</text>
+              <text x="1061" y="176" text-anchor="middle" font-size="13.5" font-weight="800" fill="#FFFFFF">Lista para Facturar</text>
+              <text x="1061" y="196" text-anchor="middle" font-size="10" fill="#C7D2FE">Expediente completo</text>
+            </g>
+
+            <g class="node-group" data-node="m5-decision">
+              <polygon points="1061,252 1140,306 1061,360 982,306" fill="#FFE4E6" stroke="#F43F5E" stroke-width="1.6" filter="url(#cardShadow)"/>
+              <text x="1061" y="296" text-anchor="middle" font-size="10.5" font-weight="800" fill="#1E2448">¿Aprobada +</text>
+              <text x="1061" y="311" text-anchor="middle" font-size="10.5" font-weight="800" fill="#1E2448">OC / HES /</text>
+              <text x="1061" y="326" text-anchor="middle" font-size="10.5" font-weight="800" fill="#1E2448">Conformidad?</text>
+            </g>
+
+            <g class="node-group" data-node="m6-tablero">
+              <rect x="974" y="410" width="174" height="96" rx="12" fill="#EEF2FF" stroke="#818CF8" stroke-width="1.5" stroke-dasharray="5 4" filter="url(#cardShadow)"/>
+              <rect x="1062" y="419" width="74" height="17" rx="8.5" fill="#FFFFFF" stroke="#C7D2FE" stroke-width="1"/>
+              <text x="1099" y="431" text-anchor="middle" font-size="8.5" font-weight="800" fill="#4338CA">○ PENDIENTE</text>
+              <text x="986" y="454" font-size="12.5" font-weight="700" fill="#1E2448">6. Tablero y Reportes</text>
+              <text x="986" y="474" font-size="10" fill="#475569">Indicadores Soles/Dólares,</text>
+              <text x="986" y="489" font-size="10" fill="#475569">alertas y exporta Excel / PDF</text>
+            </g>
+
+            <g transform="translate(1014, 520)" filter="url(#pillShadow)">
+              <rect x="0" y="0" width="94" height="26" rx="13" fill="#F59E0B"/>
+              <text x="47" y="16.5" text-anchor="middle" font-size="10.5" font-weight="800" fill="#FFFFFF">Gerencia</text>
+            </g>
+
+            <!-- Banner Transversal Inferior (lenguaje claro) -->
+            <g class="node-group" data-node="transversal-seguridad">
+              <rect x="492" y="584" width="656" height="100" rx="14" fill="#FFFFFF" stroke="#818CF8" stroke-width="1.4" stroke-dasharray="6 4" filter="url(#cardShadow)"/>
+              <rect x="510" y="618" width="176" height="30" rx="8" fill="#EEF2FF" stroke="#C7D2FE" stroke-width="1"/>
+              <text x="598" y="637" text-anchor="middle" font-size="9.5" font-weight="800" fill="#3730A3">ACCESOS Y PUESTA EN MARCHA</text>
+              <text x="702" y="622" font-size="12" font-weight="800" fill="#1E2448">Usuarios, Permisos por Área, Migración y Publicación Web</text>
+              <text x="702" y="643" font-size="10.3" fill="#475569">• Inicio de sesión y permisos (Comercial, Operaciones, Administración, Gerencia)</text>
+              <text x="702" y="661" font-size="10.3" fill="#475569">• Carga inicial de clientes y flota desde Excel + publicación del sistema en línea</text>
+            </g>
+          </g>
+
+          <!-- ============================================================= -->
+          <!-- ZONA 3 (GRIS): FASE 2 FUTURO                                  -->
+          <!-- ============================================================= -->
+          <g id="zone-fase2">
+            <rect x="1188" y="14" width="192" height="692" rx="16" fill="#F8FAFC" stroke="#CBD5E1" stroke-width="1.6" stroke-dasharray="6 5"/>
+            <rect x="1202" y="28" width="136" height="24" rx="12" fill="#E2E8F0"/>
+            <text x="1214" y="44" font-size="10.5" font-weight="800" fill="#475569">○ FASE 2 (FUTURO)</text>
+
+            <g class="node-group" data-node="f2-sunat">
+              <rect x="1204" y="126" width="160" height="110" rx="12" fill="#FFFFFF" stroke="#94A3B8" stroke-width="1.4" stroke-dasharray="5 4" filter="url(#cardShadow)"/>
+              <text x="1284" y="152" text-anchor="middle" font-size="9" font-weight="800" fill="#64748B">FUERA DE FASE 1</text>
+              <text x="1284" y="176" text-anchor="middle" font-size="12.5" font-weight="800" fill="#1E2448">Facturación SUNAT</text>
+              <text x="1284" y="197" text-anchor="middle" font-size="10" fill="#475569">Facturas electrónicas</text>
+              <text x="1284" y="212" text-anchor="middle" font-size="10" fill="#475569">y Notas de Crédito</text>
+            </g>
+
+            <g class="node-group" data-node="f2-cobranzas">
+              <rect x="1204" y="274" width="160" height="110" rx="12" fill="#FFFFFF" stroke="#94A3B8" stroke-width="1.4" stroke-dasharray="5 4" filter="url(#cardShadow)"/>
+              <text x="1284" y="300" text-anchor="middle" font-size="9" font-weight="800" fill="#64748B">FASE 2</text>
+              <text x="1284" y="324" text-anchor="middle" font-size="12.5" font-weight="800" fill="#1E2448">Cobranzas y Pagos</text>
+              <text x="1284" y="345" text-anchor="middle" font-size="10" fill="#475569">Detracciones (SPOT),</text>
+              <text x="1284" y="360" text-anchor="middle" font-size="10" fill="#475569">Factoring y Proveedores</text>
+            </g>
+
+            <g class="node-group" data-node="f2-conciliacion">
+              <rect x="1204" y="422" width="160" height="110" rx="12" fill="#FFFFFF" stroke="#94A3B8" stroke-width="1.4" stroke-dasharray="5 4" filter="url(#cardShadow)"/>
+              <text x="1284" y="448" text-anchor="middle" font-size="9" font-weight="800" fill="#64748B">FASE 2+</text>
+              <text x="1284" y="472" text-anchor="middle" font-size="12.5" font-weight="800" fill="#1E2448">Conciliación y GPS</text>
+              <text x="1284" y="493" text-anchor="middle" font-size="10" fill="#475569">Bancos, rentabilidad</text>
+              <text x="1284" y="508" text-anchor="middle" font-size="10" fill="#475569">por unidad y telemetría</text>
+            </g>
+          </g>
+
+          <!-- ============================================================= -->
+          <!-- CONECTORES LIMPIOS                                            -->
+          <!-- ============================================================= -->
+          <g id="connectors" fill="none" stroke-linecap="round" stroke-linejoin="round">
+            <!-- M1 -> M2 -->
+            <path d="M 230 129 H 244 V 435 H 230" stroke="#334155" stroke-width="1.6"/>
+            <path d="M 230 231 H 244 M 230 333 H 244" stroke="#334155" stroke-width="1.6"/>
+            <path d="M 244 253 H 255" stroke="#334155" stroke-width="1.6" marker-end="url(#arrowDark)"/>
+
+            <!-- M2 -> Decisión -->
+            <path d="M 345 314 V 353" stroke="#334155" stroke-width="1.7" marker-end="url(#arrowDark)"/>
+            <!-- Decisión -> NO Rechazada -->
+            <path d="M 345 468 V 511" stroke="#E11D48" stroke-width="1.7" marker-end="url(#arrowRose)"/>
+            <rect x="331" y="478" width="28" height="17" rx="8.5" fill="#FFFFFF" stroke="#FECDD3" stroke-width="1"/>
+            <text x="345" y="489.5" text-anchor="middle" font-size="9" font-weight="800" fill="#BE123C">NO</text>
+
+            <!-- Decisión SÍ -> M3.1 -->
+            <path d="M 416 412 H 442 V 175 H 489" stroke="#334155" stroke-width="1.7" marker-end="url(#arrowDark)"/>
+            <rect x="429" y="340" width="26" height="18" rx="9" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1"/>
+            <text x="442" y="352" text-anchor="middle" font-size="9" font-weight="800" fill="#0F766E">SÍ</text>
+
+            <!-- M3 -> M4.1 y M4.2 -->
+            <path d="M 676 175 H 717" stroke="#64748B" stroke-width="1.6" stroke-dasharray="5 4" marker-end="url(#arrowSlate)"/>
+            <path d="M 676 295 H 698 V 175" stroke="#64748B" stroke-width="1.6" stroke-dasharray="5 4"/>
+            <path d="M 676 415 H 698 V 505 H 717" stroke="#64748B" stroke-width="1.6" stroke-dasharray="5 4" marker-end="url(#arrowSlate)"/>
+            <rect x="676" y="476" width="46" height="17" rx="8.5" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1"/>
+            <text x="699" y="487.5" text-anchor="middle" font-size="8.5" font-weight="700" fill="#475569">Terceros</text>
+
+            <!-- M4.1 -> M5 -->
+            <path d="M 814 232 V 253" stroke="#64748B" stroke-width="1.6" stroke-dasharray="5 4" marker-end="url(#arrowSlate)"/>
+            <!-- M5 -> Decisión -->
+            <path d="M 908 306 H 979" stroke="#64748B" stroke-width="1.6" stroke-dasharray="5 4" marker-end="url(#arrowSlate)"/>
+            <!-- Decisión SÍ -> Meta Fase 1 -->
+            <path d="M 1061 252 V 221" stroke="#2E3192" stroke-width="1.8" marker-end="url(#arrowDark)"/>
+            <rect x="1036" y="226" width="50" height="18" rx="9" fill="#FFFFFF" stroke="#C7D2FE" stroke-width="1"/>
+            <text x="1061" y="238" text-anchor="middle" font-size="9" font-weight="800" fill="#2E3192">SÍ · OK</text>
+            <!-- Decisión Observada -> Ajuste -> M5 -->
+            <path d="M 1061 360 V 394 H 938 V 408 H 889" stroke="#E11D48" stroke-width="1.5" stroke-dasharray="4 3" marker-end="url(#arrowRose)"/>
+            <rect x="920" y="379" width="60" height="18" rx="9" fill="#FFFFFF" stroke="#FECDD3" stroke-width="1"/>
+            <text x="950" y="391" text-anchor="middle" font-size="8.8" font-weight="700" fill="#BE123C">Observada</text>
+            <path d="M 814 382 V 359" stroke="#E11D48" stroke-width="1.5" stroke-dasharray="4 3" marker-end="url(#arrowRose)"/>
+
+            <!-- M4.2 -> M6 -->
+            <path d="M 908 505 H 952 V 458 H 971" stroke="#64748B" stroke-width="1.5" stroke-dasharray="5 4" marker-end="url(#arrowSlate)"/>
+
+            <!-- Meta Fase 1 -> Fase 2 -->
+            <path d="M 1148 175 H 1201" stroke="#94A3B8" stroke-width="1.5" stroke-dasharray="5 4" marker-end="url(#arrowSlate)"/>
+            <rect x="1156" y="156" width="38" height="16" rx="8" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1"/>
+            <text x="1175" y="167" text-anchor="middle" font-size="8.5" font-weight="700" fill="#64748B">Fase 2</text>
+            <path d="M 1284 236 V 271" stroke="#94A3B8" stroke-width="1.4" stroke-dasharray="4 4" marker-end="url(#arrowSlate)"/>
+            <path d="M 1284 384 V 419" stroke="#94A3B8" stroke-width="1.4" stroke-dasharray="4 4" marker-end="url(#arrowSlate)"/>
+          </g>
+        </svg>
+      </div>
+    </main>
+
+    <!-- NOTA ADHESIVA GUÍA RÁPIDA -->
+    <div id="stickyNote" class="sticky-note hidden">
+      <div class="sticky-note-head">
+        <span class="sticky-note-title">Cómo usar esta pizarra</span>
+        <button id="closeSticky" type="button" class="icon-close">✕</button>
+      </div>
+      <ul>
+        <li><strong>Haz clic</strong> en cualquier módulo para ver qué hace y qué áreas participan.</li>
+        <li><strong>Doble clic</strong> (o botón azul) en <em>Maestros</em> o <em>Cotizaciones</em> para abrir su flujograma detallado.</li>
+        <li>Usa <strong>Todas las áreas</strong> arriba para resaltar solo los pasos de Comercial, Operaciones, Administración o Gerencia.</li>
+        <li>Abre el <strong>Diccionario</strong> para buscar cualquier término del negocio.</li>
+      </ul>
+    </div>
+
+    <!-- INSPECTOR DE NODO -->
+    <div id="inspector" class="inspector-card hidden" role="dialog" aria-label="Detalle del módulo">
+      <div class="inspector-head">
+        <div>
+          <span id="inspTag" class="inspector-tag"></span>
+          <h3 id="inspTitle" class="inspector-title"></h3>
+        </div>
+        <button id="closeInspector" type="button" class="icon-close" aria-label="Cerrar">✕</button>
+      </div>
+      <div id="inspRoles" class="inspector-roles"></div>
+      <p id="inspDesc" class="inspector-desc"></p>
+      <div id="inspRules" class="inspector-rules"></div>
+      <div id="inspActions" class="inspector-actions">
+        <a id="inspDrillLink" class="btn-drilldown hidden" href="#">Ver flujo detallado →</a>
+        <button id="inspCopyLink" type="button" class="btn-copy-link">Copiar enlace</button>
+      </div>
+    </div>
+
+    <!-- PANEL LATERAL: DICCIONARIO DE PROCESOS -->
+    <aside id="dictionaryDrawer" class="dictionary-drawer hidden" aria-label="Diccionario de procesos">
+      <div class="dictionary-head">
+        <div>
+          <h2>Diccionario de Procesos</h2>
+          <p class="dictionary-sub">Términos de negocio en lenguaje simple · ACTIO Perú</p>
+        </div>
+        <button id="closeDictionary" type="button" class="icon-close" aria-label="Cerrar diccionario">✕</button>
+      </div>
+      <div class="dictionary-nav-modules" id="dictionaryModules"></div>
+      <div class="dictionary-search-box">
+        <input id="dictionarySearch" class="dictionary-input" type="search" placeholder="Buscar: retén, vigencia, HES, margen, tarifa..." />
+      </div>
+      <div id="dictionaryList" class="dictionary-list"></div>
+    </aside>
+
+    <!-- LEYENDA INFERIOR -->
+    <footer class="miro-legend">
+      <div class="legend-item">
+        <span class="legend-swatch" style="background:#1E2448;"></span>
+        <span>Implementado (M1 listo)</span>
+      </div>
+      <div class="legend-item">
+        <span class="legend-swatch" style="background:#154354;border:1px solid #2DD4BF;"></span>
+        <span>En validación (M2)</span>
+      </div>
+      <div class="legend-item">
+        <span class="legend-swatch" style="background:#EEF2FF;border:1px dashed #6366F1;"></span>
+        <span>Por desarrollar (M3–M6)</span>
+      </div>
+      <div class="legend-item">
+        <span class="legend-diamond" style="background:#FFE4E6;border:1px solid #F43F5E;"></span>
+        <span>Punto de decisión</span>
+      </div>
+      <div class="legend-item">
+        <span class="legend-swatch" style="background:#FFFFFF;border:1px dashed #94A3B8;"></span>
+        <span>Fase 2 (Futuro)</span>
+      </div>
+    </footer>
+
+    <!-- CONTROLES DE ZOOM -->
+    <div class="zoom-bar">
+      <button id="zoomOut" type="button" class="zoom-btn" title="Alejar">−</button>
+      <button id="zoomReset" type="button" class="zoom-readout" title="Restablecer vista">100%</button>
+      <button id="zoomIn" type="button" class="zoom-btn" title="Acercar">+</button>
+    </div>
+  </div>
+
+  <script src="_shared/glosario.js"></script>
+  <script src="_shared/miro-engine.js"></script>
+  <script>
+    ActioMiroBoard.init({
+      pageId: 'index',
+      exportFilename: 'mapa-general-actio-cloud.png',
+      nodeInfo: {
+        'm1-clientes': {
+          tag: 'Módulo 1 · Implementado',
+          title: '1.1 Clientes y Sedes',
+          roles: ['Comercial', 'Administración'],
+          desc: 'Directorio completo de clientes corporativos, sus operaciones/sedes en distintas ciudades y sus contactos comerciales, operativos y de valorización.',
+          rules: [
+            'Guarda RUC/DNI, dirección, ubicación y prefijo único para códigos.',
+            'En cada sede se define día de corte mensual y si exige OC, HES, OS o firma.',
+            'Permite consultar rápidamente qué documentos pedirá el cliente antes de facturar.'
+          ],
+          href: '01-maestros.html#m1-clientes',
+          hrefLabel: 'Abrir flujo de Maestros →'
+        },
+        'm1-proveedores': {
+          tag: 'Módulo 1 · Implementado',
+          title: '1.2 Proveedores',
+          roles: ['Operaciones', 'Administración'],
+          desc: 'Registro de subarrendadores de vehículos, talleres y proveedores de servicios con sus cuentas bancarias y catálogo de lo que brindan.',
+          rules: [
+            'Centraliza cuentas corrientes, ahorros y cuenta de detracción del Banco de la Nación.',
+            'Vincula qué vehículos y qué servicios ofrece cada proveedor.'
+          ],
+          href: '01-maestros.html#m1-proveedores',
+          hrefLabel: 'Abrir flujo de Maestros →'
+        },
+        'm1-flota': {
+          tag: 'Módulo 1 · Implementado',
+          title: '1.3 Flota y Unidades',
+          roles: ['Operaciones'],
+          desc: 'Control de vehículos propios y de terceros con su placa, estado actual, kilometraje, mantenimiento y vencimiento de documentos.',
+          rules: [
+            'Alertas automáticas de SOAT, Revisión Técnica, Póliza y Homologación.',
+            'Seguimiento de kilometraje actual y alerta de próximo mantenimiento.'
+          ],
+          href: '01-maestros.html#m1-flota',
+          hrefLabel: 'Abrir flujo de Maestros →'
+        },
+        'm1-tarifarios': {
+          tag: 'Módulo 1 · Implementado',
+          title: '1.4 Tarifarios y Servicios',
+          roles: ['Comercial', 'Gerencia'],
+          desc: 'Lista oficial de tarifas por tipo de unidad, ruta o ciudad, modalidad (Regular o Spot) y moneda (Soles o Dólares).',
+          rules: [
+            'Incluye kilometraje libre y precio por kilómetro adicional.',
+            'Alimenta directamente las cotizaciones para cotizar en segundos.'
+          ],
+          href: '01-maestros.html#m1-tarifarios',
+          hrefLabel: 'Abrir flujo de Maestros →'
+        },
+        'base-sistema': {
+          tag: 'Base Lista',
+          title: 'Base del Sistema y Configuración ACTIO',
+          roles: ['Administración', 'Gerencia'],
+          desc: 'Información centralizada en una sola base de datos segura, lista para crecer módulo por módulo.',
+          rules: [
+            'Incluye logo, datos y cuentas bancarias de ACTIO Perú para documentos PDF.',
+            'Guarda historial de cambios y evita pérdidas accidentales de información.',
+            'Diseñado para trabajar desde computadora, tablet o celular.'
+          ],
+          href: '01-maestros.html',
+          hrefLabel: 'Ver flujo completo de M1 →'
+        },
+        'm2-cotizaciones': {
+          tag: 'Módulo 2 · En Validación',
+          title: '2. Gestión de Cotizaciones',
+          roles: ['Comercial', 'Cliente', 'Gerencia'],
+          desc: 'Creación de propuestas económicas para Planes Regulares y Spot con cálculo automático de IGV 18%, control de vigencia y PDF formal para el cliente.',
+          rules: [
+            'Controla el ciclo completo: Borrador, Enviada, Aprobada, Rechazada y Vencida.',
+            'Calcula internamente el margen frente al costo del proveedor (oculto al cliente).',
+            'Al aprobarse se protege contra ediciones; para cambios se puede duplicar.'
+          ],
+          href: '02-cotizaciones.html',
+          hrefLabel: 'Abrir flujo de Cotizaciones →'
+        },
+        'm2-decision': {
+          tag: 'Decisión Comercial',
+          title: '¿Cotización Aprobada?',
+          roles: ['Comercial', 'Cliente'],
+          desc: 'Solo las cotizaciones aprobadas por el cliente pasan a programación de vehículos y futuras valorizaciones.',
+          rules: [
+            'SÍ → Habilita la asignación de unidades en Módulo 3.',
+            'NO / Vencida → Queda registrada con motivo o fecha vencida (se puede reabrir).'
+          ],
+          href: '02-cotizaciones.html#c-decision',
+          hrefLabel: 'Ver detalle en M2 →'
+        },
+        'm2-rechazada': {
+          tag: 'Cierre Comercial',
+          title: 'Rechazada / Vencida',
+          roles: ['Comercial'],
+          desc: 'Mantiene el historial de propuestas no cerradas para análisis comercial y permite reabrirlas si el cliente retoma.',
+          rules: [
+            'Registra el motivo de rechazo o el vencimiento del plazo.',
+            'Se puede volver a Borrador para renegociar tarifas.'
+          ],
+          href: '02-cotizaciones.html#c-rechazada',
+          hrefLabel: 'Ver detalle en M2 →'
+        },
+        'm3-asignacion': {
+          tag: 'Módulo 3 · Por Desarrollar',
+          title: '3.1 Asignación de Flota y Actas',
+          roles: ['Operaciones'],
+          desc: 'Calendario de disponibilidad de vehículos, asignación a clientes y registro de actas de entrega y devolución con fotos.',
+          rules: [
+            'Se validará el formato exacto de actas junto con Operaciones antes de construirlo.',
+            'Evita asignar una misma placa a dos servicios al mismo tiempo.'
+          ]
+        },
+        'm3-retenes': {
+          tag: 'Módulo 3 · Por Desarrollar',
+          title: '3.2 Retenes y Control de Kilometraje',
+          roles: ['Operaciones'],
+          desc: 'Gestión de cambios de unidad (retenes asumidos por ACTIO o cobrables) y registro periódico de odómetros para detectar excesos de KM.',
+          rules: [
+            'Diferencia días efectivos trabajados y kilómetros adicionales a cobrar.',
+            'Flujo ajustable según las reglas de operación de cada cliente.'
+          ]
+        },
+        'm3-incidencias': {
+          tag: 'Módulo 3 · Por Desarrollar',
+          title: '3.3 Incidencias y Talleres',
+          roles: ['Operaciones', 'Administración'],
+          desc: 'Registro de daños o reparaciones en taller con informe, tipo de cambio y porcentaje de recargo automático cuando corresponde cobrar al cliente.',
+          rules: [
+            'Vincula cada incidencia a la placa, al cliente y al periodo a valorizar.'
+          ]
+        },
+        'm4-clientes': {
+          tag: 'Módulo 4 · Por Desarrollar',
+          title: '4.1 Valorizaciones a Clientes',
+          roles: ['Administración', 'Comercial'],
+          desc: 'Consolida automáticamente días de alquiler, excesos de KM, adicionales y reparaciones + IGV 18% en Soles o Dólares.',
+          rules: [
+            'Respeta las tarifas y condiciones pactadas en la cotización aprobada.',
+            'Genera el sustento listo para revisión y aprobación del cliente.'
+          ]
+        },
+        'm4-proveedores': {
+          tag: 'Módulo 4 · Por Desarrollar',
+          title: '4.2 Valorizaciones a Proveedores (Plazo 48 h)',
+          roles: ['Administración', 'Operaciones'],
+          desc: 'Cruza los días efectivamente trabajados por unidades de terceros contra la tarifa pactada, con alerta de cumplimiento en 48 horas.',
+          rules: [
+            'Habilita al proveedor a emitir su factura con el monto exacto conciliado.'
+          ]
+        },
+        'm5-seguimiento': {
+          tag: 'Módulo 5 · Por Desarrollar',
+          title: '5. Seguimiento y Documentos',
+          roles: ['Administración', 'Cliente'],
+          desc: 'Control de fechas de corte, envío al cliente y carpeta ordenada de respaldos (OC, HES, OS, actas y conformidad firmada).',
+          rules: [
+            'Muestra qué documentos faltan antes de poder facturar.'
+          ]
+        },
+        'm5-ajuste': {
+          tag: 'Ciclo de Revisión',
+          title: 'Ajuste y Reenvío',
+          roles: ['Administración', 'Cliente'],
+          desc: 'Si el cliente observa una valorización, se corrige el detalle y se vuelve a enviar manteniendo el historial de versiones.',
+          rules: [
+            'Evita perder el rastro de observaciones enviadas por correo o WhatsApp.'
+          ]
+        },
+        'm5-decision': {
+          tag: 'Validación Final Fase 1',
+          title: '¿Aprobada + OC / HES / Conformidad?',
+          roles: ['Administración', 'Cliente'],
+          desc: 'Verifica que la valorización cuente con el visto bueno del cliente y todos los documentos que exige esa sede.',
+          rules: [
+            'SÍ → Pasa a Lista para Facturar.',
+            'Observada → Entra al ciclo de Ajuste y Reenvío.'
+          ]
+        },
+        'meta-fase1': {
+          tag: 'Meta Fase 1',
+          title: 'Lista para Facturar',
+          roles: ['Administración', 'Gerencia'],
+          desc: 'Expediente completo, conciliado y respaldado, listo para emitir la factura sin demoras ni rechazos.',
+          rules: [
+            'Marca el cierre operativo-administrativo de la Fase 1.'
+          ]
+        },
+        'm6-tablero': {
+          tag: 'Módulo 6 · Por Desarrollar',
+          title: '6. Tablero de Control y Reportes',
+          roles: ['Gerencia', 'Administración'],
+          desc: 'Indicadores ejecutivos separados en Soles y Dólares, alertas de vencimientos y reportes descargables en Excel y PDF.',
+          rules: [
+            'Visión rápida de cotizaciones aprobadas, flota activa y valorizaciones pendientes.'
+          ]
+        },
+        'transversal-seguridad': {
+          tag: 'Puesta en Marcha',
+          title: 'Usuarios, Permisos y Migración de Datos',
+          roles: ['Gerencia', 'Administración'],
+          desc: 'Accesos individuales por persona y área, migración inicial de información desde Excel y publicación del sistema en línea.',
+          rules: [
+            'Cada área ve y edita únicamente lo que le corresponde.',
+            'Se cargará la base inicial de clientes, flota y tarifas para arrancar sin empezar de cero.'
+          ]
+        },
+        'f2-sunat': {
+          tag: 'Fase 2 · Futuro',
+          title: 'Facturación Electrónica SUNAT',
+          roles: ['Administración', 'Gerencia'],
+          desc: 'Emisión directa de facturas electrónicas y notas de crédito desde el expediente aprobado.',
+          rules: ['Previsto para la segunda etapa del proyecto.']
+        },
+        'f2-cobranzas': {
+          tag: 'Fase 2 · Futuro',
+          title: 'Cobranzas, Detracciones y Pagos',
+          roles: ['Administración', 'Gerencia'],
+          desc: 'Seguimiento de pagos de clientes, detracciones (SPOT), factoring y cronograma de pagos a proveedores.',
+          rules: ['Previsto para la segunda etapa del proyecto.']
+        },
+        'f2-conciliacion': {
+          tag: 'Fase 2+ · Futuro',
+          title: 'Conciliación Bancaria y GPS',
+          roles: ['Gerencia', 'Operaciones'],
+          desc: 'Cruce de movimientos bancarios, rentabilidad real por placa e integración con rastreo GPS.',
+          rules: ['Previsto para evolución futura del sistema.']
+        }
+      }
+    });
+  </script>
+</body>
+</html>

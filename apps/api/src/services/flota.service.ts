@@ -1,17 +1,26 @@
-import type {
-  CategoriaServicio,
-  Combustible,
-  EstadoUnidad,
-  ServicioDto,
-  TipoDocumentoUnidad,
-  UnidadDetalleDto,
-  UnidadDisponibilidadDto,
-  UnidadDocumentoDto,
-  UnidadDto,
-  UnidadMedida,
-  VinculoUnidad,
+import {
+  DOCUMENTO_ADJUNTO_MAX_BYTES,
+  DOCUMENTO_ADJUNTO_MIME_TYPES,
+  FOTO_UNIDAD_MAX_BYTES,
+  FOTO_UNIDAD_MIME_TYPES,
+  MAX_FOTOS_POR_UNIDAD,
+  type CategoriaFotoUnidad,
+  type CategoriaServicio,
+  type Combustible,
+  type EstadoUnidad,
+  type ServicioDto,
+  type TipoDocumentoUnidad,
+  type UnidadDetalleDto,
+  type UnidadDisponibilidadDto,
+  type UnidadDocumentoDto,
+  type UnidadDto,
+  type UnidadFotoDto,
+  type UnidadMedida,
+  type VinculoUnidad,
 } from '@actio/shared';
 import type { Prisma } from '@prisma/client';
+import type { CreateUnidadFotoMetaParsed, UpdateUnidadFotoParsed } from '../domain/archivos.js';
+import { buildArchivoUrl } from '../domain/archivos.js';
 import {
   calcularMantenimientoPreventivo,
   calcularVigenciaDocumento,
@@ -24,6 +33,13 @@ import {
 } from '../domain/flota.js';
 import { AppError } from '../lib/errors.js';
 import { buildSoftDeleteData, escapeLikeQuery, prisma, rawPrisma } from '../lib/prisma.js';
+import type { StorageAdapter } from '../lib/storage.js';
+import {
+  ARCHIVO_SUMMARY_SELECT,
+  archivosService,
+  serializeArchivo,
+  type ArchivoSummaryRow,
+} from './archivos.service.js';
 
 export function mapServicio(s: {
   idServicio: string;
@@ -70,6 +86,8 @@ export function mapServicio(s: {
 function mapDocumento(d: {
   idDocumentoUnidad: string;
   idUnidad: string;
+  idArchivo: string | null;
+  archivo: ArchivoSummaryRow | null;
   tipoDocumento: TipoDocumentoUnidad;
   numeroDocumento: string | null;
   entidadEmisora: string | null;
@@ -84,6 +102,8 @@ function mapDocumento(d: {
   return {
     idDocumentoUnidad: d.idDocumentoUnidad,
     idUnidad: d.idUnidad,
+    idArchivo: d.archivo ? d.idArchivo : null,
+    archivo: d.archivo ? serializeArchivo(d.archivo) : null,
     tipoDocumento: d.tipoDocumento,
     numeroDocumento: d.numeroDocumento,
     entidadEmisora: d.entidadEmisora,
@@ -97,6 +117,42 @@ function mapDocumento(d: {
     actualizadoEn: d.actualizadoEn.toISOString(),
   };
 }
+
+function mapFoto(f: {
+  idFotoUnidad: string;
+  idUnidad: string;
+  idArchivo: string;
+  categoria: CategoriaFotoUnidad;
+  descripcion: string | null;
+  fechaToma: Date | null;
+  orden: number;
+  esPortada: boolean;
+  archivo: ArchivoSummaryRow;
+  creadoEn: Date;
+  actualizadoEn: Date;
+}): UnidadFotoDto {
+  return {
+    idFotoUnidad: f.idFotoUnidad,
+    idUnidad: f.idUnidad,
+    idArchivo: f.idArchivo,
+    categoria: f.categoria,
+    descripcion: f.descripcion,
+    fechaToma: formatDateOnlyIso(f.fechaToma),
+    orden: f.orden,
+    esPortada: f.esPortada,
+    archivo: serializeArchivo(f.archivo),
+    creadoEn: f.creadoEn.toISOString(),
+    actualizadoEn: f.actualizadoEn.toISOString(),
+  };
+}
+
+type UnidadFotoResumenRow = {
+  esPortada: boolean;
+  archivo: {
+    idArchivo: string;
+    sha256: string;
+  };
+};
 
 function mapUnidad(u: {
   idUnidad: string;
@@ -122,6 +178,7 @@ function mapUnidad(u: {
     activo: boolean;
   } | null;
   documentos: Array<{ fechaVencimiento: Date | null; activo: boolean }>;
+  fotos: UnidadFotoResumenRow[];
 }): UnidadDto {
   const mant = calcularMantenimientoPreventivo(u.kilometraje, u.intervaloMantKm);
 
@@ -136,6 +193,11 @@ function mapUnidad(u: {
       documentosVencidos += 1;
     }
   }
+
+  const portada = u.fotos.find((f) => f.esPortada) ?? u.fotos[0] ?? null;
+  const fotoPortadaUrl = portada
+    ? buildArchivoUrl(portada.archivo.idArchivo, portada.archivo.sha256)
+    : null;
 
   return {
     idUnidad: u.idUnidad,
@@ -156,6 +218,8 @@ function mapUnidad(u: {
     alertaMantenimiento: mant.alertaMantenimiento,
     estado: u.estado,
     fotosUrls: u.fotosUrls,
+    totalFotos: u.fotos.length,
+    fotoPortadaUrl,
     activo: u.activo,
     totalDocumentos: u.documentos.length,
     documentosPorVencer,
@@ -188,6 +252,12 @@ async function ensureUnidadExists(idUnidad: string): Promise<void> {
     throw new AppError(404, 'UNIDAD_NOT_FOUND', 'La unidad solicitada no existe.');
   }
 }
+
+const FOTO_ORDER_BY: Prisma.UnidadFotoOrderByWithRelationInput[] = [
+  { esPortada: 'desc' },
+  { orden: 'asc' },
+  { creadoEn: 'desc' },
+];
 
 export const flotaService = {
   async checkPlacaDisponibilidad(params: {
@@ -263,6 +333,19 @@ export const flotaService = {
             activo: true,
           },
         },
+        fotos: {
+          where: { eliminadoEn: null, archivo: { eliminadoEn: null } },
+          orderBy: FOTO_ORDER_BY,
+          select: {
+            esPortada: true,
+            archivo: {
+              select: {
+                idArchivo: true,
+                sha256: true,
+              },
+            },
+          },
+        },
       },
       orderBy: [{ activo: 'desc' }, { placa: 'asc' }],
       take: filters.limit ?? 50,
@@ -286,11 +369,25 @@ export const flotaService = {
         },
         documentos: {
           where: { eliminadoEn: null },
+          include: {
+            archivo: {
+              select: ARCHIVO_SUMMARY_SELECT,
+            },
+          },
           orderBy: [
             { activo: 'desc' },
             { fechaVencimiento: 'asc' },
             { tipoDocumento: 'asc' },
           ],
+        },
+        fotos: {
+          where: { eliminadoEn: null, archivo: { eliminadoEn: null } },
+          include: {
+            archivo: {
+              select: ARCHIVO_SUMMARY_SELECT,
+            },
+          },
+          orderBy: FOTO_ORDER_BY,
         },
       },
     });
@@ -300,10 +397,12 @@ export const flotaService = {
     }
 
     const documentos = unidad.documentos.map(mapDocumento);
+    const fotos = unidad.fotos.map(mapFoto);
 
     return {
       ...mapUnidad(unidad),
       documentos,
+      fotos,
     };
   },
 
@@ -354,7 +453,7 @@ export const flotaService = {
       },
     });
 
-    return mapUnidad({ ...created, documentos: [] });
+    return mapUnidad({ ...created, documentos: [], fotos: [] });
   },
 
   async updateUnidad(
@@ -424,6 +523,19 @@ export const flotaService = {
             activo: true,
           },
         },
+        fotos: {
+          where: { eliminadoEn: null, archivo: { eliminadoEn: null } },
+          orderBy: FOTO_ORDER_BY,
+          select: {
+            esPortada: true,
+            archivo: {
+              select: {
+                idArchivo: true,
+                sha256: true,
+              },
+            },
+          },
+        },
       },
     });
 
@@ -463,6 +575,29 @@ export const flotaService = {
         );
       }
 
+      const activeFotos = await tx.unidadFoto.findMany({
+        where: { idUnidad, eliminadoEn: null },
+        select: { idArchivo: true },
+      });
+
+      if (activeFotos.length > 0) {
+        const softDeleteMeta = buildSoftDeleteData(actorId, false);
+        await tx.unidadFoto.updateMany({
+          where: { idUnidad, eliminadoEn: null },
+          data: {
+            ...softDeleteMeta,
+            esPortada: false,
+          },
+        });
+        await tx.archivo.updateMany({
+          where: {
+            idArchivo: { in: activeFotos.map((f) => f.idArchivo) },
+            eliminadoEn: null,
+          },
+          data: softDeleteMeta,
+        });
+      }
+
       await tx.unidad.update({
         where: { idUnidad },
         data: buildSoftDeleteData(actorId, true),
@@ -470,11 +605,252 @@ export const flotaService = {
     });
   },
 
+  // ============================================================================
+  // Registro fotográfico de la Unidad
+  // ============================================================================
+
+  async listFotosUnidad(idUnidad: string): Promise<UnidadFotoDto[]> {
+    await ensureUnidadExists(idUnidad);
+
+    const rows = await prisma.unidadFoto.findMany({
+      where: { idUnidad, archivo: { eliminadoEn: null } },
+      include: {
+        archivo: {
+          select: ARCHIVO_SUMMARY_SELECT,
+        },
+      },
+      orderBy: FOTO_ORDER_BY,
+    });
+
+    return rows.map(mapFoto);
+  },
+
+  async uploadFotoUnidad(
+    idUnidad: string,
+    file: { bytes: Buffer; fileName: string },
+    meta: CreateUnidadFotoMetaParsed,
+    actorId: string | null,
+    storage: StorageAdapter,
+  ): Promise<UnidadFotoDto> {
+    await ensureUnidadExists(idUnidad);
+
+    const stored = await archivosService.writeToStorage({
+      bytes: file.bytes,
+      fileName: file.fileName,
+      namespace: `unidades/${idUnidad}/fotos`,
+      allowedMimeTypes: FOTO_UNIDAD_MIME_TYPES,
+      maxBytes: FOTO_UNIDAD_MAX_BYTES,
+      label: 'fotografía de la unidad',
+      actorId,
+      storage,
+    });
+
+    try {
+      const created = await rawPrisma.$transaction(async (tx) => {
+        const locked = await tx.$queryRaw<Array<{ id_unidad: string }>>`
+          SELECT id_unidad
+          FROM public.unidades
+          WHERE id_unidad = ${idUnidad}::uuid AND eliminado_en IS NULL
+          FOR UPDATE
+        `;
+        if (locked.length === 0) {
+          throw new AppError(404, 'UNIDAD_NOT_FOUND', 'La unidad solicitada no existe.');
+        }
+
+        const activeCount = await tx.unidadFoto.count({
+          where: { idUnidad, eliminadoEn: null },
+        });
+        if (activeCount >= MAX_FOTOS_POR_UNIDAD) {
+          throw new AppError(
+            409,
+            'MAX_FOTOS_EXCEEDED',
+            `La unidad ya alcanzó el límite máximo de ${MAX_FOTOS_POR_UNIDAD} fotografías activas.`,
+          );
+        }
+
+        const shouldBePortada = meta.esPortada || activeCount === 0;
+        if (shouldBePortada) {
+          await tx.unidadFoto.updateMany({
+            where: { idUnidad, esPortada: true, eliminadoEn: null },
+            data: {
+              esPortada: false,
+              idActualizadoPor: actorId,
+            },
+          });
+        }
+
+        const maxOrdenAgg = await tx.unidadFoto.aggregate({
+          where: { idUnidad, eliminadoEn: null },
+          _max: { orden: true },
+        });
+        const nextOrden = (maxOrdenAgg._max.orden ?? -1) + 1;
+
+        const archivo = await tx.archivo.create({
+          data: {
+            storageDriver: storage.driver,
+            storageKey: stored.storageKey,
+            nombreOriginal: stored.nombreOriginal,
+            mimeType: stored.mimeType,
+            tamanoBytes: stored.tamanoBytes,
+            sha256: stored.sha256,
+            idCreadoPor: actorId,
+            idActualizadoPor: actorId,
+          },
+          select: ARCHIVO_SUMMARY_SELECT,
+        });
+
+        const foto = await tx.unidadFoto.create({
+          data: {
+            idUnidad,
+            idArchivo: archivo.idArchivo,
+            categoria: meta.categoria,
+            descripcion: meta.descripcion ?? null,
+            fechaToma: meta.fechaToma ? parseIsoDateUtc(meta.fechaToma) : null,
+            orden: nextOrden,
+            esPortada: shouldBePortada,
+            idCreadoPor: actorId,
+            idActualizadoPor: actorId,
+          },
+          include: {
+            archivo: {
+              select: ARCHIVO_SUMMARY_SELECT,
+            },
+          },
+        });
+
+        return foto;
+      });
+
+      return mapFoto(created);
+    } catch (error) {
+      await storage.deleteObject(stored.storageKey).catch(() => undefined);
+      throw error;
+    }
+  },
+
+  async updateFotoUnidad(
+    idFotoUnidad: string,
+    input: UpdateUnidadFotoParsed,
+    actorId: string | null,
+  ): Promise<UnidadFotoDto> {
+    const existing = await prisma.unidadFoto.findFirst({
+      where: { idFotoUnidad },
+      select: { idFotoUnidad: true, idUnidad: true, esPortada: true },
+    });
+    if (!existing) {
+      throw new AppError(404, 'FOTO_UNIDAD_NOT_FOUND', 'La fotografía solicitada no existe.');
+    }
+
+    const updated = await rawPrisma.$transaction(async (tx) => {
+      if (input.esPortada === true) {
+        await tx.$queryRaw`
+          SELECT id_unidad
+          FROM public.unidades
+          WHERE id_unidad = ${existing.idUnidad}::uuid AND eliminado_en IS NULL
+          FOR UPDATE
+        `;
+        await tx.unidadFoto.updateMany({
+          where: {
+            idUnidad: existing.idUnidad,
+            esPortada: true,
+            eliminadoEn: null,
+            NOT: { idFotoUnidad },
+          },
+          data: {
+            esPortada: false,
+            idActualizadoPor: actorId,
+          },
+        });
+      }
+
+      return tx.unidadFoto.update({
+        where: { idFotoUnidad, eliminadoEn: null },
+        data: {
+          ...(input.categoria !== undefined ? { categoria: input.categoria } : {}),
+          ...(input.descripcion !== undefined ? { descripcion: input.descripcion } : {}),
+          ...(input.fechaToma !== undefined
+            ? { fechaToma: input.fechaToma ? parseIsoDateUtc(input.fechaToma) : null }
+            : {}),
+          ...(input.orden !== undefined ? { orden: input.orden } : {}),
+          ...(input.esPortada !== undefined ? { esPortada: input.esPortada } : {}),
+          idActualizadoPor: actorId,
+        },
+        include: {
+          archivo: {
+            select: ARCHIVO_SUMMARY_SELECT,
+          },
+        },
+      });
+    });
+
+    return mapFoto(updated);
+  },
+
+  async deleteFotoUnidad(idFotoUnidad: string, actorId: string | null): Promise<void> {
+    await rawPrisma.$transaction(async (tx) => {
+      const existing = await tx.unidadFoto.findFirst({
+        where: { idFotoUnidad, eliminadoEn: null },
+        select: { idFotoUnidad: true, idUnidad: true, idArchivo: true, esPortada: true },
+      });
+      if (!existing) {
+        throw new AppError(404, 'FOTO_UNIDAD_NOT_FOUND', 'La fotografía solicitada no existe.');
+      }
+
+      await tx.$queryRaw`
+        SELECT id_unidad
+        FROM public.unidades
+        WHERE id_unidad = ${existing.idUnidad}::uuid AND eliminado_en IS NULL
+        FOR UPDATE
+      `;
+
+      const softDeleteMeta = buildSoftDeleteData(actorId, false);
+      await tx.unidadFoto.update({
+        where: { idFotoUnidad },
+        data: {
+          ...softDeleteMeta,
+          esPortada: false,
+        },
+      });
+
+      await tx.archivo.updateMany({
+        where: { idArchivo: existing.idArchivo, eliminadoEn: null },
+        data: softDeleteMeta,
+      });
+
+      // Si se eliminó la foto de portada, promover automáticamente la siguiente foto activa
+      if (existing.esPortada) {
+        const nextFoto = await tx.unidadFoto.findFirst({
+          where: { idUnidad: existing.idUnidad, eliminadoEn: null },
+          orderBy: [{ orden: 'asc' }, { creadoEn: 'desc' }],
+          select: { idFotoUnidad: true },
+        });
+        if (nextFoto) {
+          await tx.unidadFoto.update({
+            where: { idFotoUnidad: nextFoto.idFotoUnidad },
+            data: {
+              esPortada: true,
+              idActualizadoPor: actorId,
+            },
+          });
+        }
+      }
+    });
+  },
+
+  // ============================================================================
+  // Documentos vehiculares y adjunto PDF/imagen
+  // ============================================================================
+
   async listDocumentosUnidad(idUnidad: string): Promise<UnidadDocumentoDto[]> {
     await ensureUnidadExists(idUnidad);
 
     const rows = await prisma.unidadDocumento.findMany({
       where: { idUnidad },
+      include: {
+        archivo: {
+          select: ARCHIVO_SUMMARY_SELECT,
+        },
+      },
       orderBy: [{ activo: 'desc' }, { fechaVencimiento: 'asc' }, { tipoDocumento: 'asc' }],
     });
 
@@ -500,6 +876,11 @@ export const flotaService = {
         activo: input.activo,
         idCreadoPor: actorId,
         idActualizadoPor: actorId,
+      },
+      include: {
+        archivo: {
+          select: ARCHIVO_SUMMARY_SELECT,
+        },
       },
     });
 
@@ -566,23 +947,155 @@ export const flotaService = {
         ...(input.activo !== undefined ? { activo: input.activo } : {}),
         idActualizadoPor: actorId,
       },
+      include: {
+        archivo: {
+          select: ARCHIVO_SUMMARY_SELECT,
+        },
+      },
+    });
+
+    return mapDocumento(updated);
+  },
+
+  async uploadArchivoDocumentoUnidad(
+    idDocumentoUnidad: string,
+    file: { bytes: Buffer; fileName: string },
+    actorId: string | null,
+    storage: StorageAdapter,
+  ): Promise<UnidadDocumentoDto> {
+    const existing = await prisma.unidadDocumento.findFirst({
+      where: { idDocumentoUnidad },
+      select: { idDocumentoUnidad: true, idUnidad: true, idArchivo: true },
+    });
+    if (!existing) {
+      throw new AppError(404, 'DOCUMENTO_UNIDAD_NOT_FOUND', 'El documento vehicular no existe.');
+    }
+
+    const stored = await archivosService.writeToStorage({
+      bytes: file.bytes,
+      fileName: file.fileName,
+      namespace: `unidades/${existing.idUnidad}/documentos`,
+      allowedMimeTypes: DOCUMENTO_ADJUNTO_MIME_TYPES,
+      maxBytes: DOCUMENTO_ADJUNTO_MAX_BYTES,
+      label: 'documento vehicular',
+      actorId,
+      storage,
+    });
+
+    try {
+      const updated = await rawPrisma.$transaction(async (tx) => {
+        const currentDoc = await tx.unidadDocumento.findFirst({
+          where: { idDocumentoUnidad, eliminadoEn: null },
+          select: { idDocumentoUnidad: true, idArchivo: true },
+        });
+        if (!currentDoc) {
+          throw new AppError(404, 'DOCUMENTO_UNIDAD_NOT_FOUND', 'El documento vehicular no existe.');
+        }
+
+        const archivo = await tx.archivo.create({
+          data: {
+            storageDriver: storage.driver,
+            storageKey: stored.storageKey,
+            nombreOriginal: stored.nombreOriginal,
+            mimeType: stored.mimeType,
+            tamanoBytes: stored.tamanoBytes,
+            sha256: stored.sha256,
+            idCreadoPor: actorId,
+            idActualizadoPor: actorId,
+          },
+          select: ARCHIVO_SUMMARY_SELECT,
+        });
+
+        const doc = await tx.unidadDocumento.update({
+          where: { idDocumentoUnidad },
+          data: {
+            idArchivo: archivo.idArchivo,
+            idActualizadoPor: actorId,
+          },
+          include: {
+            archivo: {
+              select: ARCHIVO_SUMMARY_SELECT,
+            },
+          },
+        });
+
+        if (currentDoc.idArchivo) {
+          await tx.archivo.updateMany({
+            where: { idArchivo: currentDoc.idArchivo, eliminadoEn: null },
+            data: buildSoftDeleteData(actorId, false),
+          });
+        }
+
+        return doc;
+      });
+
+      return mapDocumento(updated);
+    } catch (error) {
+      await storage.deleteObject(stored.storageKey).catch(() => undefined);
+      throw error;
+    }
+  },
+
+  async deleteArchivoDocumentoUnidad(
+    idDocumentoUnidad: string,
+    actorId: string | null,
+  ): Promise<UnidadDocumentoDto> {
+    const updated = await rawPrisma.$transaction(async (tx) => {
+      const existing = await tx.unidadDocumento.findFirst({
+        where: { idDocumentoUnidad, eliminadoEn: null },
+        select: { idDocumentoUnidad: true, idArchivo: true },
+      });
+      if (!existing) {
+        throw new AppError(404, 'DOCUMENTO_UNIDAD_NOT_FOUND', 'El documento vehicular no existe.');
+      }
+
+      const doc = await tx.unidadDocumento.update({
+        where: { idDocumentoUnidad },
+        data: {
+          idArchivo: null,
+          idActualizadoPor: actorId,
+        },
+        include: {
+          archivo: {
+            select: ARCHIVO_SUMMARY_SELECT,
+          },
+        },
+      });
+
+      if (existing.idArchivo) {
+        await tx.archivo.updateMany({
+          where: { idArchivo: existing.idArchivo, eliminadoEn: null },
+          data: buildSoftDeleteData(actorId, false),
+        });
+      }
+
+      return doc;
     });
 
     return mapDocumento(updated);
   },
 
   async deleteDocumentoUnidad(idDocumentoUnidad: string, actorId: string | null): Promise<void> {
-    const existing = await prisma.unidadDocumento.findFirst({
-      where: { idDocumentoUnidad },
-      select: { idDocumentoUnidad: true },
-    });
-    if (!existing) {
-      throw new AppError(404, 'DOCUMENTO_UNIDAD_NOT_FOUND', 'El documento vehicular no existe.');
-    }
+    await rawPrisma.$transaction(async (tx) => {
+      const existing = await tx.unidadDocumento.findFirst({
+        where: { idDocumentoUnidad, eliminadoEn: null },
+        select: { idDocumentoUnidad: true, idArchivo: true },
+      });
+      if (!existing) {
+        throw new AppError(404, 'DOCUMENTO_UNIDAD_NOT_FOUND', 'El documento vehicular no existe.');
+      }
 
-    await prisma.unidadDocumento.update({
-      where: { idDocumentoUnidad, eliminadoEn: null },
-      data: buildSoftDeleteData(actorId, true),
+      await tx.unidadDocumento.update({
+        where: { idDocumentoUnidad },
+        data: buildSoftDeleteData(actorId, true),
+      });
+
+      if (existing.idArchivo) {
+        await tx.archivo.updateMany({
+          where: { idArchivo: existing.idArchivo, eliminadoEn: null },
+          data: buildSoftDeleteData(actorId, false),
+        });
+      }
     });
   },
 
