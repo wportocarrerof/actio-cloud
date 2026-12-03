@@ -1,27 +1,68 @@
 import {
+  CATEGORIA_FOTO_UNIDAD_LABELS,
+  CATEGORIAS_FOTO_UNIDAD,
   COMBUSTIBLE_LABELS,
   COMBUSTIBLES,
   ESTADO_UNIDAD_LABELS,
   ESTADOS_UNIDAD,
+  FOTO_UNIDAD_MAX_BYTES,
+  FOTO_UNIDAD_MIME_TYPES,
+  MAX_FOTOS_POR_UNIDAD,
   TIPOS_UNIDAD_SUGERIDOS,
+  type CategoriaFotoUnidad,
   type Combustible,
   type CreateUnidadInput,
   type EstadoUnidad,
   type ProveedorDto,
   type UnidadDto,
+  type UnidadFotoDto,
   type UpdateUnidadInput,
 } from '@actio/shared';
-import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
+import { useEffect, useId, useRef, useState, type ChangeEvent, type FormEvent } from 'react';
 import { ModalDialog } from '../../components/ModalDialog';
 import { ApiClientError, api } from '../../lib/api';
 import { useFormValidationAria } from '../../lib/useFormValidationAria';
+import type { FotoUploadDraftItem } from './UnidadFotoUploadDialog';
+
+export interface UnidadFormFotosChanges {
+  newPhotos: FotoUploadDraftItem[];
+  deletePhotoIds: string[];
+  setPortadaExistingId: string | null;
+}
 
 interface UnidadFormDialogProps {
   open: boolean;
   unidad: UnidadDto | null;
   proveedores: ProveedorDto[];
   onClose: () => void;
-  onSubmit: (data: CreateUnidadInput | UpdateUnidadInput) => Promise<void>;
+  onSubmit: (
+    data: CreateUnidadInput | UpdateUnidadInput,
+    fotosChanges: UnidadFormFotosChanges,
+  ) => Promise<void>;
+}
+
+interface QueuedFormFoto {
+  id: string;
+  file: File;
+  previewUrl: string;
+  categoria: CategoriaFotoUnidad;
+  descripcion: string;
+}
+
+const ALLOWED_FOTO_MIMES = new Set<string>(FOTO_UNIDAD_MIME_TYPES);
+
+function todayIso(): string {
+  const now = new Date();
+  const y = now.getFullYear();
+  const m = String(now.getMonth() + 1).padStart(2, '0');
+  const d = String(now.getDate()).padStart(2, '0');
+  return `${y}-${m}-${d}`;
+}
+
+function formatFileSize(bytes: number): string {
+  if (bytes < 1024) return `${bytes} B`;
+  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
+  return `${(bytes / (1024 * 1024)).toFixed(2)} MB`;
 }
 
 type AvailabilityStatus = 'idle' | 'checking' | 'available' | 'taken';
@@ -42,6 +83,7 @@ export function UnidadFormDialog({
   const formRef = useRef<HTMLFormElement>(null);
   const firstInputRef = useRef<HTMLInputElement>(null);
   const placaInputRef = useRef<HTMLInputElement>(null);
+  const fotoInputRef = useRef<HTMLInputElement>(null);
   const idPrefix = useId();
   const tiposDatalistId = `${idPrefix}-tipos-unidad`;
 
@@ -59,6 +101,13 @@ export function UnidadFormDialog({
   const [estado, setEstado] = useState<EstadoUnidad>('DISPONIBLE');
   const [activo, setActivo] = useState(true);
 
+  const [existingFotos, setExistingFotos] = useState<UnidadFotoDto[]>([]);
+  const [loadingExistingFotos, setLoadingExistingFotos] = useState(false);
+  const [deletedFotoIds, setDeletedFotoIds] = useState<string[]>([]);
+  const [queuedFotos, setQueuedFotos] = useState<QueuedFormFoto[]>([]);
+  const [selectedPortadaKey, setSelectedPortadaKey] = useState<string | null>(null);
+  const [fotoError, setFotoError] = useState<string | null>(null);
+
   const [placaStatus, setPlacaStatus] = useState<AvailabilityStatus>('idle');
   const [busy, setBusy] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
@@ -66,9 +115,27 @@ export function UnidadFormDialog({
   useFormValidationAria(formRef, open);
 
   useEffect(() => {
-    if (!open) return;
+    if (!open) {
+      setQueuedFotos((prev) => {
+        for (const item of prev) URL.revokeObjectURL(item.previewUrl);
+        return [];
+      });
+      setExistingFotos([]);
+      setDeletedFotoIds([]);
+      setSelectedPortadaKey(null);
+      setFotoError(null);
+      if (fotoInputRef.current) fotoInputRef.current.value = '';
+      return;
+    }
+
     setErrorMessage(null);
+    setFotoError(null);
     setPlacaStatus('idle');
+    setDeletedFotoIds([]);
+    setQueuedFotos((prev) => {
+      for (const item of prev) URL.revokeObjectURL(item.previewUrl);
+      return [];
+    });
     placaInputRef.current?.setCustomValidity('');
 
     if (unidad) {
@@ -85,6 +152,25 @@ export function UnidadFormDialog({
       setIntervaloMantKm(String(unidad.intervaloMantKm));
       setEstado(unidad.estado);
       setActivo(unidad.activo);
+
+      const controller = new AbortController();
+      setLoadingExistingFotos(true);
+      api
+        .listUnidadFotos(unidad.idUnidad, controller.signal)
+        .then((fotos) => {
+          setExistingFotos(fotos);
+          const portada = fotos.find((f) => f.esPortada);
+          setSelectedPortadaKey(portada ? `existing:${portada.idFotoUnidad}` : null);
+        })
+        .catch((err: unknown) => {
+          if (err instanceof DOMException && err.name === 'AbortError') return;
+        })
+        .finally(() => {
+          if (!controller.signal.aborted) setLoadingExistingFotos(false);
+        });
+
+      requestAnimationFrame(() => firstInputRef.current?.focus());
+      return () => controller.abort();
     } else {
       setPlaca('');
       setEsPropia(true);
@@ -99,8 +185,10 @@ export function UnidadFormDialog({
       setIntervaloMantKm('5000');
       setEstado('DISPONIBLE');
       setActivo(true);
+      setExistingFotos([]);
+      setSelectedPortadaKey(null);
+      requestAnimationFrame(() => firstInputRef.current?.focus());
     }
-    requestAnimationFrame(() => firstInputRef.current?.focus());
   }, [open, unidad]);
 
   useEffect(() => {
@@ -151,6 +239,109 @@ export function UnidadFormDialog({
     };
   }, [open, placa, unidad]);
 
+  const activeExistingFotos = existingFotos.filter(
+    (f) => !deletedFotoIds.includes(f.idFotoUnidad),
+  );
+  const totalSelectedFotos = activeExistingFotos.length + queuedFotos.length;
+  const remainingFotoSlots = Math.max(0, MAX_FOTOS_POR_UNIDAD - totalSelectedFotos);
+
+  const handleFotosPicked = (event: ChangeEvent<HTMLInputElement>) => {
+    const picked = Array.from(event.target.files ?? []);
+    if (picked.length === 0) return;
+
+    const errors: string[] = [];
+    const accepted: QueuedFormFoto[] = [];
+
+    if (picked.length > remainingFotoSlots) {
+      errors.push(
+        remainingFotoSlots === 0
+          ? `Esta unidad ya alcanzó el límite de ${MAX_FOTOS_POR_UNIDAD} fotografías.`
+          : `Solo se pueden agregar ${remainingFotoSlots} foto(s) más (máximo ${MAX_FOTOS_POR_UNIDAD}).`,
+      );
+    }
+
+    for (const file of picked.slice(0, remainingFotoSlots)) {
+      if (!ALLOWED_FOTO_MIMES.has(file.type)) {
+        errors.push(`"${file.name}": formato no admitido (solo JPG, PNG o WebP).`);
+        continue;
+      }
+      if (file.size === 0 || file.size > FOTO_UNIDAD_MAX_BYTES) {
+        errors.push(`"${file.name}": supera el límite de 8 MB o está vacío.`);
+        continue;
+      }
+      const id = `${file.name}-${file.size}-${file.lastModified}-${Math.random().toString(36).slice(2, 7)}`;
+      accepted.push({
+        id,
+        file,
+        previewUrl: URL.createObjectURL(file),
+        categoria: activeExistingFotos.length === 0 && queuedFotos.length === 0 && accepted.length === 0 ? 'FRONTAL' : 'OTRO',
+        descripcion: '',
+      });
+    }
+
+    if (accepted.length > 0) {
+      setQueuedFotos((prev) => {
+        const next = [...prev, ...accepted];
+        if (!selectedPortadaKey && activeExistingFotos.length === 0 && next[0]) {
+          setSelectedPortadaKey(`new:${next[0].id}`);
+        }
+        return next;
+      });
+    }
+
+    setFotoError(errors.length > 0 ? errors.join(' ') : null);
+    event.target.value = '';
+  };
+
+  const handleRemoveQueuedFoto = (id: string) => {
+    setQueuedFotos((prev) => {
+      const target = prev.find((f) => f.id === id);
+      if (target) URL.revokeObjectURL(target.previewUrl);
+      const next = prev.filter((f) => f.id !== id);
+      if (selectedPortadaKey === `new:${id}`) {
+        const fallbackExisting = activeExistingFotos[0];
+        const fallbackNew = next[0];
+        setSelectedPortadaKey(
+          fallbackExisting
+            ? `existing:${fallbackExisting.idFotoUnidad}`
+            : fallbackNew
+              ? `new:${fallbackNew.id}`
+              : null,
+        );
+      }
+      return next;
+    });
+  };
+
+  const handleToggleDeleteExisting = (idFotoUnidad: string) => {
+    setDeletedFotoIds((prev) => {
+      const isMarked = prev.includes(idFotoUnidad);
+      if (isMarked) {
+        return prev.filter((id) => id !== idFotoUnidad);
+      }
+      const next = [...prev, idFotoUnidad];
+      if (selectedPortadaKey === `existing:${idFotoUnidad}`) {
+        const remainingExisting = existingFotos.find((f) => !next.includes(f.idFotoUnidad));
+        const fallbackNew = queuedFotos[0];
+        setSelectedPortadaKey(
+          remainingExisting
+            ? `existing:${remainingExisting.idFotoUnidad}`
+            : fallbackNew
+              ? `new:${fallbackNew.id}`
+              : null,
+        );
+      }
+      return next;
+    });
+  };
+
+  const updateQueuedFoto = (
+    id: string,
+    patch: Partial<Pick<QueuedFormFoto, 'categoria' | 'descripcion'>>,
+  ) => {
+    setQueuedFotos((prev) => prev.map((item) => (item.id === id ? { ...item, ...patch } : item)));
+  };
+
   const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     const form = formRef.current;
@@ -177,23 +368,51 @@ export function UnidadFormDialog({
 
     if (!form.reportValidity()) return;
 
+    const currentPortadaExisting = existingFotos.find((f) => f.esPortada)?.idFotoUnidad ?? null;
+    const requestedPortadaExisting =
+      selectedPortadaKey && selectedPortadaKey.startsWith('existing:')
+        ? selectedPortadaKey.slice('existing:'.length)
+        : null;
+    const setPortadaExistingId =
+      requestedPortadaExisting &&
+      requestedPortadaExisting !== currentPortadaExisting &&
+      !deletedFotoIds.includes(requestedPortadaExisting)
+        ? requestedPortadaExisting
+        : null;
+
+    const today = todayIso();
+    const newPhotos: FotoUploadDraftItem[] = queuedFotos.map((item) => ({
+      file: item.file,
+      categoria: item.categoria,
+      descripcion: item.descripcion.trim(),
+      fechaToma: today,
+      esPortada: selectedPortadaKey === `new:${item.id}`,
+    }));
+
     setBusy(true);
     setErrorMessage(null);
     try {
-      await onSubmit({
-        placa: normalizedPlaca,
-        idProveedor: esPropia ? null : idProveedor || null,
-        marca: marca.trim(),
-        modelo: modelo.trim(),
-        tipoUnidad: tipoUnidad.trim(),
-        anio: anio.trim() ? Number(anio.trim()) : null,
-        combustible,
-        color: color.trim() || null,
-        kilometraje: Number(kilometraje),
-        intervaloMantKm: Number(intervaloMantKm),
-        estado,
-        activo,
-      });
+      await onSubmit(
+        {
+          placa: normalizedPlaca,
+          idProveedor: esPropia ? null : idProveedor || null,
+          marca: marca.trim(),
+          modelo: modelo.trim(),
+          tipoUnidad: tipoUnidad.trim(),
+          anio: anio.trim() ? Number(anio.trim()) : null,
+          combustible,
+          color: color.trim() || null,
+          kilometraje: Number(kilometraje),
+          intervaloMantKm: Number(intervaloMantKm),
+          estado,
+          activo,
+        },
+        {
+          newPhotos,
+          deletePhotoIds: deletedFotoIds,
+          setPortadaExistingId,
+        },
+      );
       onClose();
     } catch (error) {
       if (error instanceof ApiClientError) {
@@ -542,6 +761,184 @@ export function UnidadFormDialog({
               Ingrese un intervalo entre 500 y 100,000 km.
             </div>
           </div>
+        </div>
+
+        <div className="unidad-form-fotos-section">
+          <div className="unidad-form-fotos-header">
+            <div>
+              <strong>Registro fotográfico</strong>
+              <span className="field-hint">
+                Opcional · JPG, PNG o WebP (máx. 8 MB por foto · {totalSelectedFotos}/
+                {MAX_FOTOS_POR_UNIDAD})
+              </span>
+            </div>
+            <div>
+              <input
+                ref={fotoInputRef}
+                id={`${idPrefix}-fotos`}
+                type="file"
+                accept="image/jpeg,image/png,image/webp"
+                multiple
+                className="visually-hidden"
+                onChange={handleFotosPicked}
+                disabled={busy || remainingFotoSlots === 0}
+              />
+              <label
+                htmlFor={`${idPrefix}-fotos`}
+                className={`btn btn--secondary btn--xs${busy || remainingFotoSlots === 0 ? ' is-disabled' : ''}`}
+              >
+                + Adjuntar fotos
+              </label>
+            </div>
+          </div>
+
+          {fotoError ? (
+            <div className="alert alert--error" role="alert">
+              {fotoError}
+            </div>
+          ) : null}
+
+          {loadingExistingFotos ? (
+            <p className="cell-sub">Cargando fotografías registradas...</p>
+          ) : existingFotos.length > 0 ? (
+            <div className="unidad-form-fotos-existing" aria-label="Fotografías actuales">
+              {existingFotos.map((foto) => {
+                const markedDelete = deletedFotoIds.includes(foto.idFotoUnidad);
+                const isSelectedPortada =
+                  !markedDelete && selectedPortadaKey === `existing:${foto.idFotoUnidad}`;
+                return (
+                  <div
+                    key={foto.idFotoUnidad}
+                    className={`unidad-form-foto-tile${markedDelete ? ' unidad-form-foto-tile--deleted' : ''}`}
+                  >
+                    <img
+                      src={foto.archivo.url}
+                      alt={
+                        foto.descripcion || CATEGORIA_FOTO_UNIDAD_LABELS[foto.categoria]
+                      }
+                      width={112}
+                      height={78}
+                      loading="lazy"
+                      decoding="async"
+                    />
+                    <div className="unidad-form-foto-tile-bar">
+                      <span className="cell-sub">
+                        {CATEGORIA_FOTO_UNIDAD_LABELS[foto.categoria]}
+                      </span>
+                      {isSelectedPortada ? (
+                        <span className="foto-portada-badge">Portada</span>
+                      ) : !markedDelete ? (
+                        <button
+                          type="button"
+                          className="btn btn--ghost btn--xs"
+                          onClick={() =>
+                            setSelectedPortadaKey(`existing:${foto.idFotoUnidad}`)
+                          }
+                          disabled={busy}
+                        >
+                          Portada
+                        </button>
+                      ) : null}
+                      <button
+                        type="button"
+                        className={
+                          markedDelete
+                            ? 'btn btn--secondary btn--xs'
+                            : 'btn btn--danger-text btn--xs'
+                        }
+                        onClick={() => handleToggleDeleteExisting(foto.idFotoUnidad)}
+                        disabled={busy}
+                      >
+                        {markedDelete ? 'Deshacer' : 'Quitar'}
+                      </button>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          ) : null}
+
+          {queuedFotos.length > 0 ? (
+            <div className="foto-upload-list" aria-label="Nuevas fotografías por subir">
+              {queuedFotos.map((item) => {
+                const isPortada = selectedPortadaKey === `new:${item.id}`;
+                return (
+                  <div key={item.id} className="foto-upload-item">
+                    <img
+                      src={item.previewUrl}
+                      alt={item.file.name}
+                      className="foto-upload-thumb"
+                      width={96}
+                      height={72}
+                    />
+                    <div className="foto-upload-fields">
+                      <div className="foto-upload-meta">
+                        <strong className="foto-upload-name" title={item.file.name}>
+                          {item.file.name}
+                        </strong>
+                        <span className="cell-sub">{formatFileSize(item.file.size)}</span>
+                      </div>
+                      <div className="foto-upload-controls">
+                        <select
+                          aria-label={`Vista de ${item.file.name}`}
+                          value={item.categoria}
+                          onChange={(e) =>
+                            updateQueuedFoto(item.id, {
+                              categoria: e.target.value as CategoriaFotoUnidad,
+                            })
+                          }
+                          disabled={busy}
+                        >
+                          {CATEGORIAS_FOTO_UNIDAD.map((cat) => (
+                            <option key={cat} value={cat}>
+                              {CATEGORIA_FOTO_UNIDAD_LABELS[cat]}
+                            </option>
+                          ))}
+                        </select>
+                        <input
+                          type="text"
+                          aria-label={`Nota de ${item.file.name}`}
+                          value={item.descripcion}
+                          onChange={(e) =>
+                            updateQueuedFoto(item.id, { descripcion: e.target.value })
+                          }
+                          placeholder="Nota opcional (ej. vista frontal)"
+                          maxLength={300}
+                          disabled={busy}
+                        />
+                      </div>
+                      <div className="foto-upload-item-actions">
+                        <label className="checkbox-inline">
+                          <input
+                            type="checkbox"
+                            checked={isPortada}
+                            onChange={(e) =>
+                              setSelectedPortadaKey(e.target.checked ? `new:${item.id}` : null)
+                            }
+                            disabled={busy}
+                          />
+                          <span>Usar como foto de portada</span>
+                        </label>
+                        <button
+                          type="button"
+                          className="btn btn--danger-text btn--xs"
+                          onClick={() => handleRemoveQueuedFoto(item.id)}
+                          disabled={busy}
+                        >
+                          Quitar
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          ) : existingFotos.length === 0 && !loadingExistingFotos ? (
+            <p className="cell-sub">
+              Aún no se han adjuntado fotografías. También podrá gestionarlas desde la ficha de la
+              unidad.
+            </p>
+          ) : null}
         </div>
 
         <label className="checkbox-inline">

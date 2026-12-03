@@ -25,7 +25,7 @@ import {
   UnidadDocumentoFormDialog,
   type DocumentoAttachmentChange,
 } from './UnidadDocumentoFormDialog';
-import { UnidadFormDialog } from './UnidadFormDialog';
+import { UnidadFormDialog, type UnidadFormFotosChanges } from './UnidadFormDialog';
 import { UnidadFotoEditDialog } from './UnidadFotoEditDialog';
 import { UnidadFotoLightboxDialog } from './UnidadFotoLightboxDialog';
 import {
@@ -231,20 +231,49 @@ export function FlotaPage({ onOpenProveedor }: FlotaPageProps) {
     return () => controller.abort();
   }, [activeUnidadId, loadDetalle]);
 
-  const handleSaveUnidad = async (data: CreateUnidadInput | UpdateUnidadInput) => {
+  const handleSaveUnidad = async (
+    data: CreateUnidadInput | UpdateUnidadInput,
+    fotosChanges: UnidadFormFotosChanges,
+  ) => {
+    let targetUnidadId: string;
+    const isEdit = Boolean(editingUnidad);
+
     if (editingUnidad) {
       await api.updateUnidad(editingUnidad.idUnidad, data);
-      if (activeUnidadId === editingUnidad.idUnidad) {
-        listDirtyRef.current = true;
-        await loadDetalle(editingUnidad.idUnidad);
+      targetUnidadId = editingUnidad.idUnidad;
+    } else {
+      const created = await api.createUnidad(data as CreateUnidadInput);
+      targetUnidadId = created.idUnidad;
+    }
+
+    for (const idFoto of fotosChanges.deletePhotoIds) {
+      await api.deleteUnidadFoto(idFoto);
+    }
+
+    for (const item of fotosChanges.newPhotos) {
+      const formData = new FormData();
+      formData.append('categoria', item.categoria);
+      if (item.descripcion) formData.append('descripcion', item.descripcion);
+      if (item.fechaToma) formData.append('fechaToma', item.fechaToma);
+      if (item.esPortada) formData.append('esPortada', 'true');
+      formData.append('file', item.file);
+      await api.uploadUnidadFoto(targetUnidadId, formData);
+    }
+
+    if (fotosChanges.setPortadaExistingId) {
+      await api.updateUnidadFoto(fotosChanges.setPortadaExistingId, { esPortada: true });
+    }
+
+    listDirtyRef.current = true;
+    if (isEdit) {
+      if (activeUnidadId === targetUnidadId) {
+        await loadDetalle(targetUnidadId);
       } else {
         await loadUnidades();
       }
       showToast('Unidad actualizada correctamente.');
     } else {
-      const created = await api.createUnidad(data as CreateUnidadInput);
-      listDirtyRef.current = true;
-      openUnidadDetail(created.idUnidad);
+      openUnidadDetail(targetUnidadId);
       showToast('Unidad registrada correctamente.');
     }
   };

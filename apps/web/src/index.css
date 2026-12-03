@@ -4251,6 +4251,72 @@ button:focus-visible {
   cursor: pointer;
 }
 
+/* Sección de fotografías dentro del modal Nueva / Editar unidad */
+.unidad-form-fotos-section {
+  display: flex;
+  flex-direction: column;
+  gap: 0.65rem;
+  padding: 0.85rem 0.95rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--surface-subtle);
+}
+
+.unidad-form-fotos-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+}
+
+.unidad-form-fotos-header strong {
+  display: block;
+  font-size: 0.9rem;
+  color: var(--text);
+}
+
+.unidad-form-fotos-header label {
+  cursor: pointer;
+}
+
+.unidad-form-fotos-existing {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(145px, 1fr));
+  gap: 0.65rem;
+}
+
+.unidad-form-foto-tile {
+  display: flex;
+  flex-direction: column;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  overflow: hidden;
+  background: var(--surface);
+}
+
+.unidad-form-foto-tile--deleted {
+  opacity: 0.5;
+  border-style: dashed;
+}
+
+.unidad-form-foto-tile img {
+  width: 100%;
+  aspect-ratio: 4 / 3;
+  object-fit: cover;
+  display: block;
+  background: var(--surface-subtle);
+}
+
+.unidad-form-foto-tile-bar {
+  padding: 0.4rem 0.5rem;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.25rem;
+  flex-wrap: wrap;
+}
+
 /* Galería fotográfica de la unidad */
 .unidad-fotos-grid {
   display: grid;

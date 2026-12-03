@@ -122,11 +122,6 @@ export function UnidadDetailView({
         </button>
         {detalle ? (
           <ol className="breadcrumb-list">
-            <li>
-              <button type="button" className="breadcrumb-link" onClick={onBack}>
-                Flota y Unidades
-              </button>
-            </li>
             <li aria-current="page">
               <span className="breadcrumb-current">
                 {detalle.placa} · {detalle.marca} {detalle.modelo}
