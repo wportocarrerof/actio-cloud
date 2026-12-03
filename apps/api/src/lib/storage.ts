@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { access, mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
 import path from 'node:path';
+import { Storage } from '@google-cloud/storage';
 import type { StorageDriverEnum } from '@prisma/client';
 import type { Env } from '../config/env.js';
 import { AppError } from './errors.js';
@@ -92,11 +93,83 @@ export class LocalFilesystemStorageAdapter implements StorageAdapter {
   }
 }
 
-export function createStorageAdapter(env?: Partial<Pick<Env, 'STORAGE_DRIVER' | 'STORAGE_LOCAL_DIR'>>): StorageAdapter {
+function isGcsNotFoundError(error: unknown): boolean {
+  if (!error || typeof error !== 'object') return false;
+  const err = error as { code?: unknown; status?: unknown };
+  return err.code === 404 || err.code === '404' || err.status === 404;
+}
+
+export class GcsStorageAdapter implements StorageAdapter {
+  readonly driver: StorageDriverEnum = 'GCS';
+  private readonly bucketName: string;
+  private readonly client: Storage;
+
+  constructor(bucketName: string, client?: Storage) {
+    const trimmed = bucketName.trim();
+    if (!trimmed) {
+      throw new AppError(
+        500,
+        'STORAGE_DRIVER_NOT_CONFIGURED',
+        'GCS_BUCKET_NAME es obligatoria para el adaptador GCS.',
+      );
+    }
+    this.bucketName = trimmed;
+    this.client = client ?? new Storage();
+  }
+
+  private getFile(storageKey: string) {
+    const safeKey = assertSafeStorageKey(storageKey);
+    return this.client.bucket(this.bucketName).file(safeKey);
+  }
+
+  async putObject(storageKey: string, data: Buffer): Promise<void> {
+    const file = this.getFile(storageKey);
+    await file.save(data, { resumable: false });
+  }
+
+  async getObject(storageKey: string): Promise<Buffer | null> {
+    const file = this.getFile(storageKey);
+    try {
+      const [bytes] = await file.download();
+      return bytes;
+    } catch (error) {
+      if (isGcsNotFoundError(error)) {
+        return null;
+      }
+      throw error;
+    }
+  }
+
+  async deleteObject(storageKey: string): Promise<void> {
+    const file = this.getFile(storageKey);
+    await file.delete({ ignoreNotFound: true });
+  }
+
+  async exists(storageKey: string): Promise<boolean> {
+    const file = this.getFile(storageKey);
+    const [found] = await file.exists();
+    return found;
+  }
+}
+
+export function createStorageAdapter(
+  env?: Partial<Pick<Env, 'STORAGE_DRIVER' | 'STORAGE_LOCAL_DIR' | 'GCS_BUCKET_NAME'>>,
+): StorageAdapter {
   const driver = env?.STORAGE_DRIVER ?? 'LOCAL';
   if (driver === 'LOCAL') {
     const localDir = env?.STORAGE_LOCAL_DIR ?? path.resolve(process.cwd(), 'storage');
     return new LocalFilesystemStorageAdapter(localDir);
+  }
+
+  if (driver === 'GCS') {
+    if (!env?.GCS_BUCKET_NAME) {
+      throw new AppError(
+        500,
+        'STORAGE_DRIVER_NOT_CONFIGURED',
+        'Falta configurar GCS_BUCKET_NAME para usar STORAGE_DRIVER=GCS.',
+      );
+    }
+    return new GcsStorageAdapter(env.GCS_BUCKET_NAME);
   }
 
   throw new AppError(

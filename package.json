@@ -22,6 +22,7 @@
     "test:watch": "pnpm --filter @actio/shared build && pnpm --filter @actio/api test:watch",
     "db:generate": "pnpm --filter @actio/api db:generate",
     "db:migrate": "pnpm --filter @actio/api db:migrate",
+    "db:migrate:deploy": "pnpm --filter @actio/api db:migrate:deploy",
     "db:seed": "pnpm --filter @actio/api db:seed",
     "db:status": "pnpm --filter @actio/api db:status",
     "db:studio": "pnpm --filter @actio/api db:studio"

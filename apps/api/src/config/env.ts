@@ -19,8 +19,17 @@ const envSchema = z
       .regex(/^postgres(ql)?:\/\//i, 'DATABASE_URL debe iniciar con postgresql:// o postgres://'),
     STORAGE_DRIVER: z.enum(['LOCAL', 'S3', 'GCS']).optional(),
     STORAGE_LOCAL_DIR: z.string().trim().min(1).optional(),
+    GCS_BUCKET_NAME: z.string().trim().min(1).optional(),
   })
   .superRefine((env, ctx) => {
+    if (env.STORAGE_DRIVER === 'GCS' && !env.GCS_BUCKET_NAME) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ['GCS_BUCKET_NAME'],
+        message: 'Cuando STORAGE_DRIVER=GCS, GCS_BUCKET_NAME es obligatoria.',
+      });
+    }
+
     if (env.NODE_ENV === 'production') {
       const origins = env.CORS_ORIGIN.split(',')
         .map((v) => v.trim())

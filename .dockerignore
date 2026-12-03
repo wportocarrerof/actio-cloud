@@ -14,6 +14,10 @@ coverage
 
 # Documentación y archivos locales pesados
 artefactos/
+apps/api/storage/
+backups/
+docs/
+img/
 .git
 .gitignore
 *.log
