@@ -6,6 +6,7 @@ import { EmpresaPage } from './features/empresa/EmpresaPage';
 import { FlotaPage } from './features/flota/FlotaPage';
 import { ProveedoresPage } from './features/proveedores/ProveedoresPage';
 import { ServiciosTarifariosPage } from './features/servicios-tarifarios/ServiciosTarifariosPage';
+import { ValorizacionesPage } from './features/valorizaciones/ValorizacionesPage';
 import { api } from './lib/api';
 
 function readSubmoduloFromLocation(): Submodulo {
@@ -15,6 +16,7 @@ function readSubmoduloFromLocation(): Submodulo {
   if (modulo === 'flota') return 'flota';
   if (modulo === 'tarifarios') return 'tarifarios';
   if (modulo === 'cotizaciones') return 'cotizaciones';
+  if (modulo === 'valorizaciones') return 'valorizaciones';
   if (modulo === 'empresa') return 'empresa';
   return 'clientes';
 }
@@ -67,6 +69,20 @@ export function App() {
     [navigateTo],
   );
 
+  const openCotizacion = useCallback(
+    (idCotizacion: string) => {
+      navigateTo('cotizaciones', { cotizacion: idCotizacion });
+    },
+    [navigateTo],
+  );
+
+  const openValorizacionDesdeCotizacion = useCallback(
+    (idCotizacion: string) => {
+      navigateTo('valorizaciones', { desdeCotizacion: idCotizacion });
+    },
+    [navigateTo],
+  );
+
   useEffect(() => {
     const controller = new AbortController();
     api
@@ -98,6 +114,12 @@ export function App() {
           <CotizacionesPage
             onOpenCliente={openClienteInMaestros}
             onOpenProveedor={openProveedorInMaestros}
+            onCreateValorizacionFromCotizacion={openValorizacionDesdeCotizacion}
+          />
+        ) : submodulo === 'valorizaciones' ? (
+          <ValorizacionesPage
+            onOpenCliente={openClienteInMaestros}
+            onOpenCotizacion={openCotizacion}
           />
         ) : submodulo === 'empresa' ? (
           <EmpresaPage />

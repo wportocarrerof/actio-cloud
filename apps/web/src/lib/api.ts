@@ -1,6 +1,7 @@
 import type {
   ApiErrorResponse,
   CambiarEstadoCotizacionInput,
+  CambiarEstadoValorizacionInput,
   CanalOrigenCotizacion,
   CategoriaServicio,
   ClienteDetalleDto,
@@ -24,11 +25,14 @@ import type {
   CreateTarifarioServicioInput,
   CreateUnidadDocumentoInput,
   CreateUnidadInput,
+  CreateValorizacionInput,
+  CreateValorizacionItemInput,
   CuentaBancariaEmpresaDto,
   CuentaBancariaProveedorDto,
   EmpresaConfiguracionDto,
   EstadoCotizacion,
   EstadoUnidad,
+  EstadoValorizacion,
   HealthResponse,
   ModalidadOperativa,
   ModalidadServicio,
@@ -43,6 +47,7 @@ import type {
   ServicioDto,
   TarifarioDisponibilidadDto,
   TarifarioServicioDto,
+  TipoValorizacion,
   UbigeoDepartamentoDto,
   UbigeoDto,
   UbigeoProvinciaDto,
@@ -66,7 +71,12 @@ import type {
   UpdateUnidadDocumentoInput,
   UpdateUnidadFotoInput,
   UpdateUnidadInput,
+  UpdateValorizacionInput,
+  UpdateValorizacionItemInput,
   UploadEmpresaLogoInput,
+  ValorizacionDetalleDto,
+  ValorizacionDisponibilidadDto,
+  ValorizacionDto,
 } from '@actio/shared';
 
 export class ApiClientError extends Error {
@@ -804,6 +814,115 @@ export const api = {
 
   deleteCotizacionItem(idCotizacionItem: string): Promise<CotizacionDetalleDto> {
     return requestJson<CotizacionDetalleDto>(`/api/cotizacion-items/${idCotizacionItem}`, {
+      method: 'DELETE',
+    });
+  },
+
+  // Módulo 4 — Valorizaciones a Clientes
+  checkValorizacionDisponibilidad(
+    params: { codigoValorizacion: string; excludeId?: string },
+    signal?: AbortSignal,
+  ): Promise<ValorizacionDisponibilidadDto> {
+    const qs = new URLSearchParams({ codigoValorizacion: params.codigoValorizacion });
+    if (params.excludeId) qs.set('excludeId', params.excludeId);
+    return requestJson<ValorizacionDisponibilidadDto>(
+      `/api/valorizaciones/disponibilidad?${qs.toString()}`,
+      { signal },
+    );
+  },
+
+  listValorizaciones(
+    filters: {
+      q?: string;
+      estado?: 'all' | EstadoValorizacion;
+      tipoValorizacion?: 'all' | TipoValorizacion;
+      moneda?: 'all' | Moneda;
+      idCliente?: string;
+      idCotizacion?: string;
+    } = {},
+    signal?: AbortSignal,
+  ): Promise<ValorizacionDto[]> {
+    const params = new URLSearchParams();
+    if (filters.q?.trim()) params.set('q', filters.q.trim());
+    if (filters.estado && filters.estado !== 'all') params.set('estado', filters.estado);
+    if (filters.tipoValorizacion && filters.tipoValorizacion !== 'all') {
+      params.set('tipoValorizacion', filters.tipoValorizacion);
+    }
+    if (filters.moneda && filters.moneda !== 'all') params.set('moneda', filters.moneda);
+    if (filters.idCliente) params.set('idCliente', filters.idCliente);
+    if (filters.idCotizacion) params.set('idCotizacion', filters.idCotizacion);
+    const qs = params.toString();
+    return requestJson<ValorizacionDto[]>(`/api/valorizaciones${qs ? `?${qs}` : ''}`, { signal });
+  },
+
+  getValorizacionDetalle(
+    idValorizacion: string,
+    signal?: AbortSignal,
+  ): Promise<ValorizacionDetalleDto> {
+    return requestJson<ValorizacionDetalleDto>(`/api/valorizaciones/${idValorizacion}`, { signal });
+  },
+
+  createValorizacion(input: CreateValorizacionInput): Promise<ValorizacionDetalleDto> {
+    return requestJson<ValorizacionDetalleDto>('/api/valorizaciones', {
+      method: 'POST',
+      body: JSON.stringify(input),
+    });
+  },
+
+  updateValorizacion(
+    idValorizacion: string,
+    input: UpdateValorizacionInput,
+  ): Promise<ValorizacionDetalleDto> {
+    return requestJson<ValorizacionDetalleDto>(`/api/valorizaciones/${idValorizacion}`, {
+      method: 'PATCH',
+      body: JSON.stringify(input),
+    });
+  },
+
+  cambiarEstadoValorizacion(
+    idValorizacion: string,
+    input: CambiarEstadoValorizacionInput,
+  ): Promise<ValorizacionDetalleDto> {
+    return requestJson<ValorizacionDetalleDto>(`/api/valorizaciones/${idValorizacion}/estado`, {
+      method: 'POST',
+      body: JSON.stringify(input),
+    });
+  },
+
+  duplicarValorizacion(idValorizacion: string): Promise<ValorizacionDetalleDto> {
+    return requestJson<ValorizacionDetalleDto>(`/api/valorizaciones/${idValorizacion}/duplicar`, {
+      method: 'POST',
+    });
+  },
+
+  deleteValorizacion(idValorizacion: string): Promise<void> {
+    return requestJson<void>(`/api/valorizaciones/${idValorizacion}`, {
+      method: 'DELETE',
+    });
+  },
+
+  createValorizacionItem(
+    idValorizacion: string,
+    input: CreateValorizacionItemInput,
+  ): Promise<ValorizacionDetalleDto> {
+    return requestJson<ValorizacionDetalleDto>(`/api/valorizaciones/${idValorizacion}/items`, {
+      method: 'POST',
+      body: JSON.stringify(input),
+    });
+  },
+
+  updateValorizacionItem(
+    idValorizacionItem: string,
+    input: UpdateValorizacionItemInput,
+  ): Promise<ValorizacionDetalleDto> {
+    return requestJson<ValorizacionDetalleDto>(`/api/valorizacion-items/${idValorizacionItem}`, {
+      method: 'PATCH',
+      body: JSON.stringify(input),
+    });
+  },
+
+  deleteValorizacionItem(idValorizacionItem: string): Promise<ValorizacionDetalleDto> {
+    return requestJson<ValorizacionDetalleDto>(`/api/valorizacion-items/${idValorizacionItem}`, {
       method: 'DELETE',
     });
   },

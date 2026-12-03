@@ -18,6 +18,7 @@ import { proveedoresRoutes } from './routes/proveedores.js';
 import { serviciosRoutes } from './routes/servicios.js';
 import { tarifariosRoutes } from './routes/tarifarios.js';
 import { ubigeosRoutes } from './routes/ubigeos.js';
+import { valorizacionesRoutes } from './routes/valorizaciones.js';
 
 export interface BuildAppOptions {
   env?: Env;
@@ -101,6 +102,7 @@ export async function buildApp(options: BuildAppOptions = {}): Promise<FastifyIn
   await app.register(serviciosRoutes, { env });
   await app.register(tarifariosRoutes, { env });
   await app.register(cotizacionesRoutes, { env });
+  await app.register(valorizacionesRoutes, { env });
   await app.register(empresaRoutes, { env });
 
   app.addHook('onClose', async () => {

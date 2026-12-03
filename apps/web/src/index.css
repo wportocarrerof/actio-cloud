@@ -1661,6 +1661,14 @@ th[aria-sort='descending'] .sort-indicator::after {
   --label-6: 'Estado';
 }
 
+.data-table--valorizaciones {
+  --label-2: 'Cliente y sede';
+  --label-3: 'Tipo y periodo';
+  --label-4: 'Respaldo / Emisión';
+  --label-5: 'Total inc. IGV';
+  --label-6: 'Estado';
+}
+
 .data-table--cotizaciones tr.cotizacion-data-row th,
 .data-table--cotizaciones tr.cotizacion-data-row td {
   border-bottom: 0;
@@ -1796,7 +1804,10 @@ th[aria-sort='descending'] .sort-indicator::after {
       .corte-badge,
       .req-badge,
       .estado-cot,
+      .estado-val,
       .modalidad-badge,
+      .tipo-val-badge,
+      .val-req-pill,
       .canal-badge
     ) {
     padding-block: 0.1rem;
@@ -4703,6 +4714,226 @@ button:focus-visible {
 
 .print-portal-root {
   display: none;
+}
+
+/* ============================================================================
+   MÓDULO 4 — VALORIZACIONES A CLIENTES (ESTADOS, TIPOS Y AYUDAS VISUALES)
+   ============================================================================ */
+
+.estado-val {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.18rem 0.6rem;
+  border-radius: 999px;
+  font-size: 0.75rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.estado-val--BORR {
+  background: #f1f5f9;
+  color: #334155;
+  border: 1px solid #cbd5e1;
+}
+
+.estado-val--ENV {
+  background: #dbeafe;
+  color: #1e40af;
+}
+
+.estado-val--OBS {
+  background: var(--warn-bg);
+  color: var(--warn-text);
+}
+
+.estado-val--APROB {
+  background: #dcfce7;
+  color: #166534;
+}
+
+.estado-val--LISTA {
+  background: #065f46;
+  color: #ffffff;
+}
+
+.estado-val--POSP {
+  background: var(--danger-bg);
+  color: #991b1b;
+  border: 1px solid var(--danger-border);
+}
+
+.tipo-val-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.16rem 0.52rem;
+  border-radius: 5px;
+  font-size: 0.74rem;
+  font-weight: 700;
+  white-space: nowrap;
+  width: fit-content;
+}
+
+.tipo-val-badge--REG {
+  background: #ede9fe;
+  color: #5b21b6;
+}
+
+.tipo-val-badge--SPOT {
+  background: #e0f2fe;
+  color: #0369a1;
+}
+
+.tipo-val-badge--KM {
+  background: #fef3c7;
+  color: #92400e;
+}
+
+.tipo-val-badge--CORR {
+  background: #fce7f3;
+  color: #9d174d;
+}
+
+.tipo-val-badge--RETEN {
+  background: #f1f5f9;
+  color: #475569;
+  border: 1px solid #cbd5e1;
+}
+
+.val-sincobro-badge {
+  display: inline-flex;
+  align-items: center;
+  margin-top: 0.22rem;
+  padding: 0.1rem 0.45rem;
+  border-radius: 999px;
+  font-size: 0.7rem;
+  font-weight: 700;
+  background: #f1f5f9;
+  color: #475569;
+  border: 1px solid #cbd5e1;
+}
+
+.val-req-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  padding: 0.14rem 0.5rem;
+  border-radius: 999px;
+  font-size: 0.72rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.val-req-pill--ok {
+  background: #dcfce7;
+  color: #166534;
+}
+
+.val-req-pill--pending {
+  background: var(--warn-bg);
+  color: var(--warn-text);
+}
+
+.val-preview-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem 1rem;
+  padding: 0.75rem 0.95rem;
+  border-radius: var(--radius-sm);
+  background: var(--surface-subtle);
+  border: 1px solid var(--border);
+  margin-top: 0.5rem;
+}
+
+.val-preview-bar__label {
+  font-size: 0.82rem;
+  color: var(--text-muted);
+  font-weight: 600;
+}
+
+.val-preview-bar__total {
+  font-size: 1rem;
+  font-weight: 800;
+  color: var(--text-strong);
+}
+
+.val-collapsible {
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  padding: 0.65rem 0.85rem;
+  background: var(--surface-subtle);
+  margin-top: 0.5rem;
+}
+
+.val-collapsible summary {
+  cursor: pointer;
+  font-weight: 600;
+  font-size: 0.86rem;
+  color: var(--text-strong);
+  user-select: none;
+}
+
+.val-collapsible[open] summary {
+  margin-bottom: 0.75rem;
+}
+
+.val-quote-prefill-box {
+  padding: 0.85rem 0.95rem;
+  border-radius: var(--radius-sm);
+  background: #f0fdf4;
+  border: 1px solid #bbf7d0;
+  margin-bottom: 0.95rem;
+}
+
+.val-quote-prefill-box .field-label {
+  color: #166534;
+}
+
+.val-row--sincobro {
+  background: #f8fafc;
+  color: var(--text-muted);
+}
+
+.val-greeting {
+  margin: 0 0 0.85rem;
+  font-size: 0.88rem;
+  color: var(--text-main);
+  line-height: 1.45;
+}
+
+.val-docs-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 0.65rem;
+  margin-top: 0.55rem;
+}
+
+.val-doc-chip {
+  padding: 0.55rem 0.7rem;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border);
+  background: var(--surface);
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+}
+
+.val-doc-chip__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.4rem;
+  font-size: 0.75rem;
+  font-weight: 700;
+  color: var(--text-muted);
+}
+
+.val-doc-chip__val {
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: var(--text-strong);
+  word-break: break-word;
 }
 
 @media print {

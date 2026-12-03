@@ -124,6 +124,13 @@ function mapPrismaError(error: Prisma.PrismaClientKnownRequestError): AppError |
         'Ya existe una cotización activa con ese código.',
       );
     }
+    if (target.includes('codigo_valorizacion') || target.includes('valorizaciones')) {
+      return new AppError(
+        409,
+        'DUPLICATE_CODIGO_VALORIZACION',
+        'Ya existe una valorización activa con ese código.',
+      );
+    }
 
     return new AppError(409, 'UNIQUE_VIOLATION', 'Ya existe un registro activo con esos datos.');
   }

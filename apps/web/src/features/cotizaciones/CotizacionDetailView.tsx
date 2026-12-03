@@ -40,6 +40,7 @@ interface CotizacionDetailViewProps {
   onDeleteItem: (item: CotizacionItemDto) => void;
   onOpenCliente?: (idCliente: string) => void;
   onOpenProveedor?: (idProveedor: string) => void;
+  onCreateValorizacion?: () => void;
 }
 
 const moneyFmt = new Intl.NumberFormat('es-PE', {
@@ -550,6 +551,7 @@ export function CotizacionDetailView({
   onDeleteItem,
   onOpenCliente,
   onOpenProveedor,
+  onCreateValorizacion,
 }: CotizacionDetailViewProps) {
   const itemsCaptionId = useId();
   const { empresa } = useEmpresaConfig(true);
@@ -640,6 +642,17 @@ export function CotizacionDetailView({
                 </button>
               );
             })}
+
+            {isLocked && onCreateValorizacion ? (
+              <button
+                type="button"
+                className="btn btn--primary btn--sm"
+                onClick={onCreateValorizacion}
+                disabled={loading}
+              >
+                + Generar valorización
+              </button>
+            ) : null}
 
             <button
               type="button"
