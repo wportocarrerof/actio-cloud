@@ -41,7 +41,10 @@ describe('Rutas Módulo 4.1 — Valorizaciones a Clientes (integración HTTP + P
       where: { idCliente: cliente?.idCliente, estado: 'APROBADA' },
       select: { idCotizacion: true },
     });
-    const unidad = await prisma.unidad.findFirst({ select: { idUnidad: true } });
+    const unidad = await prisma.unidad.findFirst({
+      where: { NOT: { placa: { startsWith: 'TST-' } } },
+      select: { idUnidad: true },
+    });
 
     if (!cliente || !cliente.operaciones[0] || !unidad) {
       throw new Error('Faltan datos semilla de Módulo 1 en actio_dev para ejecutar las pruebas.');
@@ -294,6 +297,37 @@ describe('Rutas Módulo 4.1 — Valorizaciones a Clientes (integración HTTP + P
       expect(listRes.statusCode).toBe(200);
       const list = listRes.json<ValorizacionDto[]>();
       expect(list.some((v) => v.idValorizacion === dto.idValorizacion)).toBe(true);
+    } finally {
+      await app.close();
+    }
+  });
+
+  it('serializa creaciones concurrentes sin colisión de código correlativo', async () => {
+    const app = await buildApp({ env: testEnv, logger: false });
+    try {
+      const payload = {
+        idCliente: clienteId,
+        idOperacion: operacionId,
+        fechaEmision: '2026-06-15',
+        periodoInicio: '2026-06-01',
+        periodoFin: '2026-06-15',
+        tipoValorizacion: 'SPOT',
+        moneda: 'PEN',
+      };
+
+      const [resA, resB] = await Promise.all([
+        app.inject({ method: 'POST', url: '/api/valorizaciones', payload }),
+        app.inject({ method: 'POST', url: '/api/valorizaciones', payload }),
+      ]);
+
+      expect(resA.statusCode).toBe(201);
+      expect(resB.statusCode).toBe(201);
+
+      const dtoA = resA.json<ValorizacionDetalleDto>();
+      const dtoB = resB.json<ValorizacionDetalleDto>();
+      createdValIds.push(dtoA.idValorizacion, dtoB.idValorizacion);
+
+      expect(dtoA.codigoValorizacion).not.toBe(dtoB.codigoValorizacion);
     } finally {
       await app.close();
     }

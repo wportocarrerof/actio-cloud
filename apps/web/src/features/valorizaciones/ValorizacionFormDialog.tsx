@@ -127,6 +127,16 @@ export function ValorizacionFormDialog({
 
   useFormValidationAria(formRef, open);
 
+  // Cotización origen cuando se entra desde "+ Generar valorización" en una cotización
+  const sourceCotizacion = useMemo(
+    () =>
+      !isEdit && initialCotizacionId
+        ? (cotizaciones.find((c) => c.idCotizacion === initialCotizacionId) ?? null)
+        : null,
+    [isEdit, initialCotizacionId, cotizaciones],
+  );
+  const isFromCotizacion = !isEdit && Boolean(initialCotizacionId);
+
   // Cotizaciones sugeridas para precarga (priorizando aprobadas y enviadas)
   const cotizacionesDisponibles = useMemo(() => {
     const orderRank = (estado: string) =>
@@ -295,7 +305,11 @@ export function ValorizacionFormDialog({
   );
 
   const dialogTitle = !isEdit
-    ? 'Nueva valorización a cliente'
+    ? isFromCotizacion
+      ? sourceCotizacion
+        ? `Generar valorización desde ${sourceCotizacion.codigoCotizacion}`
+        : 'Generar valorización desde cotización'
+      : 'Nueva valorización a cliente'
     : activeSection === 'condiciones'
       ? 'Editar condiciones del documento'
       : activeSection === 'seguimiento'
@@ -303,7 +317,9 @@ export function ValorizacionFormDialog({
         : 'Editar cabecera de valorización';
 
   const dialogSubtitle = !isEdit
-    ? 'Elija una cotización aprobada para precargar los datos o cree una valorización directa.'
+    ? isFromCotizacion
+      ? 'Confirme el período a valorizar. Los datos comerciales y los ítems se heredarán de la cotización.'
+      : 'Elija una cotización aprobada para precargar los datos o cree una valorización directa.'
     : valorizacion?.codigoValorizacion;
 
   const handleSubmit = async (e: FormEvent<HTMLFormElement>) => {
@@ -390,7 +406,7 @@ export function ValorizacionFormDialog({
       title={dialogTitle}
       subtitle={dialogSubtitle}
       onClose={onClose}
-      size={activeSection === 'condiciones' ? 'md' : 'lg'}
+      size={activeSection === 'condiciones' || isFromCotizacion ? 'md' : 'lg'}
     >
       <form ref={formRef} onSubmit={handleSubmit} className="form-grid" noValidate>
         {formError ? (
@@ -399,7 +415,58 @@ export function ValorizacionFormDialog({
           </div>
         ) : null}
 
-        {!isEdit && cotizacionesDisponibles.length > 0 ? (
+        {isFromCotizacion ? (
+          <div className="val-quote-prefill-box">
+            {sourceCotizacion ? (
+              <>
+                <dl className="val-quote-summary">
+                  <div className="val-quote-summary__item">
+                    <dt>Cliente</dt>
+                    <dd>{sourceCotizacion.cliente.razonSocial}</dd>
+                  </div>
+                  <div className="val-quote-summary__item">
+                    <dt>Operación / Sede</dt>
+                    <dd>
+                      {sourceCotizacion.operacion
+                        ? `${sourceCotizacion.operacion.nombreOperacion} (${sourceCotizacion.operacion.ciudadSede})`
+                        : 'General / sin sede específica'}
+                    </dd>
+                  </div>
+                  <div className="val-quote-summary__item">
+                    <dt>Tipo de valorización</dt>
+                    <dd>{TIPO_VALORIZACION_LABELS[tipoValorizacion]}</dd>
+                  </div>
+                  <div className="val-quote-summary__item">
+                    <dt>Moneda</dt>
+                    <dd>{moneda === 'PEN' ? 'PEN — Soles' : 'USD — Dólares Americanos'}</dd>
+                  </div>
+                  {sourceCotizacion.periodoServicio ? (
+                    <div className="val-quote-summary__item val-quote-summary__item--full">
+                      <dt>Período / Alcance</dt>
+                      <dd>{sourceCotizacion.periodoServicio}</dd>
+                    </div>
+                  ) : null}
+                </dl>
+
+                <label htmlFor={importarId} className="checkbox-inline" style={{ marginTop: '0.65rem' }}>
+                  <input
+                    id={importarId}
+                    type="checkbox"
+                    checked={importarItems}
+                    onChange={(e) => setImportarItems(e.target.checked)}
+                  />
+                  <span>
+                    Importar automáticamente los {sourceCotizacion.totalItems}{' '}
+                    {sourceCotizacion.totalItems === 1 ? 'ítem' : 'ítems'} de la cotización con las
+                    fechas del período
+                  </span>
+                </label>
+              </>
+            ) : (
+              <p className="val-quote-summary__loading">Cargando datos de la cotización...</p>
+            )}
+          </div>
+        ) : !isEdit && cotizacionesDisponibles.length > 0 ? (
           <div className="val-quote-prefill-box">
             <div className="field">
               <label htmlFor={cotizacionId} className="field-label">
@@ -429,7 +496,7 @@ export function ValorizacionFormDialog({
                   onChange={(e) => setImportarItems(e.target.checked)}
                 />
                 <span>
-                  Importar automáticamente los ítems de la cotización con las fechas del periodo
+                  Importar automáticamente los ítems de la cotización con las fechas del período
                 </span>
               </label>
             ) : null}
@@ -438,58 +505,60 @@ export function ValorizacionFormDialog({
 
         {showCabecera ? (
           <>
-            <div className="form-row-2">
-              <div className="field">
-                <label htmlFor={clienteId} className="field-label">
-                  Cliente *
-                </label>
-                <select
-                  id={clienteId}
-                  required
-                  value={idCliente}
-                  onChange={(e) => {
-                    setIdCliente(e.target.value);
-                    setIdOperacion('');
-                  }}
-                >
-                  <option value="">Seleccione un cliente...</option>
-                  {clientes
-                    .filter((c) => c.activo || c.idCliente === idCliente)
-                    .map((c) => (
-                      <option key={c.idCliente} value={c.idCliente}>
-                        {c.razonSocial} ({c.codigoPrefijo})
+            {!isFromCotizacion ? (
+              <div className="form-row-2">
+                <div className="field">
+                  <label htmlFor={clienteId} className="field-label">
+                    Cliente *
+                  </label>
+                  <select
+                    id={clienteId}
+                    required
+                    value={idCliente}
+                    onChange={(e) => {
+                      setIdCliente(e.target.value);
+                      setIdOperacion('');
+                    }}
+                  >
+                    <option value="">Seleccione un cliente...</option>
+                    {clientes
+                      .filter((c) => c.activo || c.idCliente === idCliente)
+                      .map((c) => (
+                        <option key={c.idCliente} value={c.idCliente}>
+                          {c.razonSocial} ({c.codigoPrefijo})
+                        </option>
+                      ))}
+                  </select>
+                </div>
+
+                <div className="field">
+                  <label htmlFor={operacionId} className="field-label">
+                    Operación / Sede (opcional)
+                  </label>
+                  <select
+                    id={operacionId}
+                    value={idOperacion}
+                    disabled={!idCliente || loadingCliente}
+                    onChange={(e) => setIdOperacion(e.target.value)}
+                  >
+                    <option value="">
+                      {loadingCliente ? 'Cargando sedes...' : 'Sin sede específica (general / spot)'}
+                    </option>
+                    {operacionesCliente.map((op) => (
+                      <option key={op.idOperacion} value={op.idOperacion}>
+                        {op.nombreOperacion} — {op.ciudadSede}
+                        {op.diaCorteMensual ? ` (corte día ${op.diaCorteMensual})` : ''}
                       </option>
                     ))}
-                </select>
+                  </select>
+                </div>
               </div>
-
-              <div className="field">
-                <label htmlFor={operacionId} className="field-label">
-                  Operación / Sede (opcional)
-                </label>
-                <select
-                  id={operacionId}
-                  value={idOperacion}
-                  disabled={!idCliente || loadingCliente}
-                  onChange={(e) => setIdOperacion(e.target.value)}
-                >
-                  <option value="">
-                    {loadingCliente ? 'Cargando sedes...' : 'Sin sede específica (general / spot)'}
-                  </option>
-                  {operacionesCliente.map((op) => (
-                    <option key={op.idOperacion} value={op.idOperacion}>
-                      {op.nombreOperacion} — {op.ciudadSede}
-                      {op.diaCorteMensual ? ` (corte día ${op.diaCorteMensual})` : ''}
-                    </option>
-                  ))}
-                </select>
-              </div>
-            </div>
+            ) : null}
 
             <div className="form-row-2">
               <div className="field">
                 <label htmlFor={inicioId} className="field-label">
-                  Periodo desde *
+                  Período desde *
                 </label>
                 <input
                   id={inicioId}
@@ -508,7 +577,7 @@ export function ValorizacionFormDialog({
 
               <div className="field">
                 <label htmlFor={finId} className="field-label">
-                  Periodo hasta *{' '}
+                  Período hasta *{' '}
                   {diasPeriodo !== null ? (
                     <span className="field-hint-inline">
                       ({diasPeriodo} {diasPeriodo === 1 ? 'día' : 'días'})
@@ -526,43 +595,45 @@ export function ValorizacionFormDialog({
               </div>
             </div>
 
-            <div className="form-row-2">
-              <div className="field">
-                <label htmlFor={tipoId} className="field-label">
-                  Tipo de valorización *
-                </label>
-                <select
-                  id={tipoId}
-                  required
-                  value={tipoValorizacion}
-                  onChange={(e) => setTipoValorizacion(e.target.value as TipoValorizacion)}
-                >
-                  {TIPOS_VALORIZACION.map((t) => (
-                    <option key={t} value={t}>
-                      {TIPO_VALORIZACION_LABELS[t]}
-                    </option>
-                  ))}
-                </select>
-              </div>
+            {!isFromCotizacion ? (
+              <div className="form-row-2">
+                <div className="field">
+                  <label htmlFor={tipoId} className="field-label">
+                    Tipo de valorización *
+                  </label>
+                  <select
+                    id={tipoId}
+                    required
+                    value={tipoValorizacion}
+                    onChange={(e) => setTipoValorizacion(e.target.value as TipoValorizacion)}
+                  >
+                    {TIPOS_VALORIZACION.map((t) => (
+                      <option key={t} value={t}>
+                        {TIPO_VALORIZACION_LABELS[t]}
+                      </option>
+                    ))}
+                  </select>
+                </div>
 
-              <div className="field">
-                <label htmlFor={monedaId} className="field-label">
-                  Moneda *
-                </label>
-                <select
-                  id={monedaId}
-                  required
-                  value={moneda}
-                  onChange={(e) => setMoneda(e.target.value as Moneda)}
-                >
-                  {MONEDAS.map((m) => (
-                    <option key={m} value={m}>
-                      {m === 'PEN' ? 'PEN — Soles' : 'USD — Dólares Americanos'}
-                    </option>
-                  ))}
-                </select>
+                <div className="field">
+                  <label htmlFor={monedaId} className="field-label">
+                    Moneda *
+                  </label>
+                  <select
+                    id={monedaId}
+                    required
+                    value={moneda}
+                    onChange={(e) => setMoneda(e.target.value as Moneda)}
+                  >
+                    {MONEDAS.map((m) => (
+                      <option key={m} value={m}>
+                        {m === 'PEN' ? 'PEN — Soles' : 'USD — Dólares Americanos'}
+                      </option>
+                    ))}
+                  </select>
+                </div>
               </div>
-            </div>
+            ) : null}
 
             <div className="form-row-2">
               <div className="field">
@@ -748,13 +819,17 @@ export function ValorizacionFormDialog({
           <button
             type="submit"
             className="btn btn--primary"
-            disabled={submitting || codigoTaken === true}
+            disabled={submitting || codigoTaken === true || (isFromCotizacion && !sourceCotizacion)}
           >
             {submitting
-              ? 'Guardando...'
+              ? isFromCotizacion
+                ? 'Generando...'
+                : 'Guardando...'
               : isEdit
                 ? 'Guardar cambios'
-                : 'Crear valorización'}
+                : isFromCotizacion
+                  ? 'Generar valorización'
+                  : 'Crear valorización'}
           </button>
         </div>
       </form>

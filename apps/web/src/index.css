@@ -4890,6 +4890,169 @@ button:focus-visible {
   color: #166534;
 }
 
+.val-quote-summary {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.55rem 0.85rem;
+  margin: 0;
+}
+
+.val-quote-summary__item {
+  margin: 0;
+  min-width: 0;
+}
+
+.val-quote-summary__item--full {
+  grid-column: 1 / -1;
+}
+
+.val-quote-summary__item dt {
+  font-size: 0.72rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+  color: #166534;
+  margin-bottom: 0.1rem;
+}
+
+.val-quote-summary__item dd {
+  margin: 0;
+  font-size: 0.86rem;
+  font-weight: 600;
+  color: var(--text-main);
+  overflow-wrap: anywhere;
+}
+
+.val-quote-summary__loading {
+  margin: 0;
+  font-size: 0.86rem;
+  color: #166534;
+}
+
+@media (max-width: 560px) {
+  .val-quote-summary {
+    grid-template-columns: 1fr;
+  }
+}
+
+.val-section-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.45rem;
+}
+
+.val-excel-template-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.8rem 0.95rem;
+  border-radius: var(--radius-sm);
+  background: #f0fdf4;
+  border: 1px solid #bbf7d0;
+  color: #14532d;
+}
+
+.val-excel-template-bar__text {
+  margin: 0.2rem 0 0;
+  font-size: 0.82rem;
+  color: #166534;
+  line-height: 1.4;
+}
+
+.val-excel-status {
+  padding: 0.75rem 0.9rem;
+  border-radius: var(--radius-sm);
+  background: var(--surface-subtle, #f8fafc);
+  border: 1px solid var(--border);
+  font-size: 0.86rem;
+  color: var(--text-muted);
+}
+
+.val-excel-preview {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.val-excel-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 1rem;
+  padding: 0.55rem 0.75rem;
+  border-radius: var(--radius-sm);
+  background: #f8fafc;
+  border: 1px solid var(--border);
+  font-size: 0.82rem;
+  color: var(--text-muted);
+}
+
+.val-excel-meta strong {
+  color: var(--text-main);
+}
+
+.val-excel-issue-list {
+  margin: 0.35rem 0 0;
+  padding-left: 1.15rem;
+  font-size: 0.83rem;
+}
+
+.val-excel-preview-scroll {
+  max-height: 260px;
+  overflow: auto;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+}
+
+.val-excel-preview-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.82rem;
+}
+
+.val-excel-preview-table th,
+.val-excel-preview-table td {
+  padding: 0.45rem 0.6rem;
+  border-bottom: 1px solid var(--border);
+  text-align: left;
+  vertical-align: top;
+}
+
+.val-excel-preview-table th {
+  position: sticky;
+  top: 0;
+  background: #f1f5f9;
+  font-weight: 700;
+  color: var(--text-muted);
+  font-size: 0.75rem;
+  text-transform: uppercase;
+  letter-spacing: 0.02em;
+}
+
+.val-excel-preview-table .num {
+  text-align: right;
+  white-space: nowrap;
+}
+
+.val-excel-desc {
+  font-weight: 600;
+  color: var(--text-main);
+}
+
+.val-excel-obs {
+  font-size: 0.76rem;
+  color: var(--text-muted);
+  margin-top: 0.1rem;
+}
+
+.val-excel-placa-warn {
+  font-family: inherit;
+  font-size: 0.74rem;
+  color: #b45309;
+}
+
 .val-row--sincobro {
   background: #f8fafc;
   color: var(--text-muted);

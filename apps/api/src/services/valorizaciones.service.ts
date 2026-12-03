@@ -6,10 +6,18 @@ import type {
   ValorizacionDetalleDto,
   ValorizacionDisponibilidadDto,
   ValorizacionDto,
+  ValorizacionExcelImportResponseDto,
+  ValorizacionExcelPreviewItemDto,
+  ValorizacionExcelPreviewResponseDto,
+  ValorizacionExcelRowIssueDto,
   ValorizacionItemDto,
 } from '@actio/shared';
 import type { Prisma } from '@prisma/client';
 import { IGV_PORCENTAJE, roundMoney } from '../domain/finanzas.js';
+import {
+  buildValorizacionCorrectivosTemplate,
+  parseValorizacionExcelBuffer,
+} from '../domain/valorizaciones-excel.js';
 import {
   buildDefaultCondicionesValorizacion,
   calcularDiasPeriodo,
@@ -91,12 +99,6 @@ const VALORIZACION_SUMMARY_INCLUDE = {
       modalidadServicio: true,
       moneda: true,
       diasCredito: true,
-    },
-  },
-  items: {
-    where: { eliminadoEn: null },
-    select: {
-      esCobrado: true,
     },
   },
 } as const;
@@ -188,13 +190,8 @@ function mapValorizacionBase(
     | 'creadoEn'
     | 'actualizadoEn'
   >,
-  itemsForCount: ReadonlyArray<{ esCobrado: boolean }>,
+  stats: { totalItems: number; totalItemsSinCobro: number },
 ): ValorizacionDto {
-  let totalItemsSinCobro = 0;
-  for (const item of itemsForCount) {
-    if (!item.esCobrado) totalItemsSinCobro += 1;
-  }
-
   return {
     idValorizacion: row.idValorizacion,
     codigoValorizacion: row.codigoValorizacion,
@@ -220,8 +217,8 @@ function mapValorizacionBase(
     condiciones: row.condiciones,
     observaciones: row.observaciones,
     motivoObservacion: row.motivoObservacion,
-    totalItems: itemsForCount.length,
-    totalItemsSinCobro,
+    totalItems: stats.totalItems,
+    totalItemsSinCobro: stats.totalItemsSinCobro,
     requisitosPendientes: calcularRequisitosPendientes(row.operacion, {
       numOc: row.numOc,
       numHes: row.numHes,
@@ -234,8 +231,16 @@ function mapValorizacionBase(
 }
 
 function mapValorizacionDetail(row: ValorizacionDetailRow): ValorizacionDetalleDto {
+  let totalItemsSinCobro = 0;
+  for (const item of row.items) {
+    if (!item.esCobrado) totalItemsSinCobro += 1;
+  }
+
   return {
-    ...mapValorizacionBase(row, row.items),
+    ...mapValorizacionBase(row, {
+      totalItems: row.items.length,
+      totalItemsSinCobro,
+    }),
     items: row.items.map(mapItemDto),
   };
 }
@@ -266,37 +271,25 @@ async function generateCorrelativeCodigo(
   tx: Prisma.TransactionClient,
   fechaEmision: Date,
   codigoPrefijo: string,
-  extraOffset = 0,
 ): Promise<string> {
   const year = fechaEmision.getUTCFullYear();
   const prefijo = normalizeCodigoValorizacion(codigoPrefijo);
-  const startPrefix = `${year}-VAL`;
-  const endSuffix = `-${prefijo}`;
+  const lockKey = `${year}-VAL-${prefijo}`;
 
-  // Se consulta incluyendo eliminados vía patrón sobre tabla para evitar colisiones o saltos raros
-  const existing = await tx.valorizacion.findMany({
-    where: {
-      codigoValorizacion: {
-        startsWith: startPrefix,
-        endsWith: endSuffix,
-      },
-    },
-    select: { codigoValorizacion: true },
-  });
+  // Serializa concurrentemente solo las valorizaciones del mismo año y prefijo
+  await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${lockKey}))`;
 
-  const pattern = new RegExp(`^${year}-VAL(\\d+)-${prefijo.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`);
-  let maxSeq = 0;
-  for (const row of existing) {
-    const m = pattern.exec(row.codigoValorizacion);
-    if (m?.[1]) {
-      const n = Number.parseInt(m[1], 10);
-      if (Number.isFinite(n) && n > maxSeq) {
-        maxSeq = n;
-      }
-    }
-  }
+  const escapedRegexPrefijo = prefijo.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const regexPattern = `^${year}-VAL([0-9]{1,9})-${escapedRegexPrefijo}$`;
+  const likePattern = `${year}-VAL%-${escapeLikeQuery(prefijo)}`;
 
-  const nextSeq = maxSeq + 1 + extraOffset;
+  const rows = await tx.$queryRaw<Array<{ max_seq: number | null }>>`
+    SELECT MAX((regexp_match(codigo_valorizacion, ${regexPattern}))[1]::integer) AS max_seq
+    FROM public.valorizaciones
+    WHERE codigo_valorizacion LIKE ${likePattern}
+  `;
+
+  const nextSeq = (rows[0]?.max_seq ?? 0) + 1;
   const seqFormatted = String(nextSeq).padStart(2, '0');
   return `${year}-VAL${seqFormatted}-${prefijo}`;
 }
@@ -418,9 +411,39 @@ export const valorizacionesService = {
       where,
       include: VALORIZACION_SUMMARY_INCLUDE,
       orderBy: [{ fechaEmision: 'desc' }, { creadoEn: 'desc' }],
+      ...(query.limit !== undefined ? { take: query.limit } : {}),
+      ...(query.offset !== undefined ? { skip: query.offset } : {}),
     });
 
-    return rows.map((row) => mapValorizacionBase(row, row.items));
+    if (rows.length === 0) {
+      return [];
+    }
+
+    const grouped = await prisma.valorizacionItem.groupBy({
+      by: ['idValorizacion', 'esCobrado'],
+      where: {
+        idValorizacion: { in: rows.map((r) => r.idValorizacion) },
+        eliminadoEn: null,
+      },
+      _count: { _all: true },
+    });
+
+    const statsById = new Map<string, { totalItems: number; totalItemsSinCobro: number }>();
+    for (const g of grouped) {
+      const current = statsById.get(g.idValorizacion) ?? { totalItems: 0, totalItemsSinCobro: 0 };
+      current.totalItems += g._count._all;
+      if (!g.esCobrado) {
+        current.totalItemsSinCobro += g._count._all;
+      }
+      statsById.set(g.idValorizacion, current);
+    }
+
+    return rows.map((row) =>
+      mapValorizacionBase(
+        row,
+        statsById.get(row.idValorizacion) ?? { totalItems: 0, totalItemsSinCobro: 0 },
+      ),
+    );
   },
 
   async checkDisponibilidad(
@@ -468,272 +491,267 @@ export const valorizacionesService = {
       throw new AppError(400, 'INVALID_DATE', 'Fechas inválidas para la valorización.');
     }
 
-    const MAX_CODE_RETRIES = 3;
-    for (let attempt = 0; attempt < MAX_CODE_RETRIES; attempt++) {
-      try {
-        const createdId = await rawPrisma.$transaction(async (tx) => {
-          const cliente = await tx.cliente.findFirst({
-            where: { idCliente: input.idCliente, eliminadoEn: null },
-            select: { idCliente: true, codigoPrefijo: true },
-          });
-          if (!cliente) {
-            throw new AppError(404, 'CLIENTE_NOT_FOUND', 'El cliente seleccionado no existe.');
-          }
+    try {
+      const createdId = await rawPrisma.$transaction(async (tx) => {
+        const cliente = await tx.cliente.findFirst({
+          where: { idCliente: input.idCliente, eliminadoEn: null },
+          select: { idCliente: true, codigoPrefijo: true },
+        });
+        if (!cliente) {
+          throw new AppError(404, 'CLIENTE_NOT_FOUND', 'El cliente seleccionado no existe.');
+        }
 
-          if (input.idOperacion) {
-            const operacion = await tx.operacionCliente.findFirst({
-              where: {
-                idOperacion: input.idOperacion,
-                idCliente: input.idCliente,
-                eliminadoEn: null,
-              },
-              select: { idOperacion: true },
-            });
-            if (!operacion) {
-              throw new AppError(
-                400,
-                'OPERACION_CLIENTE_MISMATCH',
-                'La sede/operación seleccionada no pertenece al cliente indicado.',
-              );
-            }
-          }
-
-          let cotizacionOrigen: {
-            idCotizacion: string;
-            idCliente: string;
-            incluyeIgv: boolean;
-            diasCredito: number | null;
-            items: Array<{
-              idCotizacionItem: string;
-              idUnidad: string | null;
-              idTarifaServicio: string | null;
-              idProveedorAsignado: string | null;
-              idServicio: string | null;
-              orden: number;
-              descripcion: string;
-              cantidadUnidades: number;
-              cantidadPeriodos: Prisma.Decimal;
-              unidadCobro: string;
-              tarifaPactada: Prisma.Decimal;
-              esOpcional: boolean;
-              observaciones: string | null;
-            }>;
-          } | null = null;
-
-          if (input.idCotizacion) {
-            const cot = await tx.cotizacion.findFirst({
-              where: { idCotizacion: input.idCotizacion, eliminadoEn: null },
-              select: {
-                idCotizacion: true,
-                idCliente: true,
-                incluyeIgv: true,
-                diasCredito: true,
-                items: {
-                  where: { eliminadoEn: null },
-                  orderBy: [{ orden: 'asc' }, { creadoEn: 'asc' }],
-                  select: {
-                    idCotizacionItem: true,
-                    idUnidad: true,
-                    idTarifaServicio: true,
-                    idProveedorAsignado: true,
-                    idServicio: true,
-                    orden: true,
-                    descripcion: true,
-                    cantidadUnidades: true,
-                    cantidadPeriodos: true,
-                    unidadCobro: true,
-                    tarifaPactada: true,
-                    esOpcional: true,
-                    observaciones: true,
-                  },
-                },
-              },
-            });
-
-            if (!cot) {
-              throw new AppError(
-                404,
-                'COTIZACION_NOT_FOUND',
-                'La cotización seleccionada no existe.',
-              );
-            }
-            if (cot.idCliente !== input.idCliente) {
-              throw new AppError(
-                400,
-                'COTIZACION_CLIENTE_MISMATCH',
-                'La cotización seleccionada pertenece a otro cliente.',
-              );
-            }
-            cotizacionOrigen = cot;
-          }
-
-          const codigo =
-            input.codigoValorizacion ??
-            (await generateCorrelativeCodigo(tx, fechaEmisionDate, cliente.codigoPrefijo, attempt));
-
-          const condicionesFinal =
-            input.condiciones !== undefined
-              ? input.condiciones
-              : buildDefaultCondicionesValorizacion(input.moneda, cotizacionOrigen?.diasCredito);
-
-          const val = await tx.valorizacion.create({
-            data: {
-              codigoValorizacion: codigo,
+        if (input.idOperacion) {
+          const operacion = await tx.operacionCliente.findFirst({
+            where: {
+              idOperacion: input.idOperacion,
               idCliente: input.idCliente,
-              idOperacion: input.idOperacion ?? null,
-              idCotizacion: input.idCotizacion ?? null,
-              fechaEmision: fechaEmisionDate,
-              periodoInicio: periodoInicioDate,
-              periodoFin: periodoFinDate,
-              tipoValorizacion: input.tipoValorizacion,
-              moneda: input.moneda,
-              numOc: input.numOc ?? null,
-              numHes: input.numHes ?? null,
-              numOs: input.numOs ?? null,
-              firma: input.firma ?? null,
-              estado: 'BORR',
-              condiciones: condicionesFinal,
-              observaciones: input.observaciones ?? null,
-              idCreadoPor: actorId ?? null,
-              idActualizadoPor: actorId ?? null,
+              eliminadoEn: null,
             },
-            select: { idValorizacion: true },
+            select: { idOperacion: true },
           });
+          if (!operacion) {
+            throw new AppError(
+              400,
+              'OPERACION_CLIENTE_MISMATCH',
+              'La sede/operación seleccionada no pertenece al cliente indicado.',
+            );
+          }
+        }
 
-          // Preparar ítems iniciales (manuales o importados automáticamente desde la cotización)
-          const itemsToInsert: Array<{
-            idValorizacion: string;
-            idCotizacionItem: string | null;
+        let cotizacionOrigen: {
+          idCotizacion: string;
+          idCliente: string;
+          incluyeIgv: boolean;
+          diasCredito: number | null;
+          items: Array<{
+            idCotizacionItem: string;
             idUnidad: string | null;
             idTarifaServicio: string | null;
-            idProveedor: string | null;
+            idProveedorAsignado: string | null;
             idServicio: string | null;
             orden: number;
-            tipoConcepto: TipoConceptoValorizacion;
             descripcion: string;
-            fechaInicio: Date | null;
-            fechaFin: Date | null;
-            cantidad: number;
-            precioUnit: number;
-            descripcionAdicional: string | null;
-            adicional: number;
-            totalLinea: number;
-            esCobrado: boolean;
+            cantidadUnidades: number;
+            cantidadPeriodos: Prisma.Decimal;
+            unidadCobro: string;
+            tarifaPactada: Prisma.Decimal;
+            esOpcional: boolean;
             observaciones: string | null;
-            idCreadoPor: string | null;
-            idActualizadoPor: string | null;
-          }> = [];
+          }>;
+        } | null = null;
 
-          if (input.items && input.items.length > 0) {
-            for (let i = 0; i < input.items.length; i++) {
-              const item = input.items[i]!;
-              await validateItemReferences(tx, item);
-              const fInicio = item.fechaInicio
-                ? parseIsoDateUtc(item.fechaInicio)
-                : periodoInicioDate;
-              const fFin = item.fechaFin ? parseIsoDateUtc(item.fechaFin) : periodoFinDate;
-              const cantidad = item.cantidad ?? 1;
-              const adicional = item.adicional ?? 0;
-              const esCobrado = item.esCobrado ?? true;
-              const totalLinea = calcularTotalLineaValorizacion({
-                cantidad,
-                precioUnit: item.precioUnit,
-                adicional,
-                esCobrado,
-              });
+        if (input.idCotizacion) {
+          const cot = await tx.cotizacion.findFirst({
+            where: { idCotizacion: input.idCotizacion, eliminadoEn: null },
+            select: {
+              idCotizacion: true,
+              idCliente: true,
+              incluyeIgv: true,
+              diasCredito: true,
+              items: {
+                where: { eliminadoEn: null },
+                orderBy: [{ orden: 'asc' }, { creadoEn: 'asc' }],
+                select: {
+                  idCotizacionItem: true,
+                  idUnidad: true,
+                  idTarifaServicio: true,
+                  idProveedorAsignado: true,
+                  idServicio: true,
+                  orden: true,
+                  descripcion: true,
+                  cantidadUnidades: true,
+                  cantidadPeriodos: true,
+                  unidadCobro: true,
+                  tarifaPactada: true,
+                  esOpcional: true,
+                  observaciones: true,
+                },
+              },
+            },
+          });
 
-              itemsToInsert.push({
-                idValorizacion: val.idValorizacion,
-                idCotizacionItem: item.idCotizacionItem ?? null,
-                idUnidad: item.idUnidad ?? null,
-                idTarifaServicio: item.idTarifaServicio ?? null,
-                idProveedor: item.idProveedor ?? null,
-                idServicio: item.idServicio ?? null,
-                orden: item.orden ?? i + 1,
-                tipoConcepto: item.tipoConcepto,
-                descripcion: item.descripcion,
-                fechaInicio: fInicio,
-                fechaFin: fFin,
-                cantidad,
-                precioUnit: item.precioUnit,
-                descripcionAdicional: item.descripcionAdicional ?? null,
-                adicional,
-                totalLinea,
-                esCobrado,
-                observaciones: item.observaciones ?? null,
-                idCreadoPor: actorId ?? null,
-                idActualizadoPor: actorId ?? null,
-              });
-            }
-          } else if (cotizacionOrigen && input.importarItemsCotizacion !== false) {
-            const diasPeriodo = calcularDiasPeriodo(periodoInicioDate, periodoFinDate) ?? 1;
-            const nonOptionalItems = cotizacionOrigen.items.filter((it) => !it.esOpcional);
-            const tipoConceptoDefault = mapTipoValorizacionATipoConcepto(input.tipoValorizacion);
-
-            for (let i = 0; i < nonOptionalItems.length; i++) {
-              const cItem = nonOptionalItems[i]!;
-              const tarifaRaw = Number(cItem.tarifaPactada.toString());
-              const precioNeto = cotizacionOrigen.incluyeIgv
-                ? Math.round((tarifaRaw / (1 + IGV_PORCENTAJE)) * 10000) / 10000
-                : tarifaRaw;
-              const cantidadBase =
-                cItem.unidadCobro === 'DIARIO'
-                  ? diasPeriodo * cItem.cantidadUnidades
-                  : roundMoney(Number(cItem.cantidadPeriodos.toString()) * cItem.cantidadUnidades);
-              const totalLinea = calcularTotalLineaValorizacion({
-                cantidad: cantidadBase,
-                precioUnit: precioNeto,
-                adicional: 0,
-                esCobrado: true,
-              });
-
-              itemsToInsert.push({
-                idValorizacion: val.idValorizacion,
-                idCotizacionItem: cItem.idCotizacionItem,
-                idUnidad: cItem.idUnidad,
-                idTarifaServicio: cItem.idTarifaServicio,
-                idProveedor: cItem.idProveedorAsignado,
-                idServicio: cItem.idServicio,
-                orden: i + 1,
-                tipoConcepto: tipoConceptoDefault,
-                descripcion: cItem.descripcion,
-                fechaInicio: periodoInicioDate,
-                fechaFin: periodoFinDate,
-                cantidad: cantidadBase,
-                precioUnit: precioNeto,
-                descripcionAdicional: null,
-                adicional: 0,
-                totalLinea,
-                esCobrado: true,
-                observaciones: cItem.observaciones,
-                idCreadoPor: actorId ?? null,
-                idActualizadoPor: actorId ?? null,
-              });
-            }
+          if (!cot) {
+            throw new AppError(
+              404,
+              'COTIZACION_NOT_FOUND',
+              'La cotización seleccionada no existe.',
+            );
           }
-
-          if (itemsToInsert.length > 0) {
-            await tx.valorizacionItem.createMany({ data: itemsToInsert });
-            await recalculateHeaderTotalsTx(tx, val.idValorizacion, input.moneda, actorId);
+          if (cot.idCliente !== input.idCliente) {
+            throw new AppError(
+              400,
+              'COTIZACION_CLIENTE_MISMATCH',
+              'La cotización seleccionada pertenece a otro cliente.',
+            );
           }
+          cotizacionOrigen = cot;
+        }
 
-          return val.idValorizacion;
+        const codigo =
+          input.codigoValorizacion ??
+          (await generateCorrelativeCodigo(tx, fechaEmisionDate, cliente.codigoPrefijo));
+
+        const condicionesFinal =
+          input.condiciones !== undefined
+            ? input.condiciones
+            : buildDefaultCondicionesValorizacion(input.moneda, cotizacionOrigen?.diasCredito);
+
+        const val = await tx.valorizacion.create({
+          data: {
+            codigoValorizacion: codigo,
+            idCliente: input.idCliente,
+            idOperacion: input.idOperacion ?? null,
+            idCotizacion: input.idCotizacion ?? null,
+            fechaEmision: fechaEmisionDate,
+            periodoInicio: periodoInicioDate,
+            periodoFin: periodoFinDate,
+            tipoValorizacion: input.tipoValorizacion,
+            moneda: input.moneda,
+            numOc: input.numOc ?? null,
+            numHes: input.numHes ?? null,
+            numOs: input.numOs ?? null,
+            firma: input.firma ?? null,
+            estado: 'BORR',
+            condiciones: condicionesFinal,
+            observaciones: input.observaciones ?? null,
+            idCreadoPor: actorId ?? null,
+            idActualizadoPor: actorId ?? null,
+          },
+          select: { idValorizacion: true },
         });
 
-        return this.getById(createdId);
-      } catch (error) {
-        if (!input.codigoValorizacion && isUniqueCodigoViolation(error) && attempt < MAX_CODE_RETRIES - 1) {
-          continue;
-        }
-        throw error;
-      }
-    }
+        // Preparar ítems iniciales (manuales o importados automáticamente desde la cotización)
+        const itemsToInsert: Array<{
+          idValorizacion: string;
+          idCotizacionItem: string | null;
+          idUnidad: string | null;
+          idTarifaServicio: string | null;
+          idProveedor: string | null;
+          idServicio: string | null;
+          orden: number;
+          tipoConcepto: TipoConceptoValorizacion;
+          descripcion: string;
+          fechaInicio: Date | null;
+          fechaFin: Date | null;
+          cantidad: number;
+          precioUnit: number;
+          descripcionAdicional: string | null;
+          adicional: number;
+          totalLinea: number;
+          esCobrado: boolean;
+          observaciones: string | null;
+          idCreadoPor: string | null;
+          idActualizadoPor: string | null;
+        }> = [];
 
-    throw new AppError(
-      409,
-      'DUPLICATE_CODIGO_VALORIZACION',
-      'No se pudo generar un código correlativo único. Intente nuevamente.',
-    );
+        if (input.items && input.items.length > 0) {
+          for (let i = 0; i < input.items.length; i++) {
+            const item = input.items[i]!;
+            await validateItemReferences(tx, item);
+            const fInicio = item.fechaInicio
+              ? parseIsoDateUtc(item.fechaInicio)
+              : periodoInicioDate;
+            const fFin = item.fechaFin ? parseIsoDateUtc(item.fechaFin) : periodoFinDate;
+            const cantidad = item.cantidad ?? 1;
+            const adicional = item.adicional ?? 0;
+            const esCobrado = item.esCobrado ?? true;
+            const totalLinea = calcularTotalLineaValorizacion({
+              cantidad,
+              precioUnit: item.precioUnit,
+              adicional,
+              esCobrado,
+            });
+
+            itemsToInsert.push({
+              idValorizacion: val.idValorizacion,
+              idCotizacionItem: item.idCotizacionItem ?? null,
+              idUnidad: item.idUnidad ?? null,
+              idTarifaServicio: item.idTarifaServicio ?? null,
+              idProveedor: item.idProveedor ?? null,
+              idServicio: item.idServicio ?? null,
+              orden: item.orden ?? i + 1,
+              tipoConcepto: item.tipoConcepto,
+              descripcion: item.descripcion,
+              fechaInicio: fInicio,
+              fechaFin: fFin,
+              cantidad,
+              precioUnit: item.precioUnit,
+              descripcionAdicional: item.descripcionAdicional ?? null,
+              adicional,
+              totalLinea,
+              esCobrado,
+              observaciones: item.observaciones ?? null,
+              idCreadoPor: actorId ?? null,
+              idActualizadoPor: actorId ?? null,
+            });
+          }
+        } else if (cotizacionOrigen && input.importarItemsCotizacion !== false) {
+          const diasPeriodo = calcularDiasPeriodo(periodoInicioDate, periodoFinDate) ?? 1;
+          const nonOptionalItems = cotizacionOrigen.items.filter((it) => !it.esOpcional);
+          const tipoConceptoDefault = mapTipoValorizacionATipoConcepto(input.tipoValorizacion);
+
+          for (let i = 0; i < nonOptionalItems.length; i++) {
+            const cItem = nonOptionalItems[i]!;
+            const tarifaRaw = Number(cItem.tarifaPactada.toString());
+            const precioNeto = cotizacionOrigen.incluyeIgv
+              ? Math.round((tarifaRaw / (1 + IGV_PORCENTAJE)) * 10000) / 10000
+              : tarifaRaw;
+            const cantidadBase =
+              cItem.unidadCobro === 'DIARIO'
+                ? diasPeriodo * cItem.cantidadUnidades
+                : roundMoney(Number(cItem.cantidadPeriodos.toString()) * cItem.cantidadUnidades);
+            const totalLinea = calcularTotalLineaValorizacion({
+              cantidad: cantidadBase,
+              precioUnit: precioNeto,
+              adicional: 0,
+              esCobrado: true,
+            });
+
+            itemsToInsert.push({
+              idValorizacion: val.idValorizacion,
+              idCotizacionItem: cItem.idCotizacionItem,
+              idUnidad: cItem.idUnidad,
+              idTarifaServicio: cItem.idTarifaServicio,
+              idProveedor: cItem.idProveedorAsignado,
+              idServicio: cItem.idServicio,
+              orden: i + 1,
+              tipoConcepto: tipoConceptoDefault,
+              descripcion: cItem.descripcion,
+              fechaInicio: periodoInicioDate,
+              fechaFin: periodoFinDate,
+              cantidad: cantidadBase,
+              precioUnit: precioNeto,
+              descripcionAdicional: null,
+              adicional: 0,
+              totalLinea,
+              esCobrado: true,
+              observaciones: cItem.observaciones,
+              idCreadoPor: actorId ?? null,
+              idActualizadoPor: actorId ?? null,
+            });
+          }
+        }
+
+        if (itemsToInsert.length > 0) {
+          await tx.valorizacionItem.createMany({ data: itemsToInsert });
+          await recalculateHeaderTotalsTx(tx, val.idValorizacion, input.moneda, actorId);
+        }
+
+        return val.idValorizacion;
+      });
+
+      return this.getById(createdId);
+    } catch (error) {
+      if (isUniqueCodigoViolation(error)) {
+        throw new AppError(
+          409,
+          'DUPLICATE_CODIGO_VALORIZACION',
+          'El código de valorización indicado ya se encuentra registrado.',
+        );
+      }
+      throw error;
+    }
   },
 
   async update(
@@ -1006,84 +1024,63 @@ export const valorizacionesService = {
     const today = new Date();
     const todayDate = new Date(Date.UTC(today.getFullYear(), today.getMonth(), today.getDate()));
 
-    const MAX_CODE_RETRIES = 3;
-    for (let attempt = 0; attempt < MAX_CODE_RETRIES; attempt++) {
-      try {
-        const duplicatedId = await rawPrisma.$transaction(async (tx) => {
-          const codigo = await generateCorrelativeCodigo(
-            tx,
-            todayDate,
-            source.cliente.codigoPrefijo,
-            attempt,
-          );
+    const duplicatedId = await rawPrisma.$transaction(async (tx) => {
+      const codigo = await generateCorrelativeCodigo(tx, todayDate, source.cliente.codigoPrefijo);
 
-          const created = await tx.valorizacion.create({
-            data: {
-              codigoValorizacion: codigo,
-              idCliente: source.idCliente,
-              idOperacion: source.idOperacion,
-              idCotizacion: source.idCotizacion,
-              fechaEmision: todayDate,
-              periodoInicio: source.periodoInicio,
-              periodoFin: source.periodoFin,
-              tipoValorizacion: source.tipoValorizacion,
-              moneda: source.moneda,
-              subtotal: source.subtotal,
-              igv: source.igv,
-              total: source.total,
-              estado: 'BORR',
-              condiciones: source.condiciones,
-              observaciones: source.observaciones,
-              idCreadoPor: actorId ?? null,
-              idActualizadoPor: actorId ?? null,
-            },
-            select: { idValorizacion: true },
-          });
+      const created = await tx.valorizacion.create({
+        data: {
+          codigoValorizacion: codigo,
+          idCliente: source.idCliente,
+          idOperacion: source.idOperacion,
+          idCotizacion: source.idCotizacion,
+          fechaEmision: todayDate,
+          periodoInicio: source.periodoInicio,
+          periodoFin: source.periodoFin,
+          tipoValorizacion: source.tipoValorizacion,
+          moneda: source.moneda,
+          subtotal: source.subtotal,
+          igv: source.igv,
+          total: source.total,
+          estado: 'BORR',
+          condiciones: source.condiciones,
+          observaciones: source.observaciones,
+          idCreadoPor: actorId ?? null,
+          idActualizadoPor: actorId ?? null,
+        },
+        select: { idValorizacion: true },
+      });
 
-          if (source.items.length > 0) {
-            await tx.valorizacionItem.createMany({
-              data: source.items.map((it, idx) => ({
-                idValorizacion: created.idValorizacion,
-                idCotizacionItem: it.idCotizacionItem,
-                idUnidad: it.idUnidad,
-                idTarifaServicio: it.idTarifaServicio,
-                idProveedor: it.idProveedor,
-                idServicio: it.idServicio,
-                orden: idx + 1,
-                tipoConcepto: it.tipoConcepto,
-                descripcion: it.descripcion,
-                fechaInicio: it.fechaInicio,
-                fechaFin: it.fechaFin,
-                cantidad: it.cantidad,
-                precioUnit: it.precioUnit,
-                descripcionAdicional: it.descripcionAdicional,
-                adicional: it.adicional,
-                totalLinea: it.totalLinea,
-                esCobrado: it.esCobrado,
-                observaciones: it.observaciones,
-                idCreadoPor: actorId ?? null,
-                idActualizadoPor: actorId ?? null,
-              })),
-            });
-          }
-
-          return created.idValorizacion;
+      if (source.items.length > 0) {
+        await tx.valorizacionItem.createMany({
+          data: source.items.map((it, idx) => ({
+            idValorizacion: created.idValorizacion,
+            idCotizacionItem: it.idCotizacionItem,
+            idUnidad: it.idUnidad,
+            idTarifaServicio: it.idTarifaServicio,
+            idProveedor: it.idProveedor,
+            idServicio: it.idServicio,
+            orden: idx + 1,
+            tipoConcepto: it.tipoConcepto,
+            descripcion: it.descripcion,
+            fechaInicio: it.fechaInicio,
+            fechaFin: it.fechaFin,
+            cantidad: it.cantidad,
+            precioUnit: it.precioUnit,
+            descripcionAdicional: it.descripcionAdicional,
+            adicional: it.adicional,
+            totalLinea: it.totalLinea,
+            esCobrado: it.esCobrado,
+            observaciones: it.observaciones,
+            idCreadoPor: actorId ?? null,
+            idActualizadoPor: actorId ?? null,
+          })),
         });
-
-        return this.getById(duplicatedId);
-      } catch (error) {
-        if (isUniqueCodigoViolation(error) && attempt < MAX_CODE_RETRIES - 1) {
-          continue;
-        }
-        throw error;
       }
-    }
 
-    throw new AppError(
-      409,
-      'DUPLICATE_CODIGO_VALORIZACION',
-      'No se pudo generar un código correlativo único para la copia.',
-    );
+      return created.idValorizacion;
+    });
+
+    return this.getById(duplicatedId);
   },
 
   async remove(idValorizacion: string, actorId?: string | null): Promise<void> {
@@ -1377,5 +1374,228 @@ export const valorizacionesService = {
     });
 
     return this.getById(idValorizacion);
+  },
+
+  async generateCorrectivosTemplate(
+    idValorizacion: string,
+  ): Promise<{ buffer: Buffer; fileName: string }> {
+    const val = await prisma.valorizacion.findFirst({
+      where: { idValorizacion, eliminadoEn: null },
+      select: { codigoValorizacion: true, moneda: true },
+    });
+
+    if (!val) {
+      throw new AppError(404, 'VALORIZACION_NOT_FOUND', 'La valorización solicitada no existe.');
+    }
+
+    const buffer = await buildValorizacionCorrectivosTemplate(val.moneda as Moneda);
+    const safeCode = val.codigoValorizacion.replace(/[^A-Za-z0-9_-]/g, '_');
+    return {
+      buffer,
+      fileName: `plantilla-correctivos-${safeCode}.xlsx`,
+    };
+  },
+
+  async previewImportExcel(
+    idValorizacion: string,
+    buffer: Buffer,
+    defaultIdUnidad?: string | null,
+  ): Promise<ValorizacionExcelPreviewResponseDto> {
+    const val = await prisma.valorizacion.findFirst({
+      where: { idValorizacion, eliminadoEn: null },
+      select: { idValorizacion: true, estado: true, moneda: true },
+    });
+
+    if (!val) {
+      throw new AppError(404, 'VALORIZACION_NOT_FOUND', 'La valorización solicitada no existe.');
+    }
+
+    if (!esEditableCompleto(val.estado as EstadoValorizacion)) {
+      throw new AppError(
+        409,
+        'VALORIZACION_LOCKED',
+        'Solo se pueden importar ítems cuando la valorización está en Borrador u Observada.',
+      );
+    }
+
+    const parsed = await parseValorizacionExcelBuffer(buffer, val.moneda as Moneda);
+
+    const unidades = await prisma.unidad.findMany({
+      where: { eliminadoEn: null },
+      select: { idUnidad: true, placa: true },
+    });
+
+    const unidadByKey = new Map<string, { idUnidad: string; placa: string }>();
+    const unidadById = new Map<string, { idUnidad: string; placa: string }>();
+    for (const u of unidades) {
+      unidadById.set(u.idUnidad, u);
+      const key = u.placa.toUpperCase().replace(/[^A-Z0-9]/g, '');
+      unidadByKey.set(key, u);
+    }
+
+    const defaultUnidad = defaultIdUnidad ? (unidadById.get(defaultIdUnidad) ?? null) : null;
+    if (defaultIdUnidad && !defaultUnidad) {
+      throw new AppError(404, 'UNIDAD_NOT_FOUND', 'La unidad seleccionada por defecto no existe.');
+    }
+
+    const advertencias: ValorizacionExcelRowIssueDto[] = [...parsed.advertencias];
+    const items: ValorizacionExcelPreviewItemDto[] = parsed.items.map((row) => {
+      let idUnidadResuelta: string | null = defaultUnidad?.idUnidad ?? null;
+      let placaResuelta: string | null = defaultUnidad?.placa ?? null;
+      let placaNoEncontrada = false;
+
+      if (row.placa) {
+        const key = row.placa.toUpperCase().replace(/[^A-Z0-9]/g, '');
+        const found = unidadByKey.get(key);
+        if (found) {
+          idUnidadResuelta = found.idUnidad;
+          placaResuelta = found.placa;
+        } else {
+          idUnidadResuelta = defaultUnidad?.idUnidad ?? null;
+          placaResuelta = row.placa;
+          placaNoEncontrada = true;
+          advertencias.push({
+            fila: row.fila,
+            mensaje: `La placa "${row.placa}" no existe en Flota; el ítem se importará conservándola en observaciones.`,
+          });
+        }
+      }
+
+      return {
+        fila: row.fila,
+        descripcion: row.descripcion,
+        placa: placaResuelta,
+        idUnidadResuelta,
+        placaNoEncontrada,
+        cantidad: row.cantidad,
+        costoPen: row.costoPen,
+        costoUsd: row.costoUsd,
+        precioUnit: row.precioUnit,
+        totalLinea: row.totalLinea,
+        observaciones: row.observaciones,
+      };
+    });
+
+    return {
+      hojaUsada: parsed.hojaUsada,
+      moneda: parsed.moneda,
+      tipoCambio: parsed.tipoCambio,
+      markupPorcentaje: parsed.markupPorcentaje,
+      items,
+      filasOmitidas: parsed.filasOmitidas,
+      errores: parsed.errores,
+      advertencias,
+      totalEstimadoSinIgv: parsed.totalEstimadoSinIgv.toFixed(2),
+    };
+  },
+
+  async importItemsFromExcel(
+    idValorizacion: string,
+    buffer: Buffer,
+    defaultIdUnidad?: string | null,
+    actorId?: string | null,
+  ): Promise<ValorizacionExcelImportResponseDto> {
+    const preview = await this.previewImportExcel(idValorizacion, buffer, defaultIdUnidad);
+
+    if (preview.errores.length > 0) {
+      throw new AppError(
+        400,
+        'EXCEL_IMPORT_ERRORS',
+        preview.errores[0]?.mensaje ?? 'El archivo Excel contiene errores que deben corregirse.',
+      );
+    }
+
+    if (preview.items.length === 0) {
+      throw new AppError(
+        400,
+        'EXCEL_IMPORT_EMPTY',
+        'No se encontraron ítems válidos para importar desde el archivo Excel.',
+      );
+    }
+
+    await rawPrisma.$transaction(async (tx) => {
+      const val = await tx.valorizacion.findFirst({
+        where: { idValorizacion, eliminadoEn: null },
+        select: {
+          idValorizacion: true,
+          estado: true,
+          moneda: true,
+          periodoInicio: true,
+          periodoFin: true,
+        },
+      });
+
+      if (!val) {
+        throw new AppError(404, 'VALORIZACION_NOT_FOUND', 'La valorización solicitada no existe.');
+      }
+
+      if (!esEditableCompleto(val.estado as EstadoValorizacion)) {
+        throw new AppError(
+          409,
+          'VALORIZACION_LOCKED',
+          'Solo se pueden importar ítems cuando la valorización está en Borrador u Observada.',
+        );
+      }
+
+      const maxOrderRow = await tx.valorizacionItem.aggregate({
+        where: { idValorizacion, eliminadoEn: null },
+        _max: { orden: true },
+      });
+      let nextOrden = (maxOrderRow._max.orden ?? 0) + 1;
+
+      for (const item of preview.items) {
+        const obsParts: string[] = [];
+        if (item.placaNoEncontrada && item.placa) {
+          obsParts.push(`Placa ref.: ${item.placa}`);
+        }
+        if (item.observaciones) {
+          obsParts.push(item.observaciones);
+        }
+        const obsFinal = obsParts.length > 0 ? obsParts.join(' · ').slice(0, 500) : null;
+
+        const totalLinea = calcularTotalLineaValorizacion({
+          cantidad: item.cantidad,
+          precioUnit: item.precioUnit,
+          adicional: 0,
+          esCobrado: true,
+        });
+
+        await tx.valorizacionItem.create({
+          data: {
+            idValorizacion,
+            idCotizacionItem: null,
+            idUnidad: item.idUnidadResuelta,
+            idTarifaServicio: null,
+            idProveedor: null,
+            idServicio: null,
+            orden: nextOrden,
+            tipoConcepto: 'CORR',
+            descripcion: item.descripcion,
+            fechaInicio: val.periodoInicio,
+            fechaFin: val.periodoFin,
+            cantidad: item.cantidad,
+            precioUnit: item.precioUnit,
+            descripcionAdicional: null,
+            adicional: 0,
+            totalLinea,
+            esCobrado: true,
+            observaciones: obsFinal,
+            idCreadoPor: actorId ?? null,
+            idActualizadoPor: actorId ?? null,
+          },
+        });
+        nextOrden += 1;
+      }
+
+      await recalculateHeaderTotalsTx(tx, idValorizacion, val.moneda as Moneda, actorId);
+    });
+
+    const valorizacion = await this.getById(idValorizacion);
+    return {
+      valorizacion,
+      itemsImportados: preview.items.length,
+      filasOmitidas: preview.filasOmitidas,
+      advertencias: preview.advertencias,
+    };
   },
 };

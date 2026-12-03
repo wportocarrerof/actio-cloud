@@ -34,6 +34,7 @@ interface ValorizacionDetailViewProps {
   onDuplicateValorizacion: () => void;
   onRequestEstadoChange: (nextEstado: EstadoValorizacion) => void;
   onCreateItem: () => void;
+  onImportExcel?: () => void;
   onEditItem: (item: ValorizacionItemDto) => void;
   onDeleteItem: (item: ValorizacionItemDto) => void;
   onOpenCliente?: (idCliente: string) => void;
@@ -86,6 +87,7 @@ interface ValorizacionDocumentSheetProps {
   onEditCabecera?: () => void;
   onEditCondiciones?: () => void;
   onCreateItem?: () => void;
+  onImportExcel?: () => void;
   onEditItem?: (item: ValorizacionItemDto) => void;
   onDeleteItem?: (item: ValorizacionItemDto) => void;
   onOpenCliente?: (idCliente: string) => void;
@@ -101,6 +103,7 @@ function ValorizacionDocumentSheet({
   onEditCabecera,
   onEditCondiciones,
   onCreateItem,
+  onImportExcel,
   onEditItem,
   onDeleteItem,
   onOpenCliente,
@@ -211,14 +214,27 @@ function ValorizacionDocumentSheet({
       <section className="print-items-section" aria-label="Detalle de valorización">
         <div className="print-section-head">
           <h2 className="print-section-title">VALORIZACIÓN DE SERVICIO</h2>
-          {showEditControls && onCreateItem ? (
-            <button
-              type="button"
-              className="btn btn--primary btn--sm no-print"
-              onClick={onCreateItem}
-            >
-              + Agregar ítem
-            </button>
+          {showEditControls && (onCreateItem || onImportExcel) ? (
+            <div className="val-section-actions no-print">
+              {onImportExcel ? (
+                <button
+                  type="button"
+                  className="btn btn--secondary btn--sm"
+                  onClick={onImportExcel}
+                >
+                  Cargar Excel
+                </button>
+              ) : null}
+              {onCreateItem ? (
+                <button
+                  type="button"
+                  className="btn btn--primary btn--sm"
+                  onClick={onCreateItem}
+                >
+                  + Agregar ítem
+                </button>
+              ) : null}
+            </div>
           ) : null}
         </div>
 
@@ -424,6 +440,7 @@ export function ValorizacionDetailView({
   onDuplicateValorizacion,
   onRequestEstadoChange,
   onCreateItem,
+  onImportExcel,
   onEditItem,
   onDeleteItem,
   onOpenCliente,
@@ -593,6 +610,7 @@ export function ValorizacionDetailView({
           onEditCabecera={onEditCabecera}
           onEditCondiciones={onEditCondiciones}
           onCreateItem={onCreateItem}
+          onImportExcel={onImportExcel}
           onEditItem={onEditItem}
           onDeleteItem={onDeleteItem}
           onOpenCliente={onOpenCliente}

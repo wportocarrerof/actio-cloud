@@ -214,3 +214,41 @@ export interface CambiarEstadoValorizacionInput {
   numOs?: string | null;
   firma?: string | null;
 }
+
+export interface ValorizacionExcelPreviewItemDto {
+  fila: number;
+  descripcion: string;
+  placa: string | null;
+  idUnidadResuelta: string | null;
+  placaNoEncontrada: boolean;
+  cantidad: number;
+  costoPen: number | null;
+  costoUsd: number | null;
+  precioUnit: number;
+  totalLinea: number;
+  observaciones: string | null;
+}
+
+export interface ValorizacionExcelRowIssueDto {
+  fila: number;
+  mensaje: string;
+}
+
+export interface ValorizacionExcelPreviewResponseDto {
+  hojaUsada: string;
+  moneda: Moneda;
+  tipoCambio: number | null;
+  markupPorcentaje: number | null;
+  items: ValorizacionExcelPreviewItemDto[];
+  filasOmitidas: number;
+  errores: ValorizacionExcelRowIssueDto[];
+  advertencias: ValorizacionExcelRowIssueDto[];
+  totalEstimadoSinIgv: string;
+}
+
+export interface ValorizacionExcelImportResponseDto {
+  valorizacion: ValorizacionDetalleDto;
+  itemsImportados: number;
+  filasOmitidas: number;
+  advertencias: ValorizacionExcelRowIssueDto[];
+}

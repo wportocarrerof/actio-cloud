@@ -19,6 +19,7 @@ import { ApiClientError, api } from '../../lib/api';
 import { ValorizacionDetailView } from './ValorizacionDetailView';
 import { ValorizacionEstadoDialog } from './ValorizacionEstadoDialog';
 import { ValorizacionFormDialog, type ValorizacionEditSection } from './ValorizacionFormDialog';
+import { ValorizacionImportExcelDialog } from './ValorizacionImportExcelDialog';
 import { ValorizacionItemFormDialog } from './ValorizacionItemFormDialog';
 import {
   ValorizacionesListView,
@@ -73,6 +74,7 @@ export function ValorizacionesPage({
   const [prefillCotizacionId, setPrefillCotizacionId] = useState<string | null>(null);
 
   const [itemFormOpen, setItemFormOpen] = useState(false);
+  const [importExcelOpen, setImportExcelOpen] = useState(false);
   const [editingItem, setEditingItem] = useState<ValorizacionItemDto | null>(null);
 
   const [estadoDialogTarget, setEstadoDialogTarget] = useState<EstadoValorizacion | null>(null);
@@ -410,6 +412,7 @@ export function ValorizacionesPage({
             setEditingItem(null);
             setItemFormOpen(true);
           }}
+          onImportExcel={() => setImportExcelOpen(true)}
           onEditItem={(item) => {
             setEditingItem(item);
             setItemFormOpen(true);
@@ -479,6 +482,25 @@ export function ValorizacionesPage({
               setEditingItem(null);
             }}
             onSubmit={handleSaveItem}
+          />
+
+          <ValorizacionImportExcelDialog
+            open={importExcelOpen}
+            idValorizacion={selectedDetalle.idValorizacion}
+            codigoValorizacion={selectedDetalle.codigoValorizacion}
+            moneda={selectedDetalle.moneda}
+            unidades={unidades}
+            onClose={() => setImportExcelOpen(false)}
+            onImported={(result) => {
+              setSelectedDetalle(result.valorizacion);
+              setBanner({
+                kind: 'success',
+                text: `Se importaron ${result.itemsImportados} ${
+                  result.itemsImportados === 1 ? 'ítem' : 'ítems'
+                } desde Excel y se recalcularon los totales.`,
+              });
+              void loadList();
+            }}
           />
 
           <ValorizacionEstadoDialog

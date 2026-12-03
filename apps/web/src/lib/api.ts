@@ -77,6 +77,8 @@ import type {
   ValorizacionDetalleDto,
   ValorizacionDisponibilidadDto,
   ValorizacionDto,
+  ValorizacionExcelImportResponseDto,
+  ValorizacionExcelPreviewResponseDto,
 } from '@actio/shared';
 
 export class ApiClientError extends Error {
@@ -925,6 +927,48 @@ export const api = {
     return requestJson<ValorizacionDetalleDto>(`/api/valorizacion-items/${idValorizacionItem}`, {
       method: 'DELETE',
     });
+  },
+
+  getValorizacionExcelTemplateUrl(idValorizacion: string): string {
+    return `/api/valorizaciones/${idValorizacion}/items/plantilla-excel`;
+  },
+
+  previewValorizacionExcel(
+    idValorizacion: string,
+    file: File,
+    idUnidadDefault?: string,
+  ): Promise<ValorizacionExcelPreviewResponseDto> {
+    const formData = new FormData();
+    if (idUnidadDefault) {
+      formData.append('idUnidadDefault', idUnidadDefault);
+    }
+    formData.append('file', file);
+    return requestJson<ValorizacionExcelPreviewResponseDto>(
+      `/api/valorizaciones/${idValorizacion}/items/importar-excel?preview=1`,
+      {
+        method: 'POST',
+        body: formData,
+      },
+    );
+  },
+
+  importValorizacionExcel(
+    idValorizacion: string,
+    file: File,
+    idUnidadDefault?: string,
+  ): Promise<ValorizacionExcelImportResponseDto> {
+    const formData = new FormData();
+    if (idUnidadDefault) {
+      formData.append('idUnidadDefault', idUnidadDefault);
+    }
+    formData.append('file', file);
+    return requestJson<ValorizacionExcelImportResponseDto>(
+      `/api/valorizaciones/${idValorizacion}/items/importar-excel`,
+      {
+        method: 'POST',
+        body: formData,
+      },
+    );
   },
 
   // Empresa Emisora (Configuración de documentos, logo y cuentas)
