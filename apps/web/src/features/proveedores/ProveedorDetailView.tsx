@@ -1,70 +1,71 @@
 import {
   ESTADO_UNIDAD_LABELS,
-  MONEDAS,
-  TIPO_CUENTA_BANCARIA_LABELS,
-  type CuentaBancariaProveedorDto,
-  type Moneda,
+  UNIDAD_COBRO_TARIFA_LABELS,
   type ProveedorDetalleDto,
+  type TarifarioServicioDto,
 } from '@actio/shared';
-import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent } from 'react';
+import { useEffect, useId, useRef, type KeyboardEvent } from 'react';
 
-export type ProveedorTab = 'cuentas' | 'flota';
+export type ProveedorTab = 'tarifas' | 'flota';
 
 interface ProveedorDetailViewProps {
   detalle: ProveedorDetalleDto | null;
+  tarifas: TarifarioServicioDto[];
   loading: boolean;
+  loadingTarifas: boolean;
   activeTab: ProveedorTab;
   onTabChange: (tab: ProveedorTab) => void;
   onBack: () => void;
   onEditProveedor: (proveedor: ProveedorDetalleDto) => void;
   onToggleProveedorActivo: (proveedor: ProveedorDetalleDto) => void;
   onDeleteProveedor: (proveedor: ProveedorDetalleDto) => void;
-  onNewCuenta: () => void;
-  onEditCuenta: (cuenta: CuentaBancariaProveedorDto) => void;
-  onDeleteCuenta: (cuenta: CuentaBancariaProveedorDto) => void;
+  onNewTarifa: () => void;
+  onEditTarifa: (tarifa: TarifarioServicioDto) => void;
+  onToggleTarifaActivo: (tarifa: TarifarioServicioDto) => void;
+  onDeleteTarifa: (tarifa: TarifarioServicioDto) => void;
   onOpenUnidad?: (idUnidad: string) => void;
 }
 
 const numberFormatter = new Intl.NumberFormat('es-PE');
+const moneyFmt = new Intl.NumberFormat('es-PE', {
+  minimumFractionDigits: 2,
+  maximumFractionDigits: 2,
+});
 
 export function ProveedorDetailView({
   detalle,
+  tarifas,
   loading,
+  loadingTarifas,
   activeTab,
   onTabChange,
   onBack,
   onEditProveedor,
   onToggleProveedorActivo,
   onDeleteProveedor,
-  onNewCuenta,
-  onEditCuenta,
-  onDeleteCuenta,
+  onNewTarifa,
+  onEditTarifa,
+  onToggleTarifaActivo,
+  onDeleteTarifa,
   onOpenUnidad,
 }: ProveedorDetailViewProps) {
-  const [monedaFiltro, setMonedaFiltro] = useState<Moneda | 'ALL'>('ALL');
-  const captionCuentasId = useId();
+  const captionTarifasId = useId();
   const captionFlotaId = useId();
 
-  const tabCuentasRef = useRef<HTMLButtonElement>(null);
+  const tabTarifasRef = useRef<HTMLButtonElement>(null);
   const tabFlotaRef = useRef<HTMLButtonElement>(null);
 
-  const filteredCuentas = useMemo(() => {
-    if (!detalle) return [];
-    if (monedaFiltro === 'ALL') return detalle.cuentasBancarias;
-    return detalle.cuentasBancarias.filter((c) => c.moneda === monedaFiltro);
-  }, [detalle, monedaFiltro]);
-
   useEffect(() => {
-    const activeRef = activeTab === 'cuentas' ? tabCuentasRef.current : tabFlotaRef.current;
+    const activeRef = activeTab === 'tarifas' ? tabTarifasRef.current : tabFlotaRef.current;
     activeRef?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
   }, [activeTab]);
 
   const handleTabKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
     if (event.key !== 'ArrowRight' && event.key !== 'ArrowLeft') return;
     event.preventDefault();
-    const nextTab: ProveedorTab = activeTab === 'cuentas' ? 'flota' : 'cuentas';
+    const nextTab: ProveedorTab = activeTab === 'tarifas' ? 'flota' : 'tarifas';
     onTabChange(nextTab);
-    if (nextTab === 'cuentas') tabCuentasRef.current?.focus();
+    if (nextTab === 'tarifas') tabTarifasRef.current?.focus();
     else tabFlotaRef.current?.focus();
   };
 
@@ -112,8 +113,7 @@ export function ProveedorDetailView({
                     {detalle.activo ? 'Activo' : 'Inactivo'}
                   </span>
                   <span className="count-pill">
-                    {detalle.cuentasBancarias.length}{' '}
-                    {detalle.cuentasBancarias.length === 1 ? 'cuenta' : 'cuentas'} ·{' '}
+                    {tarifas.length} {tarifas.length === 1 ? 'tarifa' : 'tarifas'} ·{' '}
                     {detalle.unidades.length}{' '}
                     {detalle.unidades.length === 1 ? 'unidad' : 'unidades'}
                   </span>
@@ -161,7 +161,7 @@ export function ProveedorDetailView({
                   className="btn btn--secondary btn--sm"
                   onClick={() => onEditProveedor(detalle)}
                 >
-                  Editar proveedor
+                  Editar proveedor y cuentas
                 </button>
                 <button
                   type="button"
@@ -188,16 +188,16 @@ export function ProveedorDetailView({
                 onKeyDown={handleTabKeyDown}
               >
                 <button
-                  ref={tabCuentasRef}
+                  ref={tabTarifasRef}
                   type="button"
                   role="tab"
-                  id="tab-prov-cuentas"
-                  aria-selected={activeTab === 'cuentas'}
-                  tabIndex={activeTab === 'cuentas' ? 0 : -1}
+                  id="tab-prov-tarifas"
+                  aria-selected={activeTab === 'tarifas'}
+                  tabIndex={activeTab === 'tarifas' ? 0 : -1}
                   className="tab-btn"
-                  onClick={() => onTabChange('cuentas')}
+                  onClick={() => onTabChange('tarifas')}
                 >
-                  Cuentas bancarias ({detalle.cuentasBancarias.length})
+                  Servicios y Tarifas ({tarifas.length})
                 </button>
                 <button
                   ref={tabFlotaRef}
@@ -209,132 +209,141 @@ export function ProveedorDetailView({
                   className="tab-btn"
                   onClick={() => onTabChange('flota')}
                 >
-                  Flota asociada ({detalle.unidades.length})
+                  Unidades / Flota ({detalle.unidades.length})
                 </button>
               </div>
 
-              {/* TAB 1: CUENTAS BANCARIAS */}
+              {/* TAB 1: SERVICIOS Y TARIFAS DEL PROVEEDOR (Tarifario único) */}
               <div
                 role="tabpanel"
-                aria-labelledby="tab-prov-cuentas"
-                hidden={activeTab !== 'cuentas'}
+                aria-labelledby="tab-prov-tarifas"
+                hidden={activeTab !== 'tarifas'}
               >
                 <div className="tabpanel-inner">
                   <div className="subpanel-bar">
-                    <div className="chip-group" role="group" aria-label="Filtrar cuentas por moneda">
-                      <button
-                        type="button"
-                        className={`chip ${monedaFiltro === 'ALL' ? 'chip--active' : ''}`}
-                        onClick={() => setMonedaFiltro('ALL')}
-                      >
-                        Todas ({detalle.cuentasBancarias.length})
-                      </button>
-                      {MONEDAS.map((moneda) => (
-                        <button
-                          key={moneda}
-                          type="button"
-                          className={`chip ${monedaFiltro === moneda ? 'chip--active' : ''}`}
-                          onClick={() => setMonedaFiltro(moneda)}
-                        >
-                          {moneda} (
-                          {detalle.cuentasBancarias.filter((c) => c.moneda === moneda).length})
-                        </button>
-                      ))}
-                    </div>
-                    <button type="button" className="btn btn--primary btn--sm" onClick={onNewCuenta}>
-                      + Nueva cuenta bancaria
+                    <p className="panel-subtitle">
+                      Servicios y tarifas que brinda este proveedor (costo de compra y precio de
+                      venta sugerido).
+                    </p>
+                    <button
+                      type="button"
+                      className="btn btn--primary btn--sm"
+                      onClick={onNewTarifa}
+                    >
+                      + Nueva tarifa
                     </button>
                   </div>
 
                   <div
                     tabIndex={0}
                     role="region"
-                    aria-labelledby={captionCuentasId}
+                    aria-labelledby={captionTarifasId}
                     className="table-wrapper"
                   >
-                    <table className="data-table data-table--cuentas">
-                      <caption id={captionCuentasId} className="visually-hidden">
-                        Cuentas bancarias registradas del proveedor
+                    <table className="data-table data-table--tarifario-servicios">
+                      <caption id={captionTarifasId} className="visually-hidden">
+                        Servicios y tarifas registrados para este proveedor
                       </caption>
                       <thead>
                         <tr>
-                          <th scope="col">Banco</th>
-                          <th scope="col">Tipo</th>
-                          <th scope="col">Moneda</th>
-                          <th scope="col">N.º de cuenta / CCI</th>
-                          <th scope="col">Titular</th>
+                          <th scope="col">Tarifa / Servicio</th>
+                          <th scope="col">Costo</th>
+                          <th scope="col">Precio de venta</th>
                           <th scope="col">Estado</th>
                           <th scope="col">Acciones</th>
                         </tr>
                       </thead>
                       <tbody>
-                        {filteredCuentas.length === 0 ? (
+                        {loadingTarifas ? (
                           <tr className="empty-row">
-                            <td colSpan={7} className="empty-cell">
-                              No hay cuentas bancarias registradas para este filtro.
+                            <td colSpan={5} className="empty-cell">
+                              Cargando tarifas del proveedor...
+                            </td>
+                          </tr>
+                        ) : tarifas.length === 0 ? (
+                          <tr className="empty-row">
+                            <td colSpan={5} className="empty-cell">
+                              Este proveedor aún no tiene tarifas registradas.
                             </td>
                           </tr>
                         ) : (
-                          filteredCuentas.map((cuenta) => (
-                            <tr key={cuenta.idCuentaBancaria}>
-                              <th scope="row">
-                                <strong>{cuenta.banco}</strong>
-                                {cuenta.esPrincipal ? (
-                                  <span className="principal-badge">Principal</span>
-                                ) : null}
-                              </th>
-                              <td>
-                                <span className={`tipo-badge tipo-badge--${cuenta.tipoCuenta}`}>
-                                  {TIPO_CUENTA_BANCARIA_LABELS[cuenta.tipoCuenta]}
-                                </span>
-                              </td>
-                              <td>
-                                <span className={`moneda-badge moneda-badge--${cuenta.moneda}`}>
-                                  {cuenta.moneda}
-                                </span>
-                              </td>
-                              <td>
-                                <div className="contact-lines">
-                                  <span className="mono">{cuenta.numeroCuenta}</span>
-                                  {cuenta.cci ? (
-                                    <span className="cell-sub mono">CCI: {cuenta.cci}</span>
-                                  ) : null}
-                                </div>
-                              </td>
-                              <td>
-                                {cuenta.titular ? (
-                                  <span>{cuenta.titular}</span>
-                                ) : (
-                                  <span className="text-muted">—</span>
-                                )}
-                              </td>
-                              <td>
-                                <span
-                                  className={`status-pill ${cuenta.activo ? 'status-pill--ok' : 'status-pill--muted'}`}
-                                >
-                                  {cuenta.activo ? 'Activa' : 'Inactiva'}
-                                </span>
-                              </td>
-                              <td>
-                                <div className="row-actions">
-                                  <button
-                                    type="button"
-                                    className="btn btn--ghost btn--xs"
-                                    onClick={() => onEditCuenta(cuenta)}
+                          tarifas.map((tar) => {
+                            const cobroLabel =
+                              UNIDAD_COBRO_TARIFA_LABELS[tar.unidadCobro].toLowerCase();
+                            return (
+                              <tr key={tar.idTarifaServicio}>
+                                <th scope="row">
+                                  <div className="client-name-block">
+                                    <strong>{tar.descripcion}</strong>
+                                    <small>
+                                      {tar.servicio.nombreServicio}
+                                      {tar.ciudadRuta ? ` · ${tar.ciudadRuta}` : ''}
+                                    </small>
+                                  </div>
+                                </th>
+                                <td>
+                                  {tar.costoReferencial ? (
+                                    <div className="contact-lines">
+                                      <span className="mono">
+                                        <span
+                                          className={`moneda-badge moneda-badge--${tar.monedaCosto ?? tar.moneda}`}
+                                        >
+                                          {tar.monedaCosto ?? tar.moneda}
+                                        </span>{' '}
+                                        {moneyFmt.format(Number(tar.costoReferencial))}
+                                      </span>
+                                      <span className="cell-sub">{cobroLabel}</span>
+                                    </div>
+                                  ) : (
+                                    <span className="text-muted">—</span>
+                                  )}
+                                </td>
+                                <td>
+                                  <div className="contact-lines">
+                                    <span className="mono">
+                                      <span className={`moneda-badge moneda-badge--${tar.moneda}`}>
+                                        {tar.moneda}
+                                      </span>{' '}
+                                      <strong>{moneyFmt.format(Number(tar.tarifaBase))}</strong>
+                                    </span>
+                                    <span className="cell-sub">{cobroLabel}</span>
+                                  </div>
+                                </td>
+                                <td>
+                                  <span
+                                    className={`status-pill ${tar.activo ? 'status-pill--ok' : 'status-pill--muted'}`}
                                   >
-                                    Editar
-                                  </button>
-                                  <button
-                                    type="button"
-                                    className="btn btn--danger-text btn--xs"
-                                    onClick={() => onDeleteCuenta(cuenta)}
-                                  >
-                                    Eliminar
-                                  </button>
-                                </div>
-                              </td>
-                            </tr>
-                          ))
+                                    {tar.activo ? 'Activa' : 'Inactiva'}
+                                  </span>
+                                </td>
+                                <td>
+                                  <div className="row-actions">
+                                    <button
+                                      type="button"
+                                      className="btn btn--ghost btn--xs"
+                                      onClick={() => onEditTarifa(tar)}
+                                    >
+                                      Editar
+                                    </button>
+                                    <button
+                                      type="button"
+                                      className="btn btn--ghost btn--xs"
+                                      onClick={() => onToggleTarifaActivo(tar)}
+                                    >
+                                      {tar.activo ? 'Desactivar' : 'Activar'}
+                                    </button>
+                                    <button
+                                      type="button"
+                                      className="btn btn--danger-text btn--xs"
+                                      onClick={() => onDeleteTarifa(tar)}
+                                    >
+                                      Eliminar
+                                    </button>
+                                  </div>
+                                </td>
+                              </tr>
+                            );
+                          })
                         )}
                       </tbody>
                     </table>
@@ -342,7 +351,7 @@ export function ProveedorDetailView({
                 </div>
               </div>
 
-              {/* TAB 2: FLOTA ASOCIADA */}
+              {/* TAB 2: UNIDADES / FLOTA */}
               <div
                 role="tabpanel"
                 aria-labelledby="tab-prov-flota"

@@ -24,6 +24,8 @@ interface TarifarioServicioFormDialogProps {
   proveedores: ProveedorDto[];
   tarifa: TarifarioServicioDto | null;
   defaultServicioId?: string;
+  defaultProveedorId?: string;
+  lockProveedor?: boolean;
   onClose: () => void;
   onSubmit: (
     data: CreateTarifarioServicioInput | UpdateTarifarioServicioInput,
@@ -55,6 +57,8 @@ export function TarifarioServicioFormDialog({
   proveedores,
   tarifa,
   defaultServicioId,
+  defaultProveedorId,
+  lockProveedor = false,
   onClose,
   onSubmit,
 }: TarifarioServicioFormDialogProps) {
@@ -137,7 +141,7 @@ export function TarifarioServicioFormDialog({
       const preFlota = preselected ? servicioUsaCamposFlota(preselected) : false;
 
       setIdServicio(preselected?.idServicio ?? '');
-      setIdProveedor('');
+      setIdProveedor(defaultProveedorId ?? '');
       setDescripcion('');
       setUnidadCobro(
         preselected ? defaultUnidadCobroFromServicio(preselected.unidadMedida) : 'DIARIO',
@@ -156,7 +160,7 @@ export function TarifarioServicioFormDialog({
         else servicioSelectRef.current?.focus();
       });
     }
-  }, [open, tarifa, defaultServicioId, servicios]);
+  }, [open, tarifa, defaultServicioId, defaultProveedorId, servicios]);
 
   const handleServicioChange = (nextId: string) => {
     setIdServicio(nextId);
@@ -277,6 +281,7 @@ export function TarifarioServicioFormDialog({
               id={`${idPrefix}-prov`}
               name="idProveedor"
               value={idProveedor}
+              disabled={lockProveedor}
               onChange={(e) => setIdProveedor(e.target.value)}
             >
               <option value="">ACTIO (Propio)</option>

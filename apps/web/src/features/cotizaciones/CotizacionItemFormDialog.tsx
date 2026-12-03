@@ -298,9 +298,7 @@ export function CotizacionItemFormDialog({
     if (!nextUnidadId) return;
     const found = unidades.find((u) => u.idUnidad === nextUnidadId);
     if (!found) return;
-    if (!tipoUnidad.trim()) {
-      setTipoUnidad(found.tipoUnidad);
-    }
+    setTipoUnidad(found.tipoUnidad);
     if (found.idProveedor && !idProveedorAsignado) {
       setIdProveedorAsignado(found.idProveedor);
     }
@@ -663,6 +661,7 @@ export function CotizacionItemFormDialog({
                     list={`${idPrefix}-tipos-u`}
                     maxLength={60}
                     value={tipoUnidad}
+                    readOnly={Boolean(idUnidad)}
                     onChange={(e) => setTipoUnidad(e.target.value)}
                     placeholder="Ej. Camioneta Pickup, Sedán, Van"
                   />

@@ -1,4 +1,10 @@
-import type { CreateProveedorInput, ProveedorDto, UpdateProveedorInput } from '@actio/shared';
+import {
+  TIPO_CUENTA_BANCARIA_LABELS,
+  type CreateProveedorInput,
+  type CuentaBancariaProveedorDto,
+  type ProveedorDto,
+  type UpdateProveedorInput,
+} from '@actio/shared';
 import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
 import { ModalDialog } from '../../components/ModalDialog';
 import { UbigeoCascadeSelect } from '../../components/UbigeoCascadeSelect';
@@ -8,24 +14,37 @@ import { useFormValidationAria } from '../../lib/useFormValidationAria';
 interface ProveedorFormDialogProps {
   open: boolean;
   proveedor: ProveedorDto | null;
+  cuentasRefreshKey?: number;
   onClose: () => void;
   onSubmit: (data: CreateProveedorInput | UpdateProveedorInput) => Promise<void>;
+  onNewCuenta?: (proveedor: ProveedorDto) => void;
+  onEditCuenta?: (proveedor: ProveedorDto, cuenta: CuentaBancariaProveedorDto) => void;
+  onDeleteCuenta?: (proveedor: ProveedorDto, cuenta: CuentaBancariaProveedorDto) => void;
 }
 
 type AvailabilityStatus = 'idle' | 'checking' | 'available' | 'taken';
+type ModalTab = 'datos' | 'cuentas';
 
 const RUC_DNI_REGEX = /^(\d{8}|\d{11})$/;
 
 export function ProveedorFormDialog({
   open,
   proveedor,
+  cuentasRefreshKey = 0,
   onClose,
   onSubmit,
+  onNewCuenta,
+  onEditCuenta,
+  onDeleteCuenta,
 }: ProveedorFormDialogProps) {
   const formRef = useRef<HTMLFormElement>(null);
   const firstInputRef = useRef<HTMLInputElement>(null);
   const docInputRef = useRef<HTMLInputElement>(null);
   const idPrefix = useId();
+
+  const [modalTab, setModalTab] = useState<ModalTab>('datos');
+  const [cuentas, setCuentas] = useState<CuentaBancariaProveedorDto[]>([]);
+  const [loadingCuentas, setLoadingCuentas] = useState(false);
 
   const [docProveedor, setDocProveedor] = useState('');
   const [nomProveedor, setNomProveedor] = useState('');
@@ -44,6 +63,7 @@ export function ProveedorFormDialog({
 
   useEffect(() => {
     if (!open) return;
+    setModalTab('datos');
     setErrorMessage(null);
     setDocStatus('idle');
     docInputRef.current?.setCustomValidity('');
@@ -66,9 +86,30 @@ export function ProveedorFormDialog({
       setUbigeoDistInei('040101');
       setDirProveedor('');
       setActivo(true);
+      setCuentas([]);
     }
     requestAnimationFrame(() => firstInputRef.current?.focus());
   }, [open, proveedor]);
+
+  useEffect(() => {
+    if (!open || !proveedor) {
+      setCuentas([]);
+      return;
+    }
+    const controller = new AbortController();
+    setLoadingCuentas(true);
+    api
+      .listCuentasBancarias(proveedor.idProveedor, controller.signal)
+      .then((rows) => setCuentas(rows))
+      .catch((error: unknown) => {
+        if (error instanceof DOMException && error.name === 'AbortError') return;
+        setCuentas([]);
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) setLoadingCuentas(false);
+      });
+    return () => controller.abort();
+  }, [open, proveedor, cuentasRefreshKey]);
 
   useEffect(() => {
     if (!open) return;
@@ -177,11 +218,46 @@ export function ProveedorFormDialog({
   return (
     <ModalDialog
       open={open}
+      size={proveedor ? 'lg' : 'md'}
       title={proveedor ? 'Editar proveedor' : 'Nuevo proveedor'}
       subtitle="Registro maestro de subarrendador de flota, taller mecánico o proveedor de servicios."
       onClose={onClose}
     >
-      <form ref={formRef} onSubmit={handleSubmit} className="form-grid" noValidate>
+      {proveedor ? (
+        <div
+          role="tablist"
+          aria-label="Secciones de edición de proveedor"
+          className="tablist"
+          style={{ marginBottom: '1rem' }}
+        >
+          <button
+            type="button"
+            role="tab"
+            aria-selected={modalTab === 'datos'}
+            className="tab-btn"
+            onClick={() => setModalTab('datos')}
+          >
+            Datos generales
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={modalTab === 'cuentas'}
+            className="tab-btn"
+            onClick={() => setModalTab('cuentas')}
+          >
+            Cuentas bancarias ({cuentas.length})
+          </button>
+        </div>
+      ) : null}
+
+      <div role="tabpanel" hidden={Boolean(proveedor) && modalTab !== 'datos'}>
+        <form
+          ref={formRef}
+          onSubmit={handleSubmit}
+          className="form-grid"
+          noValidate
+        >
         {errorMessage ? (
           <div className="alert alert--error" role="alert">
             {errorMessage}
@@ -368,6 +444,122 @@ export function ProveedorFormDialog({
           </button>
         </div>
       </form>
+      </div>
+
+      {proveedor && modalTab === 'cuentas' ? (
+        <div className="form-grid">
+          <div className="subpanel-bar">
+            <p className="panel-subtitle">
+              Cuentas bancarias (PEN, USD o detracción Banco de la Nación) para pagos a este
+              proveedor.
+            </p>
+            {onNewCuenta ? (
+              <button
+                type="button"
+                className="btn btn--primary btn--sm"
+                onClick={() => onNewCuenta(proveedor)}
+              >
+                + Nueva cuenta
+              </button>
+            ) : null}
+          </div>
+
+          <div className="table-wrapper">
+            <table className="data-table data-table--cuentas">
+              <caption className="visually-hidden">Cuentas bancarias del proveedor</caption>
+              <thead>
+                <tr>
+                  <th scope="col">Banco</th>
+                  <th scope="col">Tipo</th>
+                  <th scope="col">Moneda</th>
+                  <th scope="col">N.º de cuenta / CCI</th>
+                  <th scope="col">Estado</th>
+                  <th scope="col">Acciones</th>
+                </tr>
+              </thead>
+              <tbody>
+                {loadingCuentas ? (
+                  <tr className="empty-row">
+                    <td colSpan={6} className="empty-cell">
+                      Cargando cuentas bancarias...
+                    </td>
+                  </tr>
+                ) : cuentas.length === 0 ? (
+                  <tr className="empty-row">
+                    <td colSpan={6} className="empty-cell">
+                      Este proveedor aún no tiene cuentas bancarias registradas.
+                    </td>
+                  </tr>
+                ) : (
+                  cuentas.map((cuenta) => (
+                    <tr key={cuenta.idCuentaBancaria}>
+                      <th scope="row">
+                        <strong>{cuenta.banco}</strong>
+                        {cuenta.esPrincipal ? (
+                          <span className="principal-badge">Principal</span>
+                        ) : null}
+                      </th>
+                      <td>
+                        <span className={`tipo-badge tipo-badge--${cuenta.tipoCuenta}`}>
+                          {TIPO_CUENTA_BANCARIA_LABELS[cuenta.tipoCuenta]}
+                        </span>
+                      </td>
+                      <td>
+                        <span className={`moneda-badge moneda-badge--${cuenta.moneda}`}>
+                          {cuenta.moneda}
+                        </span>
+                      </td>
+                      <td>
+                        <div className="contact-lines">
+                          <span className="mono">{cuenta.numeroCuenta}</span>
+                          {cuenta.cci ? (
+                            <span className="cell-sub mono">CCI: {cuenta.cci}</span>
+                          ) : null}
+                        </div>
+                      </td>
+                      <td>
+                        <span
+                          className={`status-pill ${cuenta.activo ? 'status-pill--ok' : 'status-pill--muted'}`}
+                        >
+                          {cuenta.activo ? 'Activa' : 'Inactiva'}
+                        </span>
+                      </td>
+                      <td>
+                        <div className="row-actions">
+                          {onEditCuenta ? (
+                            <button
+                              type="button"
+                              className="btn btn--ghost btn--xs"
+                              onClick={() => onEditCuenta(proveedor, cuenta)}
+                            >
+                              Editar
+                            </button>
+                          ) : null}
+                          {onDeleteCuenta ? (
+                            <button
+                              type="button"
+                              className="btn btn--danger-text btn--xs"
+                              onClick={() => onDeleteCuenta(proveedor, cuenta)}
+                            >
+                              Eliminar
+                            </button>
+                          ) : null}
+                        </div>
+                      </td>
+                    </tr>
+                  ))
+                )}
+              </tbody>
+            </table>
+          </div>
+
+          <div className="form-actions">
+            <button type="button" className="btn btn--secondary" onClick={onClose}>
+              Cerrar
+            </button>
+          </div>
+        </div>
+      ) : null}
     </ModalDialog>
   );
 }

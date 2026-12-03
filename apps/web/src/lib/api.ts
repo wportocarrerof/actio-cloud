@@ -335,6 +335,15 @@ export const api = {
     });
   },
 
+  listCuentasBancarias(
+    idProveedor: string,
+    signal?: AbortSignal,
+  ): Promise<CuentaBancariaProveedorDto[]> {
+    return requestJson<CuentaBancariaProveedorDto[]>(`/api/proveedores/${idProveedor}/cuentas`, {
+      signal,
+    });
+  },
+
   createCuentaBancaria(
     idProveedor: string,
     input: CreateCuentaBancariaInput,
@@ -587,6 +596,10 @@ export const api = {
     return requestJson<UnidadDocumentoDto>(`/api/unidad-documentos/${idDocumentoUnidad}/archivo`, {
       method: 'DELETE',
     });
+  },
+
+  listUnidadFotos(idUnidad: string, signal?: AbortSignal): Promise<UnidadFotoDto[]> {
+    return requestJson<UnidadFotoDto[]>(`/api/unidades/${idUnidad}/fotos`, { signal });
   },
 
   uploadUnidadFoto(idUnidad: string, formData: FormData): Promise<UnidadFotoDto> {

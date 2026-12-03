@@ -170,8 +170,8 @@ export function ProveedoresListView({
           <div>
             <h2 id="proveedores-panel-title">Directorio de proveedores</h2>
             <p className="panel-subtitle">
-              Haga clic en un proveedor o en «Gestionar» para abrir su ficha completa y cuentas
-              bancarias.
+              Haga clic en un proveedor o en «Gestionar» para ver sus servicios, tarifas y unidades;
+              use «Editar» para datos generales y cuentas bancarias.
             </p>
           </div>
           <span className="results-counter">
