@@ -12,6 +12,7 @@
     "test:watch": "vitest",
     "db:generate": "prisma generate",
     "db:migrate": "prisma migrate dev",
+    "db:migrate:deploy": "prisma migrate deploy",
     "db:seed": "tsx prisma/seed.ts",
     "db:status": "prisma migrate status",
     "db:studio": "prisma studio"
@@ -22,6 +23,7 @@
     "@fastify/helmet": "^13.2.0",
     "@fastify/multipart": "^10.1.9",
     "@fastify/rate-limit": "^11.3.0",
+    "@google-cloud/storage": "^9.0.0",
     "@prisma/client": "^6.8.2",
     "dotenv": "^16.5.0",
     "exceljs": "^4.4.0",
