@@ -21,6 +21,7 @@ import {
 import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
 import { ModalDialog } from '../../components/ModalDialog';
 import { ApiClientError, api } from '../../lib/api';
+import { useEmpresaConfig } from '../../lib/useEmpresaConfig';
 import { useFormValidationAria } from '../../lib/useFormValidationAria';
 
 export type CotizacionEditSection = 'all' | 'cabecera' | 'condiciones' | 'interno';
@@ -48,6 +49,15 @@ function swapIgvSentence(text: string, incluyeIgv: boolean): string {
     return text.replace(/Tarifa no incluye IGV \(18%\)\./i, 'Tarifa incluye IGV (18%).');
   }
   return text.replace(/Tarifa incluye IGV \(18%\)\./i, 'Tarifa no incluye IGV (18%).');
+}
+
+function buildDefaultCondicionesFlota(
+  condicionesEmpresa: string | null | undefined,
+  incluyeIgv: boolean,
+): string {
+  const base = swapIgvSentence(DEFAULT_CONDICIONES_FLOTA, incluyeIgv);
+  const extra = condicionesEmpresa?.trim();
+  return extra ? `${base}\n\n${extra}` : base;
 }
 
 function todayIsoDate(): string {
@@ -83,6 +93,8 @@ export function CotizacionFormDialog({
   const showSectionHeadings = activeSection === 'all';
 
   const formRef = useRef<HTMLFormElement>(null);
+  const condicionesTouchedRef = useRef(false);
+  const { empresa } = useEmpresaConfig(open && !isEdit);
 
   const [codigoCotizacion, setCodigoCotizacion] = useState('');
   const [idCliente, setIdCliente] = useState('');
@@ -134,6 +146,7 @@ export function CotizacionFormDialog({
   // Inicializar valores cuando se abre el modal
   useEffect(() => {
     if (!open) return;
+    condicionesTouchedRef.current = false;
     setFormError(null);
     setCodigoTaken(null);
 
@@ -173,6 +186,13 @@ export function CotizacionFormDialog({
       setObservaciones('');
     }
   }, [open, cotizacion, clientes]);
+
+  // Prellenar condiciones generales desde Empresa al crear una nueva cotización de flota
+  useEffect(() => {
+    if (!open || isEdit || condicionesTouchedRef.current) return;
+    if (!modalidadServicioUsaOperacion(modalidadServicio)) return;
+    setCondicionesPago(buildDefaultCondicionesFlota(empresa?.condicionesCotizacion, incluyeIgv));
+  }, [open, isEdit, empresa?.condicionesCotizacion, modalidadServicio, incluyeIgv]);
 
   // Cargar operaciones y contactos del cliente seleccionado solo cuando la cabecera es visible
   useEffect(() => {
@@ -264,23 +284,15 @@ export function CotizacionFormDialog({
     setModalidadServicio(nextModalidad);
     if (!modalidadServicioUsaOperacion(nextModalidad)) {
       setModalidadOperativa('');
-      if (
-        !isEdit &&
-        (condicionesPago === DEFAULT_CONDICIONES_FLOTA ||
-          condicionesPago === swapIgvSentence(DEFAULT_CONDICIONES_FLOTA, true))
-      ) {
+      if (!isEdit && !condicionesTouchedRef.current) {
         setCondicionesPago(swapIgvSentence(DEFAULT_CONDICIONES_IMPLEMENTACION, incluyeIgv));
       }
     } else {
       if (modalidadServicioRequiereOperacion(nextModalidad) && !modalidadOperativa) {
         setModalidadOperativa('MAQUINA_SECA');
       }
-      if (
-        !isEdit &&
-        (condicionesPago === DEFAULT_CONDICIONES_IMPLEMENTACION ||
-          condicionesPago === swapIgvSentence(DEFAULT_CONDICIONES_IMPLEMENTACION, true))
-      ) {
-        setCondicionesPago(swapIgvSentence(DEFAULT_CONDICIONES_FLOTA, incluyeIgv));
+      if (!isEdit && !condicionesTouchedRef.current) {
+        setCondicionesPago(buildDefaultCondicionesFlota(empresa?.condicionesCotizacion, incluyeIgv));
       }
     }
   };
@@ -724,7 +736,10 @@ export function CotizacionFormDialog({
                 rows={8}
                 maxLength={10000}
                 value={condicionesPago}
-                onChange={(e) => setCondicionesPago(e.target.value)}
+                onChange={(e) => {
+                  condicionesTouchedRef.current = true;
+                  setCondicionesPago(e.target.value);
+                }}
               />
             </div>
           </>

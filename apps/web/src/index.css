@@ -3728,11 +3728,6 @@ button:focus-visible {
   line-height: 1.55;
 }
 
-.print-condition-paragraph--general {
-  margin-top: 0.7rem;
-  color: #334155;
-}
-
 /* Panel interno separado (debajo de la hoja de cotización, no imprimible) */
 .quote-internal-panel {
   background: var(--surface-subtle);

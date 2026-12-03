@@ -749,7 +749,8 @@ export function EmpresaPage() {
                   Condiciones generales en propuestas de cotización
                 </label>
                 <span className="field-hint">
-                  Se incluye automáticamente al imprimir o exportar una propuesta económica.
+                  Se carga como plantilla inicial en «Forma de pago y condiciones comerciales» al
+                  crear nuevas cotizaciones de flota (editable por cotización).
                 </span>
                 <textarea
                   id={`${idPrefix}-condiciones`}

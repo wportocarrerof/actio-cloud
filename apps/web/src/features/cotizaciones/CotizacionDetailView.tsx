@@ -3,7 +3,6 @@ import {
   ESTADO_COTIZACION_LABELS,
   MODALIDAD_OPERATIVA_LABELS,
   MODALIDAD_SERVICIO_LABELS,
-  modalidadServicioUsaOperacion,
   TRANSICIONES_ESTADO_COTIZACION,
   UNIDAD_COBRO_TARIFA_LABELS,
   type CotizacionDetalleDto,
@@ -48,9 +47,6 @@ const moneyFmt = new Intl.NumberFormat('es-PE', {
   maximumFractionDigits: 2,
 });
 const intFmt = new Intl.NumberFormat('es-PE');
-
-const DEFAULT_CONDICIONES_GENERALES =
-  'Incluye monitoreo GPS, SOAT vigente, póliza de seguro y mantenimiento preventivo cada 5,000 km. No incluye correctivos, siniestros ni desgastes prematuros imputables a la operación.';
 
 function formatMoney(moneda: Moneda, value: string | number): string {
   const num = typeof value === 'string' ? Number(value) : value;
@@ -172,7 +168,6 @@ interface CotizacionDocumentSheetProps {
   cotizacion: CotizacionDetalleDto;
   companyData: DocumentCompanyPreviewData | null;
   docMeta: DocumentHeaderMetaItem[];
-  condicionesGenerales: string | null;
   interactive: boolean;
   isLocked: boolean;
   tableCaptionId?: string;
@@ -188,7 +183,6 @@ function CotizacionDocumentSheet({
   cotizacion,
   companyData,
   docMeta,
-  condicionesGenerales,
   interactive,
   isLocked,
   tableCaptionId,
@@ -528,12 +522,6 @@ function CotizacionDocumentSheet({
         </div>
       ) : null}
 
-      {condicionesGenerales ? (
-        <p className="print-condition-paragraph print-condition-paragraph--general multiline-text">
-          {condicionesGenerales}
-        </p>
-      ) : null}
-
       <DocumentCompanyBankAccounts
         company={companyData}
         sectionTitle={`${bankSectionNumber}.- CUENTAS BANCARIAS PARA DEPÓSITO Y DETRACCIÓN`}
@@ -567,7 +555,6 @@ export function CotizacionDetailView({
   const { empresa } = useEmpresaConfig(true);
 
   const isLocked = cotizacion.estado === 'APROBADA';
-  const esFlota = modalidadServicioUsaOperacion(cotizacion.modalidadServicio);
   const transicionesDisponibles = TRANSICIONES_ESTADO_COTIZACION[cotizacion.estado];
 
   const companyData = useMemo(
@@ -588,10 +575,6 @@ export function CotizacionDetailView({
     }
     return items;
   }, [cotizacion.fechaEmision, cotizacion.fechaVigencia]);
-
-  const condicionesGenerales = esFlota
-    ? empresa?.condicionesCotizacion?.trim() || DEFAULT_CONDICIONES_GENERALES
-    : null;
 
   const itemsTercerizados = useMemo(
     () =>
@@ -718,7 +701,6 @@ export function CotizacionDetailView({
           cotizacion={cotizacion}
           companyData={companyData}
           docMeta={docMeta}
-          condicionesGenerales={condicionesGenerales}
           interactive
           isLocked={isLocked}
           tableCaptionId={itemsCaptionId}
@@ -876,7 +858,6 @@ export function CotizacionDetailView({
             cotizacion={cotizacion}
             companyData={companyData}
             docMeta={docMeta}
-            condicionesGenerales={condicionesGenerales}
             interactive={false}
             isLocked={isLocked}
           />
