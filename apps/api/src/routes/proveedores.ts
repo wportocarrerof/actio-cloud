@@ -12,11 +12,11 @@ import {
   updateProveedorSchema,
   updateProveedorServicioSchema,
 } from '../domain/proveedores.js';
-import { resolveActorId } from '../lib/audit.js';
+import { buildActorOptions, resolveActorId } from '../lib/audit.js';
 import { proveedoresService } from '../services/proveedores.service.js';
 
 export async function proveedoresRoutes(app: FastifyInstance, options: { env: Env }): Promise<void> {
-  const actorOptions = { allowDevHeaderFallback: options.env.NODE_ENV !== 'production' };
+  const actorOptions = buildActorOptions(options.env);
 
   app.get('/api/proveedores', async (request) => {
     const query = listProveedoresQuerySchema.parse(request.query);

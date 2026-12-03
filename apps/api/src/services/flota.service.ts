@@ -41,6 +41,52 @@ import {
   type ArchivoSummaryRow,
 } from './archivos.service.js';
 
+async function softDeleteUnreferencedArchivosTx(
+  tx: Prisma.TransactionClient,
+  archivoIds: readonly string[],
+  actorId: string | null,
+): Promise<string[]> {
+  const uniqueIds = Array.from(new Set(archivoIds.filter(Boolean)));
+  if (uniqueIds.length === 0) return [];
+
+  const [stillReferencedByFotos, stillReferencedByDocs] = await Promise.all([
+    tx.unidadFoto.findMany({
+      where: { idArchivo: { in: uniqueIds }, eliminadoEn: null },
+      select: { idArchivo: true },
+    }),
+    tx.unidadDocumento.findMany({
+      where: { idArchivo: { in: uniqueIds }, eliminadoEn: null },
+      select: { idArchivo: true },
+    }),
+  ]);
+
+  const referenced = new Set<string>([
+    ...stillReferencedByFotos.map((r) => r.idArchivo),
+    ...stillReferencedByDocs
+      .map((r) => r.idArchivo)
+      .filter((id): id is string => typeof id === 'string'),
+  ]);
+
+  const deletableIds = uniqueIds.filter((id) => !referenced.has(id));
+  if (deletableIds.length === 0) return [];
+
+  const archivos = await tx.archivo.findMany({
+    where: { idArchivo: { in: deletableIds }, eliminadoEn: null },
+    select: { idArchivo: true, storageKey: true },
+  });
+  if (archivos.length === 0) return [];
+
+  await tx.archivo.updateMany({
+    where: {
+      idArchivo: { in: archivos.map((a) => a.idArchivo) },
+      eliminadoEn: null,
+    },
+    data: buildSoftDeleteData(actorId, false),
+  });
+
+  return archivos.map((a) => a.storageKey);
+}
+
 export function mapServicio(s: {
   idServicio: string;
   codigo: string;
@@ -542,8 +588,12 @@ export const flotaService = {
     return mapUnidad(updated);
   },
 
-  async deleteUnidad(idUnidad: string, actorId: string | null): Promise<void> {
-    await rawPrisma.$transaction(async (tx) => {
+  async deleteUnidad(
+    idUnidad: string,
+    actorId: string | null,
+    storage?: StorageAdapter,
+  ): Promise<void> {
+    const storageKeysToPurge = await rawPrisma.$transaction(async (tx) => {
       const locked = await tx.$queryRaw<Array<{ id_unidad: string }>>`
         SELECT id_unidad
         FROM public.unidades
@@ -580,6 +630,7 @@ export const flotaService = {
         select: { idArchivo: true },
       });
 
+      let keysToPurge: string[] = [];
       if (activeFotos.length > 0) {
         const softDeleteMeta = buildSoftDeleteData(actorId, false);
         await tx.unidadFoto.updateMany({
@@ -589,20 +640,22 @@ export const flotaService = {
             esPortada: false,
           },
         });
-        await tx.archivo.updateMany({
-          where: {
-            idArchivo: { in: activeFotos.map((f) => f.idArchivo) },
-            eliminadoEn: null,
-          },
-          data: softDeleteMeta,
-        });
+        keysToPurge = await softDeleteUnreferencedArchivosTx(
+          tx,
+          activeFotos.map((f) => f.idArchivo),
+          actorId,
+        );
       }
 
       await tx.unidad.update({
         where: { idUnidad },
         data: buildSoftDeleteData(actorId, true),
       });
+
+      return keysToPurge;
     });
+
+    await archivosService.purgeStorageKeysBestEffort(storage, storageKeysToPurge);
   },
 
   // ============================================================================
@@ -733,15 +786,15 @@ export const flotaService = {
     input: UpdateUnidadFotoParsed,
     actorId: string | null,
   ): Promise<UnidadFotoDto> {
-    const existing = await prisma.unidadFoto.findFirst({
-      where: { idFotoUnidad },
-      select: { idFotoUnidad: true, idUnidad: true, esPortada: true },
-    });
-    if (!existing) {
-      throw new AppError(404, 'FOTO_UNIDAD_NOT_FOUND', 'La fotografía solicitada no existe.');
-    }
-
     const updated = await rawPrisma.$transaction(async (tx) => {
+      const existing = await tx.unidadFoto.findFirst({
+        where: { idFotoUnidad, eliminadoEn: null },
+        select: { idFotoUnidad: true, idUnidad: true, esPortada: true },
+      });
+      if (!existing) {
+        throw new AppError(404, 'FOTO_UNIDAD_NOT_FOUND', 'La fotografía solicitada no existe.');
+      }
+
       if (input.esPortada === true) {
         await tx.$queryRaw`
           SELECT id_unidad
@@ -786,8 +839,12 @@ export const flotaService = {
     return mapFoto(updated);
   },
 
-  async deleteFotoUnidad(idFotoUnidad: string, actorId: string | null): Promise<void> {
-    await rawPrisma.$transaction(async (tx) => {
+  async deleteFotoUnidad(
+    idFotoUnidad: string,
+    actorId: string | null,
+    storage?: StorageAdapter,
+  ): Promise<void> {
+    const storageKeysToPurge = await rawPrisma.$transaction(async (tx) => {
       const existing = await tx.unidadFoto.findFirst({
         where: { idFotoUnidad, eliminadoEn: null },
         select: { idFotoUnidad: true, idUnidad: true, idArchivo: true, esPortada: true },
@@ -812,10 +869,11 @@ export const flotaService = {
         },
       });
 
-      await tx.archivo.updateMany({
-        where: { idArchivo: existing.idArchivo, eliminadoEn: null },
-        data: softDeleteMeta,
-      });
+      const keysToPurge = await softDeleteUnreferencedArchivosTx(
+        tx,
+        [existing.idArchivo],
+        actorId,
+      );
 
       // Si se eliminó la foto de portada, promover automáticamente la siguiente foto activa
       if (existing.esPortada) {
@@ -834,7 +892,11 @@ export const flotaService = {
           });
         }
       }
+
+      return keysToPurge;
     });
+
+    await archivosService.purgeStorageKeysBestEffort(storage, storageKeysToPurge);
   },
 
   // ============================================================================
@@ -983,7 +1045,7 @@ export const flotaService = {
     });
 
     try {
-      const updated = await rawPrisma.$transaction(async (tx) => {
+      const { doc, keysToPurge } = await rawPrisma.$transaction(async (tx) => {
         const currentDoc = await tx.unidadDocumento.findFirst({
           where: { idDocumentoUnidad, eliminadoEn: null },
           select: { idDocumentoUnidad: true, idArchivo: true },
@@ -1006,7 +1068,7 @@ export const flotaService = {
           select: ARCHIVO_SUMMARY_SELECT,
         });
 
-        const doc = await tx.unidadDocumento.update({
+        const updatedDoc = await tx.unidadDocumento.update({
           where: { idDocumentoUnidad },
           data: {
             idArchivo: archivo.idArchivo,
@@ -1019,17 +1081,15 @@ export const flotaService = {
           },
         });
 
-        if (currentDoc.idArchivo) {
-          await tx.archivo.updateMany({
-            where: { idArchivo: currentDoc.idArchivo, eliminadoEn: null },
-            data: buildSoftDeleteData(actorId, false),
-          });
-        }
+        const replacedKeys = currentDoc.idArchivo
+          ? await softDeleteUnreferencedArchivosTx(tx, [currentDoc.idArchivo], actorId)
+          : [];
 
-        return doc;
+        return { doc: updatedDoc, keysToPurge: replacedKeys };
       });
 
-      return mapDocumento(updated);
+      await archivosService.purgeStorageKeysBestEffort(storage, keysToPurge);
+      return mapDocumento(doc);
     } catch (error) {
       await storage.deleteObject(stored.storageKey).catch(() => undefined);
       throw error;
@@ -1039,8 +1099,9 @@ export const flotaService = {
   async deleteArchivoDocumentoUnidad(
     idDocumentoUnidad: string,
     actorId: string | null,
+    storage?: StorageAdapter,
   ): Promise<UnidadDocumentoDto> {
-    const updated = await rawPrisma.$transaction(async (tx) => {
+    const { doc, keysToPurge } = await rawPrisma.$transaction(async (tx) => {
       const existing = await tx.unidadDocumento.findFirst({
         where: { idDocumentoUnidad, eliminadoEn: null },
         select: { idDocumentoUnidad: true, idArchivo: true },
@@ -1049,7 +1110,7 @@ export const flotaService = {
         throw new AppError(404, 'DOCUMENTO_UNIDAD_NOT_FOUND', 'El documento vehicular no existe.');
       }
 
-      const doc = await tx.unidadDocumento.update({
+      const updatedDoc = await tx.unidadDocumento.update({
         where: { idDocumentoUnidad },
         data: {
           idArchivo: null,
@@ -1062,21 +1123,23 @@ export const flotaService = {
         },
       });
 
-      if (existing.idArchivo) {
-        await tx.archivo.updateMany({
-          where: { idArchivo: existing.idArchivo, eliminadoEn: null },
-          data: buildSoftDeleteData(actorId, false),
-        });
-      }
+      const removedKeys = existing.idArchivo
+        ? await softDeleteUnreferencedArchivosTx(tx, [existing.idArchivo], actorId)
+        : [];
 
-      return doc;
+      return { doc: updatedDoc, keysToPurge: removedKeys };
     });
 
-    return mapDocumento(updated);
+    await archivosService.purgeStorageKeysBestEffort(storage, keysToPurge);
+    return mapDocumento(doc);
   },
 
-  async deleteDocumentoUnidad(idDocumentoUnidad: string, actorId: string | null): Promise<void> {
-    await rawPrisma.$transaction(async (tx) => {
+  async deleteDocumentoUnidad(
+    idDocumentoUnidad: string,
+    actorId: string | null,
+    storage?: StorageAdapter,
+  ): Promise<void> {
+    const keysToPurge = await rawPrisma.$transaction(async (tx) => {
       const existing = await tx.unidadDocumento.findFirst({
         where: { idDocumentoUnidad, eliminadoEn: null },
         select: { idDocumentoUnidad: true, idArchivo: true },
@@ -1091,12 +1154,12 @@ export const flotaService = {
       });
 
       if (existing.idArchivo) {
-        await tx.archivo.updateMany({
-          where: { idArchivo: existing.idArchivo, eliminadoEn: null },
-          data: buildSoftDeleteData(actorId, false),
-        });
+        return softDeleteUnreferencedArchivosTx(tx, [existing.idArchivo], actorId);
       }
+      return [];
     });
+
+    await archivosService.purgeStorageKeysBestEffort(storage, keysToPurge);
   },
 
   async listServicios(filters: {

@@ -1,6 +1,7 @@
 import type { RolUsuario } from '@actio/shared';
 import type { FastifyRequest } from 'fastify';
 import { z } from 'zod';
+import type { Env } from '../config/env.js';
 import { prisma } from './prisma.js';
 
 export interface AuthenticatedActor {
@@ -22,6 +23,19 @@ export interface ResolveActorOptions {
    * validando siempre contra un usuario activo en BD. En producción debe permanecer en `false`.
    */
   allowDevHeaderFallback?: boolean;
+}
+
+/**
+ * Construye las opciones de resolución de actor a partir del entorno.
+ * El fallback por cabecera `x-actor-id` queda deshabilitado por defecto y requiere
+ * habilitación explícita (`ALLOW_DEV_ACTOR_HEADER=true`) fuera de producción.
+ */
+export function buildActorOptions(
+  env: Pick<Env, 'NODE_ENV' | 'ALLOW_DEV_ACTOR_HEADER'>,
+): ResolveActorOptions {
+  return {
+    allowDevHeaderFallback: env.NODE_ENV !== 'production' && env.ALLOW_DEV_ACTOR_HEADER === true,
+  };
 }
 
 /**

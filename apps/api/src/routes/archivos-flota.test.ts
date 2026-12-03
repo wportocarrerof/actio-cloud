@@ -234,12 +234,20 @@ describe('Integración — Registro fotográfico de unidades y adjuntos en docum
       expect(detalle.fotoPortadaUrl).toBe(foto2.archivo.url);
       expect(detalle.fotos.filter((f) => f.esPortada)).toHaveLength(1);
 
-      // 5. Eliminar foto2 (portada) -> debe promover automáticamente a foto1 y devolver 404 al pedir archivo eliminado
+      // 5. Eliminar foto2 (portada) -> debe promover automáticamente a foto1, devolver 404 y purgar el binario físico
+      const foto2ArchivoRow = await rawPrisma.archivo.findUnique({
+        where: { idArchivo: foto2.idArchivo },
+        select: { storageKey: true },
+      });
+      expect(foto2ArchivoRow?.storageKey).toBeTruthy();
+      expect(await storage.exists(foto2ArchivoRow!.storageKey)).toBe(true);
+
       const delRes = await app.inject({
         method: 'DELETE',
         url: `/api/unidad-fotos/${foto2.idFotoUnidad}`,
       });
       expect(delRes.statusCode).toBe(204);
+      expect(await storage.exists(foto2ArchivoRow!.storageKey)).toBe(false);
 
       const deletedBin = await app.inject({ method: 'GET', url: foto2.archivo.url });
       expect(deletedBin.statusCode).toBe(404);
@@ -289,7 +297,15 @@ describe('Integración — Registro fotográfico de unidades y adjuntos en docum
       const pdfBin = await app.inject({ method: 'GET', url: docWithPdf.archivo!.url });
       expect(pdfBin.statusCode).toBe(200);
       expect(pdfBin.headers['content-type']).toBe('application/pdf');
+      expect(pdfBin.headers['content-security-policy']).toContain("frame-ancestors 'self'");
       expect(pdfBin.rawPayload.equals(VALID_PDF)).toBe(true);
+
+      const pdfArchivoRow = await rawPrisma.archivo.findUnique({
+        where: { idArchivo: docWithPdf.idArchivo! },
+        select: { storageKey: true },
+      });
+      expect(pdfArchivoRow?.storageKey).toBeTruthy();
+      expect(await storage.exists(pdfArchivoRow!.storageKey)).toBe(true);
 
       // Quitar adjunto
       const delAdjRes = await app.inject({
@@ -300,6 +316,7 @@ describe('Integración — Registro fotográfico de unidades y adjuntos en docum
       const docWithoutPdf = delAdjRes.json<UnidadDocumentoDto>();
       expect(docWithoutPdf.idArchivo).toBeNull();
       expect(docWithoutPdf.archivo).toBeNull();
+      expect(await storage.exists(pdfArchivoRow!.storageKey)).toBe(false);
 
       // El archivo anterior quedó soft-deleted y devuelve 404
       const oldPdfRes = await app.inject({ method: 'GET', url: docWithPdf.archivo!.url });

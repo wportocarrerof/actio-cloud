@@ -10,7 +10,7 @@ import {
   updateUnidadDocumentoSchema,
   updateUnidadSchema,
 } from '../domain/flota.js';
-import { resolveActorId } from '../lib/audit.js';
+import { buildActorOptions, resolveActorId } from '../lib/audit.js';
 import { readSingleMultipartUpload } from '../lib/multipart.js';
 import type { StorageAdapter } from '../lib/storage.js';
 import { flotaService } from '../services/flota.service.js';
@@ -19,7 +19,11 @@ export async function flotaRoutes(
   app: FastifyInstance,
   options: { env: Env; storage: StorageAdapter },
 ): Promise<void> {
-  const actorOptions = { allowDevHeaderFallback: options.env.NODE_ENV !== 'production' };
+  const actorOptions = buildActorOptions(options.env);
+  const uploadRateLimit = {
+    max: options.env.NODE_ENV === 'test' ? 1000 : 25,
+    timeWindow: '1 minute',
+  };
 
   app.get('/api/unidades', async (request) => {
     const query = listUnidadesQuerySchema.parse(request.query);
@@ -61,7 +65,7 @@ export async function flotaRoutes(
     async (request, reply) => {
       const idUnidad = uuidSchema.parse(request.params.idUnidad);
       const actorId = await resolveActorId(request, actorOptions);
-      await flotaService.deleteUnidad(idUnidad, actorId);
+      await flotaService.deleteUnidad(idUnidad, actorId, options.storage);
       return reply.code(204).send();
     },
   );
@@ -77,6 +81,7 @@ export async function flotaRoutes(
 
   app.post<{ Params: { idUnidad: string } }>(
     '/api/unidades/:idUnidad/fotos',
+    { config: { rateLimit: uploadRateLimit } },
     async (request, reply) => {
       const idUnidad = uuidSchema.parse(request.params.idUnidad);
       const { file, fields } = await readSingleMultipartUpload(request);
@@ -108,7 +113,7 @@ export async function flotaRoutes(
     async (request, reply) => {
       const idFotoUnidad = uuidSchema.parse(request.params.idFotoUnidad);
       const actorId = await resolveActorId(request, actorOptions);
-      await flotaService.deleteFotoUnidad(idFotoUnidad, actorId);
+      await flotaService.deleteFotoUnidad(idFotoUnidad, actorId, options.storage);
       return reply.code(204).send();
     },
   );
@@ -145,6 +150,7 @@ export async function flotaRoutes(
 
   app.put<{ Params: { idDocumentoUnidad: string } }>(
     '/api/unidad-documentos/:idDocumentoUnidad/archivo',
+    { config: { rateLimit: uploadRateLimit } },
     async (request) => {
       const idDocumentoUnidad = uuidSchema.parse(request.params.idDocumentoUnidad);
       const { file } = await readSingleMultipartUpload(request);
@@ -163,7 +169,11 @@ export async function flotaRoutes(
     async (request) => {
       const idDocumentoUnidad = uuidSchema.parse(request.params.idDocumentoUnidad);
       const actorId = await resolveActorId(request, actorOptions);
-      return flotaService.deleteArchivoDocumentoUnidad(idDocumentoUnidad, actorId);
+      return flotaService.deleteArchivoDocumentoUnidad(
+        idDocumentoUnidad,
+        actorId,
+        options.storage,
+      );
     },
   );
 
@@ -172,7 +182,7 @@ export async function flotaRoutes(
     async (request, reply) => {
       const idDocumentoUnidad = uuidSchema.parse(request.params.idDocumentoUnidad);
       const actorId = await resolveActorId(request, actorOptions);
-      await flotaService.deleteDocumentoUnidad(idDocumentoUnidad, actorId);
+      await flotaService.deleteDocumentoUnidad(idDocumentoUnidad, actorId, options.storage);
       return reply.code(204).send();
     },
   );

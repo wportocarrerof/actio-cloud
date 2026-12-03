@@ -110,6 +110,24 @@ export function validateUploadedFile<T extends SupportedBinaryMimeType>(
     };
   }
 
+  if (detected === 'application/pdf') {
+    const tail = bytes.subarray(Math.max(0, bytes.length - 1024)).toString('latin1');
+    if (!tail.includes('%%EOF')) {
+      return {
+        ok: false,
+        message: `El archivo PDF de ${options.label} está incompleto o dañado.`,
+      };
+    }
+
+    const pdfLatin1 = bytes.toString('latin1');
+    if (/\/(?:JavaScript|Launch|RichMedia|SubmitForm)\b/.test(pdfLatin1)) {
+      return {
+        ok: false,
+        message: 'Por seguridad no se admiten archivos PDF con scripts o acciones ejecutables.',
+      };
+    }
+  }
+
   const sha256 = createHash('sha256').update(bytes).digest('hex');
   return {
     ok: true,

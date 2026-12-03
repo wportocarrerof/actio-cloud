@@ -1,6 +1,6 @@
 import type { FastifyRequest } from 'fastify';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { resolveActorId } from './audit.js';
+import { buildActorOptions, resolveActorId } from './audit.js';
 import { prisma } from './prisma.js';
 
 const USER_ID = '11111111-1111-4111-8111-111111111111';
@@ -55,5 +55,20 @@ describe('audit — resolveActorId', () => {
     expect(await resolveActorId(unknownReq, { allowDevHeaderFallback: true })).toBeNull();
     expect(await resolveActorId(invalidReq, { allowDevHeaderFallback: true })).toBeNull();
     expect(findSpy).toHaveBeenCalledTimes(2);
+  });
+
+  it('deshabilita x-actor-id por defecto en buildActorOptions y lo prohíbe siempre en producción', () => {
+    expect(buildActorOptions({ NODE_ENV: 'development' })).toEqual({
+      allowDevHeaderFallback: false,
+    });
+    expect(buildActorOptions({ NODE_ENV: 'test', ALLOW_DEV_ACTOR_HEADER: false })).toEqual({
+      allowDevHeaderFallback: false,
+    });
+    expect(buildActorOptions({ NODE_ENV: 'development', ALLOW_DEV_ACTOR_HEADER: true })).toEqual({
+      allowDevHeaderFallback: true,
+    });
+    expect(buildActorOptions({ NODE_ENV: 'production', ALLOW_DEV_ACTOR_HEADER: true })).toEqual({
+      allowDevHeaderFallback: false,
+    });
   });
 });

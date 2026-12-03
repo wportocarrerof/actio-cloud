@@ -10,14 +10,14 @@ import {
   updateCotizacionItemSchema,
   updateCotizacionSchema,
 } from '../domain/cotizaciones.js';
-import { resolveActorId } from '../lib/audit.js';
+import { buildActorOptions, resolveActorId } from '../lib/audit.js';
 import { cotizacionesService } from '../services/cotizaciones.service.js';
 
 export async function cotizacionesRoutes(
   app: FastifyInstance,
   options: { env: Env },
 ): Promise<void> {
-  const actorOptions = { allowDevHeaderFallback: options.env.NODE_ENV !== 'production' };
+  const actorOptions = buildActorOptions(options.env);
 
   app.get('/api/cotizaciones', async (request) => {
     const query = listCotizacionesQuerySchema.parse(request.query);

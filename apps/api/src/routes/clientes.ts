@@ -11,11 +11,11 @@ import {
   updateOperacionSchema,
   uuidSchema,
 } from '../domain/clientes.js';
-import { resolveActorId } from '../lib/audit.js';
+import { buildActorOptions, resolveActorId } from '../lib/audit.js';
 import { clientesService } from '../services/clientes.service.js';
 
 export async function clientesRoutes(app: FastifyInstance, options: { env: Env }): Promise<void> {
-  const actorOptions = { allowDevHeaderFallback: options.env.NODE_ENV !== 'production' };
+  const actorOptions = buildActorOptions(options.env);
 
   app.get('/api/clientes', async (request) => {
     const query = listClientesQuerySchema.parse(request.query);

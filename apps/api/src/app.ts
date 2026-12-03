@@ -29,12 +29,13 @@ export interface BuildAppOptions {
 const MAX_JSON_BODY_BYTES = 64 * 1024; // 64 KiB suficiente para DTOs de maestros
 const MAX_MULTIPART_FILE_BYTES = DOCUMENTO_ADJUNTO_MAX_BYTES + 1024 * 1024; // 11 MiB (permite que dominio responda 400 claro si excede 8/10 MB)
 
+const DEV_LOCALHOST_ORIGIN_REGEX = /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/;
 const DEV_LAN_ORIGIN_REGEX =
-  /^http:\/\/(localhost|127\.0\.0\.1|192\.168\.\d{1,3}\.\d{1,3}|10\.\d{1,3}\.\d{1,3}\.\d{1,3}|172\.(1[6-9]|2\d|3[0-1])\.\d{1,3}\.\d{1,3})(:\d+)?$/;
+  /^http:\/\/(192\.168\.\d{1,3}\.\d{1,3}|10\.\d{1,3}\.\d{1,3}\.\d{1,3}|172\.(1[6-9]|2\d|3[0-1])\.\d{1,3}\.\d{1,3})(:\d+)?$/;
 
 function buildCorsOrigin(env: Env) {
   const allowed = env.CORS_ORIGIN.split(',')
-    .map((v) => v.trim())
+    .map((v) => v.trim().replace(/\/+$/, ''))
     .filter(Boolean);
 
   if (env.NODE_ENV !== 'development') {
@@ -42,7 +43,12 @@ function buildCorsOrigin(env: Env) {
   }
 
   return (origin: string | undefined, callback: (err: Error | null, allow: boolean) => void) => {
-    if (!origin || allowed.includes(origin) || DEV_LAN_ORIGIN_REGEX.test(origin)) {
+    if (
+      !origin ||
+      allowed.includes(origin) ||
+      DEV_LOCALHOST_ORIGIN_REGEX.test(origin) ||
+      (env.ALLOW_DEV_LAN_CORS === true && DEV_LAN_ORIGIN_REGEX.test(origin))
+    ) {
       callback(null, true);
       return;
     }

@@ -38,7 +38,10 @@ describe('Rutas Módulo 2 — Gestión de Cotizaciones (integración HTTP + Post
       where: { moneda: 'USD' },
       select: { idTarifaServicio: true },
     });
-    const unidad = await prisma.unidad.findFirst({ select: { idUnidad: true } });
+    const unidad = await prisma.unidad.findFirst({
+      where: { NOT: { placa: { startsWith: 'TST-' } } },
+      select: { idUnidad: true },
+    });
 
     if (!cliente || !cliente.operaciones[0] || !proveedor || !tarifa || !unidad) {
       throw new Error('Faltan datos semilla de Módulo 1 en actio_dev para ejecutar las pruebas.');
