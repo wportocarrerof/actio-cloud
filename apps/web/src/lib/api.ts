@@ -583,6 +583,7 @@ export const api = {
       q?: string;
       categoria?: 'all' | CategoriaServicio;
       idServicio?: string;
+      idProveedor?: string;
       modalidadServicio?: 'all' | ModalidadServicio;
       modalidadOperativa?: 'all' | ModalidadOperativa;
       moneda?: 'all' | Moneda;
@@ -596,6 +597,7 @@ export const api = {
       params.set('categoria', filters.categoria);
     }
     if (filters.idServicio) params.set('idServicio', filters.idServicio);
+    if (filters.idProveedor) params.set('idProveedor', filters.idProveedor);
     if (filters.modalidadServicio && filters.modalidadServicio !== 'all') {
       params.set('modalidadServicio', filters.modalidadServicio);
     }

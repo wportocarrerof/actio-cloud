@@ -1,6 +1,7 @@
 import {
   modalidadServicioRequiereOperacion,
   modalidadServicioUsaOperacion,
+  servicioUsaCamposFlota,
   type CanalOrigenCotizacion,
   type CotizacionDetalleDto,
   type CotizacionDisponibilidadDto,
@@ -467,25 +468,42 @@ async function validateItemReferences(
     idUnidad: string | null;
     idProveedorAsignado: string | null;
   },
-): Promise<void> {
+): Promise<{ resolvedIdServicio: string | null; permiteCamposVehiculo: boolean }> {
+  let resolvedIdServicio = params.idServicio;
+
   if (params.idTarifaServicio) {
     const tarifa = await tx.tarifarioServicio.findFirst({
       where: { idTarifaServicio: params.idTarifaServicio, eliminadoEn: null },
-      select: { idTarifaServicio: true },
+      select: { idTarifaServicio: true, idServicio: true },
     });
     if (!tarifa) {
       throw new AppError(
         400,
         'TARIFA_SERVICIO_NOT_FOUND',
-        'La tarifa de venta referenciada no existe o fue eliminada.',
+        'La tarifa referenciada no existe o fue eliminada.',
       );
     }
+    if (resolvedIdServicio && resolvedIdServicio !== tarifa.idServicio) {
+      throw new AppError(
+        400,
+        'TARIFA_SERVICIO_MISMATCH',
+        'La tarifa seleccionada no corresponde al servicio elegido.',
+      );
+    }
+    resolvedIdServicio = tarifa.idServicio;
   }
 
-  if (params.idServicio) {
+  let permiteCamposVehiculo = true;
+  if (resolvedIdServicio) {
     const servicio = await tx.servicio.findFirst({
-      where: { idServicio: params.idServicio, eliminadoEn: null },
-      select: { idServicio: true },
+      where: { idServicio: resolvedIdServicio, eliminadoEn: null },
+      select: {
+        idServicio: true,
+        categoria: true,
+        vinculoUnidad: true,
+        requiereKm: true,
+        aplicaModalidad: true,
+      },
     });
     if (!servicio) {
       throw new AppError(
@@ -494,9 +512,10 @@ async function validateItemReferences(
         'El servicio del catálogo seleccionado no existe o fue eliminado.',
       );
     }
+    permiteCamposVehiculo = servicioUsaCamposFlota(servicio);
   }
 
-  if (params.idUnidad) {
+  if (params.idUnidad && permiteCamposVehiculo) {
     const unidad = await tx.unidad.findFirst({
       where: { idUnidad: params.idUnidad, eliminadoEn: null },
       select: { idUnidad: true },
@@ -523,6 +542,8 @@ async function validateItemReferences(
       );
     }
   }
+
+  return { resolvedIdServicio, permiteCamposVehiculo };
 }
 
 async function recalculateCotizacionTotalsTx(
@@ -668,13 +689,16 @@ export const cotizacionesService = {
       );
 
       const itemsInput = input.items ?? [];
+      const validatedRefs: Array<{ resolvedIdServicio: string | null; permiteCamposVehiculo: boolean }> =
+        [];
       for (const item of itemsInput) {
-        await validateItemReferences(tx, {
+        const ref = await validateItemReferences(tx, {
           idTarifaServicio: item.idTarifaServicio ?? null,
           idServicio: item.idServicio ?? null,
           idUnidad: item.idUnidad ?? null,
           idProveedorAsignado: item.idProveedorAsignado ?? null,
         });
+        validatedRefs.push(ref);
       }
 
       const codigoCotizacion =
@@ -682,6 +706,7 @@ export const cotizacionesService = {
         (await generateCodigoCotizacion(tx, codigoPrefijo, fechaEmision));
 
       const preparedItems = itemsInput.map((item, idx) => {
+        const ref = validatedRefs[idx]!;
         const subtotalLinea = calcularSubtotalItemCotizacion({
           cantidadUnidades: item.cantidadUnidades,
           cantidadPeriodos: item.cantidadPeriodos,
@@ -691,18 +716,20 @@ export const cotizacionesService = {
         return {
           orden: item.orden ?? idx + 1,
           idTarifaServicio: item.idTarifaServicio ?? null,
-          idServicio: item.idServicio ?? null,
-          idUnidad: item.idUnidad ?? null,
+          idServicio: ref.resolvedIdServicio,
+          idUnidad: ref.permiteCamposVehiculo ? (item.idUnidad ?? null) : null,
           idProveedorAsignado: item.idProveedorAsignado ?? null,
-          tipoUnidad: item.tipoUnidad ?? null,
+          tipoUnidad: ref.permiteCamposVehiculo ? (item.tipoUnidad ?? null) : null,
           descripcion: item.descripcion,
           cantidadUnidades: item.cantidadUnidades,
           cantidadPeriodos: item.cantidadPeriodos.toFixed(2),
           unidadCobro: item.unidadCobro,
           tarifaPactada: item.tarifaPactada.toFixed(2),
-          kmLibreIncluido: item.kmLibreIncluido ?? null,
+          kmLibreIncluido: ref.permiteCamposVehiculo ? (item.kmLibreIncluido ?? null) : null,
           tarifaKmExcedente:
-            item.tarifaKmExcedente !== undefined && item.tarifaKmExcedente !== null
+            ref.permiteCamposVehiculo &&
+            item.tarifaKmExcedente !== undefined &&
+            item.tarifaKmExcedente !== null
               ? item.tarifaKmExcedente.toFixed(4)
               : null,
           tarifaProveedorPactada:
@@ -1110,7 +1137,7 @@ export const cotizacionesService = {
 
       assertCotizacionEditable(cotizacion.estado);
 
-      await validateItemReferences(tx, {
+      const ref = await validateItemReferences(tx, {
         idTarifaServicio: input.idTarifaServicio ?? null,
         idServicio: input.idServicio ?? null,
         idUnidad: input.idUnidad ?? null,
@@ -1138,18 +1165,20 @@ export const cotizacionesService = {
           idCotizacion,
           orden: nextOrden,
           idTarifaServicio: input.idTarifaServicio ?? null,
-          idServicio: input.idServicio ?? null,
-          idUnidad: input.idUnidad ?? null,
+          idServicio: ref.resolvedIdServicio,
+          idUnidad: ref.permiteCamposVehiculo ? (input.idUnidad ?? null) : null,
           idProveedorAsignado: input.idProveedorAsignado ?? null,
-          tipoUnidad: input.tipoUnidad ?? null,
+          tipoUnidad: ref.permiteCamposVehiculo ? (input.tipoUnidad ?? null) : null,
           descripcion: input.descripcion,
           cantidadUnidades: input.cantidadUnidades,
           cantidadPeriodos: input.cantidadPeriodos.toFixed(2),
           unidadCobro: input.unidadCobro,
           tarifaPactada: input.tarifaPactada.toFixed(2),
-          kmLibreIncluido: input.kmLibreIncluido ?? null,
+          kmLibreIncluido: ref.permiteCamposVehiculo ? (input.kmLibreIncluido ?? null) : null,
           tarifaKmExcedente:
-            input.tarifaKmExcedente !== undefined && input.tarifaKmExcedente !== null
+            ref.permiteCamposVehiculo &&
+            input.tarifaKmExcedente !== undefined &&
+            input.tarifaKmExcedente !== null
               ? input.tarifaKmExcedente.toFixed(4)
               : null,
           tarifaProveedorPactada:
@@ -1204,7 +1233,7 @@ export const cotizacionesService = {
 
       assertCotizacionEditable(existing.cotizacion.estado);
 
-      await validateItemReferences(tx, {
+      const ref = await validateItemReferences(tx, {
         idTarifaServicio:
           input.idTarifaServicio !== undefined ? input.idTarifaServicio : existing.idTarifaServicio,
         idServicio: input.idServicio !== undefined ? input.idServicio : existing.idServicio,
@@ -1233,26 +1262,37 @@ export const cotizacionesService = {
           ...(input.idTarifaServicio !== undefined
             ? { idTarifaServicio: input.idTarifaServicio }
             : {}),
-          ...(input.idServicio !== undefined ? { idServicio: input.idServicio } : {}),
-          ...(input.idUnidad !== undefined ? { idUnidad: input.idUnidad } : {}),
+          idServicio: ref.resolvedIdServicio,
+          ...(ref.permiteCamposVehiculo
+            ? {
+                ...(input.idUnidad !== undefined ? { idUnidad: input.idUnidad } : {}),
+                ...(input.tipoUnidad !== undefined ? { tipoUnidad: input.tipoUnidad } : {}),
+                ...(input.kmLibreIncluido !== undefined
+                  ? { kmLibreIncluido: input.kmLibreIncluido }
+                  : {}),
+                ...(input.tarifaKmExcedente !== undefined
+                  ? {
+                      tarifaKmExcedente:
+                        input.tarifaKmExcedente !== null
+                          ? input.tarifaKmExcedente.toFixed(4)
+                          : null,
+                    }
+                  : {}),
+              }
+            : {
+                idUnidad: null,
+                tipoUnidad: null,
+                kmLibreIncluido: null,
+                tarifaKmExcedente: null,
+              }),
           ...(input.idProveedorAsignado !== undefined
             ? { idProveedorAsignado: input.idProveedorAsignado }
             : {}),
-          ...(input.tipoUnidad !== undefined ? { tipoUnidad: input.tipoUnidad } : {}),
           ...(input.descripcion !== undefined ? { descripcion: input.descripcion } : {}),
           cantidadUnidades: nextCantidadUnidades,
           cantidadPeriodos: nextCantidadPeriodos.toFixed(2),
           ...(input.unidadCobro !== undefined ? { unidadCobro: input.unidadCobro } : {}),
           tarifaPactada: nextTarifaPactada.toFixed(2),
-          ...(input.kmLibreIncluido !== undefined
-            ? { kmLibreIncluido: input.kmLibreIncluido }
-            : {}),
-          ...(input.tarifaKmExcedente !== undefined
-            ? {
-                tarifaKmExcedente:
-                  input.tarifaKmExcedente !== null ? input.tarifaKmExcedente.toFixed(4) : null,
-              }
-            : {}),
           ...(input.tarifaProveedorPactada !== undefined
             ? {
                 tarifaProveedorPactada:

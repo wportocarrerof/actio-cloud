@@ -95,15 +95,6 @@ const optionalNullableModalidadOperativa = z.preprocess(
   z.enum(MODALIDADES_OPERATIVA).nullable().optional(),
 );
 
-const requiredIsoDate = (fieldLabel: string) =>
-  z
-    .string()
-    .trim()
-    .refine(
-      (s) => parseIsoDateUtc(s) !== null,
-      `${fieldLabel} debe tener formato YYYY-MM-DD válido.`,
-    );
-
 const optionalNullableIsoDate = (fieldLabel: string) =>
   z.preprocess(
     (val) => {
@@ -329,6 +320,14 @@ export const listTarifarioServiciosQuerySchema = z.object({
     .default('all')
     .transform((v) => (v === 'all' ? undefined : v)),
   idServicio: optionalNullableUuid.transform((v) => v ?? undefined),
+  idProveedor: z.preprocess(
+    (val) => {
+      if (val === undefined || val === null || val === '' || val === 'all') return undefined;
+      if (typeof val === 'string') return val.trim();
+      return val;
+    },
+    z.union([z.literal('PROPIO'), z.string().uuid('idProveedor debe ser un UUID válido.')]).optional(),
+  ),
   modalidadServicio: z
     .enum(['all', ...MODALIDADES_SERVICIO])
     .optional()
@@ -353,13 +352,14 @@ export const listTarifarioServiciosQuerySchema = z.object({
       if (v === 'false') return false;
       return undefined;
     }),
-  limit: z.coerce.number().int().min(1).max(100).optional().default(50),
+  limit: z.coerce.number().int().min(1).max(200).optional().default(100),
   offset: z.coerce.number().int().min(0).optional().default(0),
 });
 
 const baseTarifarioServicioSchema = z.object({
   codigo: optionalCodigoMaestroSchema('El código de tarifa'),
   idServicio: z.string().uuid('Debe seleccionar un servicio válido del catálogo.'),
+  idProveedor: optionalNullableUuid,
   descripcion: z
     .string()
     .trim()
@@ -369,7 +369,7 @@ const baseTarifarioServicioSchema = z.object({
   moneda: z.enum(MONEDAS).default('PEN'),
   tarifaBase: moneySchema('El precio de venta', 2),
   monedaCosto: optionalNullableMoneda,
-  costoReferencial: optionalNullableMoneySchema('El costo referencial', 2),
+  costoReferencial: optionalNullableMoneySchema('El costo de compra', 2),
   margenMarkupPct: optionalNullableMarkupPct,
   tipoUnidad: optionalNullableText(50),
   modalidadServicio: optionalNullableModalidadServicio,
@@ -377,7 +377,7 @@ const baseTarifarioServicioSchema = z.object({
   ciudadRuta: optionalNullableText(120),
   kmIncluido: optionalNullableIntNonNegative,
   tarifaKmAdicional: optionalNullableMoneySchema('La tarifa por KM adicional', 4),
-  vigenteDesde: requiredIsoDate('La fecha de inicio de vigencia'),
+  vigenteDesde: optionalNullableIsoDate('La fecha de inicio de vigencia'),
   vigenteHasta: optionalNullableIsoDate('La fecha de fin de vigencia'),
   observaciones: optionalNullableText(500),
   activo: z.boolean().optional().default(true),
@@ -385,22 +385,11 @@ const baseTarifarioServicioSchema = z.object({
 
 export const createTarifarioServicioSchema = baseTarifarioServicioSchema.superRefine(
   (data, ctx) => {
-    if (data.vigenteHasta && data.vigenteHasta < data.vigenteDesde) {
+    if (data.vigenteDesde && data.vigenteHasta && data.vigenteHasta < data.vigenteDesde) {
       ctx.addIssue({
         code: z.ZodIssueCode.custom,
         path: ['vigenteHasta'],
         message: 'La fecha fin de vigencia no puede ser anterior a la fecha de inicio.',
-      });
-    }
-    if (
-      data.costoReferencial !== undefined &&
-      data.costoReferencial !== null &&
-      !data.monedaCosto
-    ) {
-      ctx.addIssue({
-        code: z.ZodIssueCode.custom,
-        path: ['monedaCosto'],
-        message: 'Debe seleccionar la moneda de costo cuando registra un costo referencial.',
       });
     }
   },
@@ -417,17 +406,6 @@ export const updateTarifarioServicioSchema = baseTarifarioServicioSchema
         code: z.ZodIssueCode.custom,
         path: ['vigenteHasta'],
         message: 'La fecha fin de vigencia no puede ser anterior a la fecha de inicio.',
-      });
-    }
-    if (
-      data.costoReferencial !== undefined &&
-      data.costoReferencial !== null &&
-      data.monedaCosto === null
-    ) {
-      ctx.addIssue({
-        code: z.ZodIssueCode.custom,
-        path: ['monedaCosto'],
-        message: 'Debe seleccionar la moneda de costo cuando registra un costo referencial.',
       });
     }
   });

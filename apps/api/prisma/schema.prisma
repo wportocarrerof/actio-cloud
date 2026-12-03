@@ -396,6 +396,7 @@ model Proveedor {
   cuentasBancarias  CuentaBancariaProveedor[]
   unidades          Unidad[]
   servicios         ProveedorServicio[]
+  tarifarios        TarifarioServicio[]
   cotizacionItems   CotizacionItem[]
   valorizacionItems ValorizacionItem[]
 
@@ -531,6 +532,7 @@ model TarifarioServicio {
   idTarifaServicio   String                  @id @default(dbgenerated("gen_random_uuid()")) @map("id_tarifa_servicio") @db.Uuid
   codigo             String                  @map("codigo") @db.VarChar(30)
   idServicio         String                  @map("id_servicio") @db.Uuid
+  idProveedor        String?                 @map("id_proveedor") @db.Uuid
   descripcion        String                  @map("descripcion") @db.VarChar(200)
   unidadCobro        UnidadCobroTarifaEnum   @map("unidad_cobro")
   moneda             MonedaEnum              @default(PEN) @map("moneda")
@@ -556,6 +558,7 @@ model TarifarioServicio {
   eliminadoEn        DateTime?               @map("eliminado_en") @db.Timestamptz
 
   servicio          Servicio           @relation(fields: [idServicio], references: [idServicio], onDelete: Restrict, onUpdate: NoAction)
+  proveedor         Proveedor?         @relation(fields: [idProveedor], references: [idProveedor], onDelete: Restrict, onUpdate: NoAction)
   creadoPor         Usuario?           @relation("TarifarioServicioCreadoPor", fields: [idCreadoPor], references: [idUsuario], onDelete: Restrict, onUpdate: NoAction)
   actualizadoPor    Usuario?           @relation("TarifarioServicioActualizadoPor", fields: [idActualizadoPor], references: [idUsuario], onDelete: Restrict, onUpdate: NoAction)
   eliminadoPor      Usuario?           @relation("TarifarioServicioEliminadoPor", fields: [idEliminadoPor], references: [idUsuario], onDelete: Restrict, onUpdate: NoAction)
@@ -563,6 +566,7 @@ model TarifarioServicio {
   valorizacionItems ValorizacionItem[]
 
   @@index([idServicio], map: "idx_tarifario_servicios_id_servicio")
+  @@index([idProveedor], map: "idx_tarifario_servicios_id_proveedor")
   @@index([tipoUnidad], map: "idx_tarifario_servicios_tipo_unidad")
   @@index([modalidadServicio], map: "idx_tarifario_servicios_modalidad")
   @@map("tarifario_servicios")

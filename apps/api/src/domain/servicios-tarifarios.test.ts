@@ -67,18 +67,20 @@ describe('Dominio Submódulo 1.4 — Servicios y Tarifario Único de Venta', () 
     expect(parsed.tipoUnidad).toBeUndefined();
   });
 
-  it('rechaza costoReferencial sin monedaCosto en tarifa unificada', () => {
-    const res = createTarifarioServicioSchema.safeParse({
-      codigo: 'IMP-01',
+  it('permite crear tarifa simplificada con proveedor y costo sin requerir monedaCosto ni vigenteDesde', () => {
+    const parsed = createTarifarioServicioSchema.parse({
       idServicio: SERVICIO_UUID,
+      idProveedor: '22222222-2222-4222-8222-222222222222',
       descripcion: 'Extintor 6 kg',
       unidadCobro: 'UNIDAD',
       moneda: 'PEN',
       tarifaBase: 137.5,
       costoReferencial: 110,
-      vigenteDesde: '2026-01-01',
     });
-    expect(res.success).toBe(false);
+    expect(parsed.idProveedor).toBe('22222222-2222-4222-8222-222222222222');
+    expect(parsed.costoReferencial).toBe(110);
+    expect(parsed.monedaCosto).toBeUndefined();
+    expect(parsed.vigenteDesde).toBeUndefined();
   });
 
   it('rechaza tarifa cuya fecha fin es anterior a fecha inicio', () => {

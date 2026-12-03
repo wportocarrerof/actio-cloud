@@ -428,12 +428,14 @@ export const proveedoresService = {
         throw new AppError(404, 'PROVEEDOR_NOT_FOUND', 'El proveedor solicitado no existe.');
       }
 
-      const [cuentasCount, unidadesCount, serviciosCount, itemsCount] = await Promise.all([
-        tx.cuentaBancariaProveedor.count({ where: { idProveedor, eliminadoEn: null } }),
-        tx.unidad.count({ where: { idProveedor, eliminadoEn: null } }),
-        tx.proveedorServicio.count({ where: { idProveedor, eliminadoEn: null } }),
-        tx.valorizacionItem.count({ where: { idProveedor, eliminadoEn: null } }),
-      ]);
+      const [cuentasCount, unidadesCount, serviciosCount, tarifariosCount, itemsCount] =
+        await Promise.all([
+          tx.cuentaBancariaProveedor.count({ where: { idProveedor, eliminadoEn: null } }),
+          tx.unidad.count({ where: { idProveedor, eliminadoEn: null } }),
+          tx.proveedorServicio.count({ where: { idProveedor, eliminadoEn: null } }),
+          tx.tarifarioServicio.count({ where: { idProveedor, eliminadoEn: null } }),
+          tx.valorizacionItem.count({ where: { idProveedor, eliminadoEn: null } }),
+        ]);
 
       if (unidadesCount > 0) {
         throw new AppError(
@@ -443,11 +445,11 @@ export const proveedoresService = {
         );
       }
 
-      if (serviciosCount > 0) {
+      if (serviciosCount > 0 || tarifariosCount > 0) {
         throw new AppError(
           409,
           'PROVEEDOR_HAS_SERVICIOS',
-          'No se puede eliminar el proveedor porque tiene servicios asignados en su portafolio. Elimínelos primero o desactive el proveedor.',
+          'No se puede eliminar el proveedor porque tiene tarifas registradas en el tarifario. Elimínelas primero o desactive el proveedor.',
         );
       }
 

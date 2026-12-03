@@ -24,6 +24,7 @@ const testEnv: Env = {
 const SERVICIO_ID = '88888888-8888-4888-8888-888888888888';
 const SERVICIO_ALIM_ID = '77777777-7777-4777-8777-777777777777';
 const TARIFA_SERVICIO_ID = '99999999-9999-4999-8999-999999999999';
+const PROVEEDOR_ID = '66666666-6666-4666-8666-666666666666';
 
 const mockServicio: ServicioDto = {
   idServicio: SERVICIO_ID,
@@ -54,6 +55,13 @@ const mockTarifaServicio: TarifarioServicioDto = {
     vinculoUnidad: 'OBLIGATORIA',
     requiereKm: true,
     aplicaModalidad: true,
+  },
+  idProveedor: PROVEEDOR_ID,
+  proveedor: {
+    idProveedor: PROVEEDOR_ID,
+    nomProveedor: 'RENTA CAR DEL SUR S.A.C.',
+    docProveedor: '20558123456',
+    activo: true,
   },
   descripcion: 'Camioneta Pickup 4x4 — Máquina Seca (Arequipa)',
   unidadCobro: 'MENSUAL',
@@ -91,6 +99,8 @@ const mockTarifaNoFlota: TarifarioServicioDto = {
     requiereKm: false,
     aplicaModalidad: false,
   },
+  idProveedor: null,
+  proveedor: null,
   descripcion: 'Botiquín de primeros auxilios normado MTC',
   unidadCobro: 'UNIDAD',
   moneda: 'PEN',
@@ -211,7 +221,7 @@ describe('Rutas Submódulo 1.4 — Servicios y Tarifario Único de Venta', () =>
     expect(res.json<ApiErrorResponse>().code).toBe('SERVICIO_IN_USE');
   });
 
-  it('GET /api/tarifarios/servicios aplica filtros (incluyendo categoría) y retorna tarifas', async () => {
+  it('GET /api/tarifarios/servicios aplica filtros (incluyendo proveedor) y retorna tarifas', async () => {
     const spy = vi
       .spyOn(serviciosTarifariosService, 'listTarifarioServicios')
       .mockResolvedValue([mockTarifaServicio]);
@@ -219,7 +229,7 @@ describe('Rutas Submódulo 1.4 — Servicios y Tarifario Único de Venta', () =>
 
     const res = await app.inject({
       method: 'GET',
-      url: '/api/tarifarios/servicios?q=Arequipa&categoria=FLOTA&moneda=USD&activo=true',
+      url: `/api/tarifarios/servicios?q=Arequipa&categoria=FLOTA&idProveedor=${PROVEEDOR_ID}&moneda=USD&activo=true`,
     });
     await app.close();
 
@@ -228,14 +238,44 @@ describe('Rutas Submódulo 1.4 — Servicios y Tarifario Único de Venta', () =>
       q: 'Arequipa',
       categoria: 'FLOTA',
       idServicio: undefined,
+      idProveedor: PROVEEDOR_ID,
       modalidadServicio: undefined,
       modalidadOperativa: undefined,
       moneda: 'USD',
       activo: true,
-      limit: 50,
+      limit: 100,
       offset: 0,
     });
     expect(res.json<TarifarioServicioDto[]>()).toHaveLength(1);
+  });
+
+  it('POST /api/tarifarios/servicios permite crear tarifa unificada con proveedor y sin fechas de vigencia', async () => {
+    const spy = vi
+      .spyOn(serviciosTarifariosService, 'createTarifarioServicio')
+      .mockResolvedValue(mockTarifaServicio);
+    const app = await createTestApp();
+
+    const res = await app.inject({
+      method: 'POST',
+      url: '/api/tarifarios/servicios',
+      payload: {
+        idServicio: SERVICIO_ID,
+        idProveedor: PROVEEDOR_ID,
+        descripcion: 'Alquiler Camioneta 4x4 mensual',
+        unidadCobro: 'MENSUAL',
+        moneda: 'USD',
+        costoReferencial: 1750,
+        tarifaBase: 2200,
+      },
+    });
+    await app.close();
+
+    expect(res.statusCode).toBe(201);
+    expect(spy).toHaveBeenCalledTimes(1);
+    expect(spy.mock.calls[0]?.[0]?.idProveedor).toBe(PROVEEDOR_ID);
+    expect(spy.mock.calls[0]?.[0]?.costoReferencial).toBe(1750);
+    expect(spy.mock.calls[0]?.[0]?.tarifaBase).toBe(2200);
+    expect(spy.mock.calls[0]?.[0]?.vigenteDesde).toBeUndefined();
   });
 
   it('GET /api/tarifarios/servicios/disponibilidad valida código de tarifa', async () => {

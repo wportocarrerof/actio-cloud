@@ -1,19 +1,12 @@
 import {
-  CATEGORIA_SERVICIO_LABELS,
-  CATEGORIAS_SERVICIO,
-  MODALIDAD_OPERATIVA_LABELS,
-  MODALIDAD_SERVICIO_LABELS,
-  MODALIDADES_OPERATIVA,
-  MODALIDADES_SERVICIO,
   MONEDAS,
   servicioUsaCamposFlota,
   TIPOS_UNIDAD_SUGERIDOS,
   UNIDAD_COBRO_TARIFA_LABELS,
   UNIDADES_COBRO_TARIFA,
   type CreateTarifarioServicioInput,
-  type ModalidadOperativa,
-  type ModalidadServicio,
   type Moneda,
+  type ProveedorDto,
   type ServicioDto,
   type TarifarioServicioDto,
   type UnidadCobroTarifa,
@@ -28,6 +21,7 @@ import { useFormValidationAria } from '../../lib/useFormValidationAria';
 interface TarifarioServicioFormDialogProps {
   open: boolean;
   servicios: ServicioDto[];
+  proveedores: ProveedorDto[];
   tarifa: TarifarioServicioDto | null;
   defaultServicioId?: string;
   onClose: () => void;
@@ -36,13 +30,11 @@ interface TarifarioServicioFormDialogProps {
   ) => Promise<void>;
 }
 
-function todayIsoLocal(): string {
-  const now = new Date();
-  const y = now.getFullYear();
-  const m = String(now.getMonth() + 1).padStart(2, '0');
-  const d = String(now.getDate()).padStart(2, '0');
-  return `${y}-${m}-${d}`;
-}
+const textCollator = new Intl.Collator('es', { numeric: true, sensitivity: 'base' });
+const moneyFmt = new Intl.NumberFormat('es-PE', {
+  minimumFractionDigits: 2,
+  maximumFractionDigits: 2,
+});
 
 function defaultUnidadCobroFromServicio(unidadMedida: UnidadMedida): UnidadCobroTarifa {
   switch (unidadMedida) {
@@ -57,27 +49,10 @@ function defaultUnidadCobroFromServicio(unidadMedida: UnidadMedida): UnidadCobro
   }
 }
 
-function getDescripcionPlaceholder(servicio: ServicioDto | null): string {
-  if (!servicio) return 'Ej. Alquiler mensual Pickup 4x4, Almuerzo ejecutivo, Botiquín MTC...';
-  switch (servicio.categoria) {
-    case 'FLOTA':
-      return 'Ej. Camioneta Pickup 4x4 — Máquina Seca (Arequipa Metropolitana)';
-    case 'VIATICOS':
-      return 'Ej. Almuerzo ejecutivo corporativo en mina / Hospedaje habitación doble';
-    case 'CORRECTIVO':
-      return 'Ej. Planchado y pintura de paño / Mantenimiento 10,000 km';
-    case 'PERSONAL':
-      return 'Ej. Conductor profesional relevo con licencia A-IIb';
-    case 'ADICIONAL':
-      return 'Ej. Botiquín normado MTC / Lavado completo salón y chasis';
-    default:
-      return 'Ej. Descripción comercial clara del servicio a cotizar';
-  }
-}
-
 export function TarifarioServicioFormDialog({
   open,
   servicios,
+  proveedores,
   tarifa,
   defaultServicioId,
   onClose,
@@ -86,32 +61,21 @@ export function TarifarioServicioFormDialog({
   const formRef = useRef<HTMLFormElement>(null);
   const servicioSelectRef = useRef<HTMLSelectElement>(null);
   const descripcionInputRef = useRef<HTMLInputElement>(null);
-  const vigenteHastaRef = useRef<HTMLInputElement>(null);
-  const monedaCostoRef = useRef<HTMLSelectElement>(null);
   const idPrefix = useId();
 
   const [idServicio, setIdServicio] = useState('');
+  const [idProveedor, setIdProveedor] = useState('');
   const [descripcion, setDescripcion] = useState('');
   const [unidadCobro, setUnidadCobro] = useState<UnidadCobroTarifa>('MENSUAL');
   const [moneda, setMoneda] = useState<Moneda>('PEN');
+  const [costoReferencial, setCostoReferencial] = useState('');
   const [tarifaBase, setTarifaBase] = useState('');
 
-  // Campos opcionales de Flota (solo visibles cuando el servicio es de Flota)
+  // Campos opcionales (colapsados por defecto)
   const [tipoUnidad, setTipoUnidad] = useState('');
-  const [modalidadServicio, setModalidadServicio] = useState<ModalidadServicio | ''>('');
-  const [modalidadOperativa, setModalidadOperativa] = useState<ModalidadOperativa | ''>('');
-  const [ciudadRuta, setCiudadRuta] = useState('');
   const [kmIncluido, setKmIncluido] = useState('');
   const [tarifaKmAdicional, setTarifaKmAdicional] = useState('');
-
-  // Referencia de costo y markup (opcional, ej. implementos / correctivos / tercerizados)
-  const [usarCostoMarkup, setUsarCostoMarkup] = useState(false);
-  const [monedaCosto, setMonedaCosto] = useState<Moneda | ''>('PEN');
-  const [costoReferencial, setCostoReferencial] = useState('');
-  const [margenMarkupPct, setMargenMarkupPct] = useState('125');
-
-  const [vigenteDesde, setVigenteDesde] = useState(todayIsoLocal);
-  const [vigenteHasta, setVigenteHasta] = useState('');
+  const [ciudadRuta, setCiudadRuta] = useState('');
   const [observaciones, setObservaciones] = useState('');
   const [activo, setActivo] = useState(true);
 
@@ -120,14 +84,21 @@ export function TarifarioServicioFormDialog({
 
   useFormValidationAria(formRef, open);
 
-  const serviciosByCategory = useMemo(() => {
-    const visible = servicios.filter((s) => s.activo || s.idServicio === tarifa?.idServicio);
-    return CATEGORIAS_SERVICIO.map((cat) => ({
-      categoria: cat,
-      label: CATEGORIA_SERVICIO_LABELS[cat],
-      items: visible.filter((s) => s.categoria === cat),
-    })).filter((g) => g.items.length > 0);
-  }, [servicios, tarifa?.idServicio]);
+  const serviciosVisibles = useMemo(
+    () =>
+      [...servicios.filter((s) => s.activo || s.idServicio === tarifa?.idServicio)].sort((a, b) =>
+        textCollator.compare(a.nombreServicio, b.nombreServicio),
+      ),
+    [servicios, tarifa?.idServicio],
+  );
+
+  const proveedoresVisibles = useMemo(
+    () =>
+      [...proveedores.filter((p) => p.activo || p.idProveedor === tarifa?.idProveedor)].sort(
+        (a, b) => textCollator.compare(a.nomProveedor, b.nomProveedor),
+      ),
+    [proveedores, tarifa?.idProveedor],
+  );
 
   const selectedServicio = useMemo(
     () => servicios.find((s) => s.idServicio === idServicio) ?? null,
@@ -143,28 +114,19 @@ export function TarifarioServicioFormDialog({
   useEffect(() => {
     if (!open) return;
     setErrorMessage(null);
-    vigenteHastaRef.current?.setCustomValidity('');
-    monedaCostoRef.current?.setCustomValidity('');
 
     if (tarifa) {
       setIdServicio(tarifa.idServicio);
+      setIdProveedor(tarifa.idProveedor ?? '');
       setDescripcion(tarifa.descripcion);
       setUnidadCobro(tarifa.unidadCobro);
       setMoneda(tarifa.moneda);
+      setCostoReferencial(tarifa.costoReferencial ?? '');
       setTarifaBase(tarifa.tarifaBase);
       setTipoUnidad(tarifa.tipoUnidad ?? '');
-      setModalidadServicio(tarifa.modalidadServicio ?? '');
-      setModalidadOperativa(tarifa.modalidadOperativa ?? '');
-      setCiudadRuta(tarifa.ciudadRuta ?? '');
       setKmIncluido(tarifa.kmIncluido !== null ? String(tarifa.kmIncluido) : '');
       setTarifaKmAdicional(tarifa.tarifaKmAdicional ?? '');
-      const hasCostRef = tarifa.costoReferencial !== null || tarifa.margenMarkupPct !== null;
-      setUsarCostoMarkup(hasCostRef);
-      setMonedaCosto(tarifa.monedaCosto ?? tarifa.moneda);
-      setCostoReferencial(tarifa.costoReferencial ?? '');
-      setMargenMarkupPct(tarifa.margenMarkupPct ?? '125');
-      setVigenteDesde(tarifa.vigenteDesde);
-      setVigenteHasta(tarifa.vigenteHasta ?? '');
+      setCiudadRuta(tarifa.ciudadRuta ?? '');
       setObservaciones(tarifa.observaciones ?? '');
       setActivo(tarifa.activo);
       requestAnimationFrame(() => descripcionInputRef.current?.focus());
@@ -173,221 +135,197 @@ export function TarifarioServicioFormDialog({
         ? servicios.find((s) => s.idServicio === defaultServicioId) ?? null
         : null;
       const preFlota = preselected ? servicioUsaCamposFlota(preselected) : false;
-      const preCostMode =
-        preselected?.categoria === 'CORRECTIVO' || preselected?.codigo === 'IMPL';
 
       setIdServicio(preselected?.idServicio ?? '');
+      setIdProveedor('');
       setDescripcion('');
       setUnidadCobro(
-        preselected ? defaultUnidadCobroFromServicio(preselected.unidadMedida) : 'SERVICIO',
+        preselected ? defaultUnidadCobroFromServicio(preselected.unidadMedida) : 'DIARIO',
       );
       setMoneda(preFlota ? 'USD' : 'PEN');
+      setCostoReferencial('');
       setTarifaBase('');
-      setTipoUnidad(preFlota ? 'Camioneta Pickup' : '');
-      setModalidadServicio(preFlota ? 'REGULAR' : '');
-      setModalidadOperativa(preFlota ? 'MAQUINA_SECA' : '');
-      setCiudadRuta('');
+      setTipoUnidad('');
       setKmIncluido('');
       setTarifaKmAdicional('');
-      setUsarCostoMarkup(preCostMode);
-      setMonedaCosto('PEN');
-      setCostoReferencial('');
-      setMargenMarkupPct('125');
-      setVigenteDesde(todayIsoLocal());
-      setVigenteHasta('');
+      setCiudadRuta('');
       setObservaciones('');
       setActivo(true);
-      requestAnimationFrame(() => servicioSelectRef.current?.focus());
+      requestAnimationFrame(() => {
+        if (preselected) descripcionInputRef.current?.focus();
+        else servicioSelectRef.current?.focus();
+      });
     }
   }, [open, tarifa, defaultServicioId, servicios]);
 
   const handleServicioChange = (nextId: string) => {
     setIdServicio(nextId);
-    const srv = servicios.find((s) => s.idServicio === nextId) ?? null;
-    if (!srv || tarifa) return;
-
-    const nextFlota = servicioUsaCamposFlota(srv);
-    setUnidadCobro(defaultUnidadCobroFromServicio(srv.unidadMedida));
-    if (nextFlota) {
-      if (!tipoUnidad) setTipoUnidad('Camioneta Pickup');
-      if (!modalidadServicio) {
-        setModalidadServicio(srv.codigo === 'TRAS-UNI' ? 'SPOT' : 'REGULAR');
-      }
-      if (!modalidadOperativa) setModalidadOperativa('MAQUINA_SECA');
-    } else {
+    const srv = servicios.find((s) => s.idServicio === nextId);
+    if (!srv) return;
+    if (!tarifa) {
+      setUnidadCobro(defaultUnidadCobroFromServicio(srv.unidadMedida));
+      setMoneda(servicioUsaCamposFlota(srv) ? 'USD' : 'PEN');
+    }
+    if (!servicioUsaCamposFlota(srv)) {
       setTipoUnidad('');
-      setModalidadServicio('');
-      setModalidadOperativa('');
       setKmIncluido('');
       setTarifaKmAdicional('');
     }
-    if (srv.categoria === 'CORRECTIVO' || srv.codigo === 'IMPL') {
-      setUsarCostoMarkup(true);
-    }
   };
 
-  useEffect(() => {
-    if (!open || !vigenteHastaRef.current) return;
-    if (vigenteDesde && vigenteHasta && vigenteHasta < vigenteDesde) {
-      vigenteHastaRef.current.setCustomValidity(
-        'La fecha fin de vigencia no puede ser anterior a la fecha de inicio.',
-      );
-    } else {
-      vigenteHastaRef.current.setCustomValidity('');
+  const margenPreview = useMemo(() => {
+    const costo = costoReferencial.trim() !== '' ? Number(costoReferencial) : null;
+    const venta = tarifaBase.trim() !== '' ? Number(tarifaBase) : null;
+    if (costo === null || venta === null || !Number.isFinite(costo) || !Number.isFinite(venta)) {
+      return null;
     }
-  }, [open, vigenteDesde, vigenteHasta]);
-
-  useEffect(() => {
-    if (!open || !monedaCostoRef.current) return;
-    if (usarCostoMarkup && costoReferencial.trim() !== '' && !monedaCosto) {
-      monedaCostoRef.current.setCustomValidity(
-        'Seleccione la moneda de costo cuando registra un costo referencial.',
-      );
-    } else {
-      monedaCostoRef.current.setCustomValidity('');
-    }
-  }, [open, usarCostoMarkup, costoReferencial, monedaCosto]);
-
-  const precioSugerido = useMemo(() => {
-    if (!usarCostoMarkup) return null;
-    const c = Number(costoReferencial);
-    const m = Number(margenMarkupPct);
-    if (!costoReferencial.trim() || !margenMarkupPct.trim()) return null;
-    if (!Number.isFinite(c) || !Number.isFinite(m) || c < 0 || m < 0) return null;
-    return (Math.round(c * (m / 100) * 100) / 100).toFixed(2);
-  }, [usarCostoMarkup, costoReferencial, margenMarkupPct]);
+    const diff = venta - costo;
+    const pct = costo > 0 ? (diff / costo) * 100 : null;
+    return { diff, pct };
+  }, [costoReferencial, tarifaBase]);
 
   const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    const form = formRef.current;
-    if (!form || !form.reportValidity()) return;
+    setErrorMessage(null);
 
-    const payload: CreateTarifarioServicioInput = {
-      idServicio,
-      descripcion: descripcion.trim(),
-      unidadCobro,
-      moneda,
-      tarifaBase: Number(tarifaBase),
-      monedaCosto:
-        usarCostoMarkup && costoReferencial.trim() !== '' ? (monedaCosto || null) : null,
-      costoReferencial:
-        usarCostoMarkup && costoReferencial.trim() !== ''
-          ? Number(costoReferencial.trim())
-          : null,
-      margenMarkupPct:
-        usarCostoMarkup && margenMarkupPct.trim() !== ''
-          ? Number(margenMarkupPct.trim())
-          : null,
-      tipoUnidad: usaFlota ? tipoUnidad.trim() || null : null,
-      modalidadServicio: usaFlota ? modalidadServicio || null : null,
-      modalidadOperativa: usaFlota ? modalidadOperativa || null : null,
-      ciudadRuta: ciudadRuta.trim() || null,
-      kmIncluido: usaFlota && kmIncluido.trim() !== '' ? Number(kmIncluido.trim()) : null,
-      tarifaKmAdicional:
-        usaFlota && tarifaKmAdicional.trim() !== '' ? Number(tarifaKmAdicional.trim()) : null,
-      vigenteDesde,
-      vigenteHasta: vigenteHasta.trim() !== '' ? vigenteHasta.trim() : null,
-      observaciones: observaciones.trim() ? observaciones.trim() : null,
-      activo,
-    };
+    const form = formRef.current;
+    if (form && !form.checkValidity()) {
+      form.reportValidity();
+      return;
+    }
 
     setBusy(true);
-    setErrorMessage(null);
     try {
+      const hasCosto = costoReferencial.trim() !== '';
+      const payload: CreateTarifarioServicioInput = {
+        idServicio,
+        idProveedor: idProveedor || null,
+        descripcion: descripcion.trim(),
+        unidadCobro,
+        moneda,
+        tarifaBase: Number(tarifaBase),
+        costoReferencial: hasCosto ? Number(costoReferencial) : null,
+        monedaCosto: hasCosto ? moneda : null,
+        tipoUnidad: usaFlota && tipoUnidad.trim() ? tipoUnidad.trim() : null,
+        kmIncluido: usaFlota && kmIncluido.trim() !== '' ? Number(kmIncluido) : null,
+        tarifaKmAdicional:
+          usaFlota && tarifaKmAdicional.trim() !== '' ? Number(tarifaKmAdicional) : null,
+        ciudadRuta: ciudadRuta.trim() || null,
+        observaciones: observaciones.trim() || null,
+        activo,
+      };
+
       await onSubmit(payload);
       onClose();
     } catch (error) {
-      if (error instanceof ApiClientError) {
-        setErrorMessage(error.message);
-      } else {
-        setErrorMessage('No se pudo guardar la tarifa de venta.');
-      }
+      setErrorMessage(
+        error instanceof ApiClientError ? error.message : 'No se pudo guardar la tarifa.',
+      );
     } finally {
       setBusy(false);
     }
   };
 
+  const hasOptionalDetails = Boolean(
+    tipoUnidad || kmIncluido || tarifaKmAdicional || ciudadRuta || observaciones,
+  );
+
   return (
     <ModalDialog
       open={open}
-      size="lg"
+      title={tarifa ? 'Editar tarifa' : 'Nueva tarifa'}
+      subtitle="Asocia un servicio con su proveedor (o ACTIO Propio), costo y precio de venta."
       onClose={onClose}
-      title={tarifa ? 'Editar tarifa de venta' : 'Nueva tarifa de venta al cliente'}
-      subtitle={
-        tarifa
-          ? `Código ${tarifa.codigo} · Actualiza el precio comercial, condiciones o vigencia.`
-          : 'Elige el servicio base; el código de tarifa se genera automáticamente al guardar.'
-      }
+      size="md"
     >
-      <form ref={formRef} onSubmit={handleSubmit} className="form-grid" noValidate>
-        {errorMessage && (
+      <form ref={formRef} className="form-grid" onSubmit={(e) => void handleSubmit(e)} noValidate>
+        {errorMessage ? (
           <div className="alert alert--error" role="alert">
             {errorMessage}
           </div>
-        )}
+        ) : null}
 
-        <div className="field">
-          <label htmlFor={`${idPrefix}-servicio`}>Servicio del catálogo *</label>
-          <select
-            ref={servicioSelectRef}
-            id={`${idPrefix}-servicio`}
-            name="idServicio"
-            value={idServicio}
-            onChange={(e) => handleServicioChange(e.target.value)}
-            required
-            aria-describedby={`${idPrefix}-srv-hint`}
-          >
-            <option value="" disabled>
-              Seleccione un servicio...
-            </option>
-            {serviciosByCategory.map((group) => (
-              <optgroup key={group.categoria} label={group.label}>
-                {group.items.map((s) => (
-                  <option key={s.idServicio} value={s.idServicio}>
-                    {s.nombreServicio} ({s.codigo})
-                  </option>
-                ))}
-              </optgroup>
-            ))}
-          </select>
-          <span id={`${idPrefix}-srv-hint`} className="field-hint">
-            {selectedServicio
-              ? usaFlota
-                ? 'Servicio de flota: habilita tipo de vehículo, modalidad y kilometraje.'
-                : 'Servicio estándar: solo requiere descripción comercial y precio de venta.'
-              : 'Define qué tipo de tarifa vas a crear.'}
-          </span>
-          <span className="error-msg">Debe seleccionar un servicio del catálogo.</span>
+        <div className="form-row-2">
+          <div className="field">
+            <label htmlFor={`${idPrefix}-srv`}>
+              Servicio <span aria-hidden="true">*</span>
+            </label>
+            <select
+              ref={servicioSelectRef}
+              id={`${idPrefix}-srv`}
+              name="idServicio"
+              required
+              value={idServicio}
+              onChange={(e) => handleServicioChange(e.target.value)}
+              data-error={`${idPrefix}-srv-err`}
+            >
+              <option value="">Selecciona un servicio...</option>
+              {serviciosVisibles.map((s) => (
+                <option key={s.idServicio} value={s.idServicio}>
+                  {s.nombreServicio}
+                </option>
+              ))}
+            </select>
+            <span id={`${idPrefix}-srv-err`} className="error-msg">
+              Selecciona un servicio.
+            </span>
+          </div>
+
+          <div className="field">
+            <label htmlFor={`${idPrefix}-prov`}>Proveedor</label>
+            <select
+              id={`${idPrefix}-prov`}
+              name="idProveedor"
+              value={idProveedor}
+              onChange={(e) => setIdProveedor(e.target.value)}
+            >
+              <option value="">ACTIO (Propio)</option>
+              {proveedoresVisibles.map((p) => (
+                <option key={p.idProveedor} value={p.idProveedor}>
+                  {p.nomProveedor}
+                </option>
+              ))}
+            </select>
+          </div>
         </div>
 
         <div className="field">
-          <label htmlFor={`${idPrefix}-descripcion`}>Descripción comercial de la tarifa *</label>
+          <label htmlFor={`${idPrefix}-desc`}>
+            Descripción de la tarifa <span aria-hidden="true">*</span>
+          </label>
           <input
             ref={descripcionInputRef}
-            id={`${idPrefix}-descripcion`}
+            id={`${idPrefix}-desc`}
             name="descripcion"
             type="text"
-            value={descripcion}
-            onChange={(e) => setDescripcion(e.target.value)}
-            placeholder={getDescripcionPlaceholder(selectedServicio)}
             required
             minLength={2}
             maxLength={200}
+            value={descripcion}
+            onChange={(e) => setDescripcion(e.target.value)}
+            placeholder={
+              usaFlota
+                ? 'Ej. Alquiler Camioneta 4x4 mensual / Alquiler Sedán diario'
+                : 'Ej. Habitación doble corporativa / Lavado completo'
+            }
+            data-error={`${idPrefix}-desc-err`}
           />
-          <span className="error-msg">
-            Ingrese una descripción clara para identificar la tarifa al cotizar (mín. 2 caracteres).
+          <span id={`${idPrefix}-desc-err`} className="error-msg">
+            Ingresa una descripción clara (mínimo 2 caracteres).
           </span>
         </div>
 
-        <div className="form-row-3">
+        <div className="form-row-2">
           <div className="field">
-            <label htmlFor={`${idPrefix}-unidad-cobro`}>Unidad de cobro *</label>
+            <label htmlFor={`${idPrefix}-cobro`}>
+              Cobro <span aria-hidden="true">*</span>
+            </label>
             <select
-              id={`${idPrefix}-unidad-cobro`}
+              id={`${idPrefix}-cobro`}
               name="unidadCobro"
+              required
               value={unidadCobro}
               onChange={(e) => setUnidadCobro(e.target.value as UnidadCobroTarifa)}
-              required
             >
               {UNIDADES_COBRO_TARIFA.map((u) => (
                 <option key={u} value={u}>
@@ -398,335 +336,180 @@ export function TarifarioServicioFormDialog({
           </div>
 
           <div className="field">
-            <label htmlFor={`${idPrefix}-moneda`}>Moneda de venta *</label>
+            <label htmlFor={`${idPrefix}-moneda`}>
+              Moneda <span aria-hidden="true">*</span>
+            </label>
             <select
               id={`${idPrefix}-moneda`}
               name="moneda"
+              required
               value={moneda}
               onChange={(e) => setMoneda(e.target.value as Moneda)}
-              required
             >
               {MONEDAS.map((m) => (
                 <option key={m} value={m}>
-                  {m === 'PEN' ? 'PEN (Soles S/)' : 'USD (Dólares $)'}
+                  {m === 'PEN' ? 'Soles (PEN)' : 'Dólares (USD)'}
                 </option>
               ))}
             </select>
           </div>
-
-          <div className="field">
-            <label htmlFor={`${idPrefix}-tarifa-base`}>Precio de venta ({moneda}) *</label>
-            <input
-              id={`${idPrefix}-tarifa-base`}
-              name="tarifaBase"
-              type="number"
-              inputMode="decimal"
-              min={0}
-              step="0.01"
-              value={tarifaBase}
-              onChange={(e) => setTarifaBase(e.target.value)}
-              placeholder="Ej. 140.00"
-              required
-            />
-            <span className="error-msg">Ingrese un precio de venta válido (≥ 0).</span>
-          </div>
         </div>
-
-        {usaFlota ? (
-          <fieldset className="requirements-fieldset">
-            <legend>Datos de Flota, Modalidad y Kilometraje</legend>
-            <div className="form-grid" style={{ marginTop: '0.5rem' }}>
-              <div className="form-row-2">
-                <div className="field">
-                  <label htmlFor={`${idPrefix}-tipo-unidad`}>Tipo de unidad *</label>
-                  <input
-                    id={`${idPrefix}-tipo-unidad`}
-                    name="tipoUnidad"
-                    type="text"
-                    list={`${idPrefix}-tipos-unidad`}
-                    value={tipoUnidad}
-                    onChange={(e) => setTipoUnidad(e.target.value)}
-                    placeholder="Ej. Camioneta Pickup, SUV, Sedán"
-                    required
-                    minLength={2}
-                    maxLength={50}
-                  />
-                  <datalist id={`${idPrefix}-tipos-unidad`}>
-                    {TIPOS_UNIDAD_SUGERIDOS.map((tipo) => (
-                      <option key={tipo} value={tipo} />
-                    ))}
-                  </datalist>
-                  <span className="error-msg">
-                    Indique el tipo de unidad (sin placa; la placa entra al cotizar u operar).
-                  </span>
-                </div>
-
-                <div className="field">
-                  <label htmlFor={`${idPrefix}-ciudad-ruta`}>Ciudad o ruta</label>
-                  <input
-                    id={`${idPrefix}-ciudad-ruta`}
-                    name="ciudadRuta"
-                    type="text"
-                    value={ciudadRuta}
-                    onChange={(e) => setCiudadRuta(e.target.value)}
-                    placeholder="Ej. Arequipa Metropolitana, Lima - Cusco"
-                    maxLength={120}
-                  />
-                </div>
-              </div>
-
-              <div className="form-row-2">
-                <div className="field">
-                  <label htmlFor={`${idPrefix}-mod-serv`}>Modalidad</label>
-                  <select
-                    id={`${idPrefix}-mod-serv`}
-                    name="modalidadServicio"
-                    value={modalidadServicio}
-                    onChange={(e) =>
-                      setModalidadServicio(e.target.value as ModalidadServicio | '')
-                    }
-                  >
-                    <option value="">Opcional / General</option>
-                    {MODALIDADES_SERVICIO.map((m) => (
-                      <option key={m} value={m}>
-                        {MODALIDAD_SERVICIO_LABELS[m]}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-
-                <div className="field">
-                  <label htmlFor={`${idPrefix}-mod-op`}>Operación</label>
-                  <select
-                    id={`${idPrefix}-mod-op`}
-                    name="modalidadOperativa"
-                    value={modalidadOperativa}
-                    onChange={(e) =>
-                      setModalidadOperativa(e.target.value as ModalidadOperativa | '')
-                    }
-                  >
-                    <option value="">Opcional / No aplica</option>
-                    {MODALIDADES_OPERATIVA.map((m) => (
-                      <option key={m} value={m}>
-                        {MODALIDAD_OPERATIVA_LABELS[m]}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-              </div>
-
-              <div className="form-row-2">
-                <div className="field">
-                  <label htmlFor={`${idPrefix}-km-incluido`}>KM libre incluido</label>
-                  <input
-                    id={`${idPrefix}-km-incluido`}
-                    name="kmIncluido"
-                    type="number"
-                    inputMode="numeric"
-                    min={0}
-                    max={999999}
-                    step={1}
-                    value={kmIncluido}
-                    onChange={(e) => setKmIncluido(e.target.value)}
-                    placeholder="Ej. 4500 (vacío si ilimitado)"
-                  />
-                  <span className="error-msg">Ingrese un entero mayor o igual a 0.</span>
-                </div>
-
-                <div className="field">
-                  <label htmlFor={`${idPrefix}-tarifa-km`}>KM adicional ({moneda})</label>
-                  <input
-                    id={`${idPrefix}-tarifa-km`}
-                    name="tarifaKmAdicional"
-                    type="number"
-                    inputMode="decimal"
-                    min={0}
-                    step="0.0001"
-                    value={tarifaKmAdicional}
-                    onChange={(e) => setTarifaKmAdicional(e.target.value)}
-                    placeholder="Ej. 0.45"
-                  />
-                  <span className="error-msg">Ingrese un monto válido (≥ 0, hasta 4 decimales).</span>
-                </div>
-              </div>
-            </div>
-          </fieldset>
-        ) : (
-          <div className="field">
-            <label htmlFor={`${idPrefix}-ciudad-ruta-gen`}>Sede o cobertura (opcional)</label>
-            <input
-              id={`${idPrefix}-ciudad-ruta-gen`}
-              name="ciudadRuta"
-              type="text"
-              value={ciudadRuta}
-              onChange={(e) => setCiudadRuta(e.target.value)}
-              placeholder="Ej. Arequipa, Mina Cerro Verde o vacío si aplica a todas las sedes"
-              maxLength={120}
-            />
-          </div>
-        )}
-
-        <fieldset className="requirements-fieldset">
-          <legend>Referencia de costo y margen (opcional)</legend>
-          <label
-            className="checkbox-inline"
-            htmlFor={`${idPrefix}-usar-costo`}
-            style={{ marginTop: '0.35rem' }}
-          >
-            <input
-              id={`${idPrefix}-usar-costo`}
-              type="checkbox"
-              checked={usarCostoMarkup}
-              onChange={(e) => setUsarCostoMarkup(e.target.checked)}
-            />
-            <span>Registrar costo referencial y margen (útil para implementos y correctivos)</span>
-          </label>
-
-          {usarCostoMarkup ? (
-            <div className="form-grid" style={{ marginTop: '0.6rem' }}>
-              <div className="form-row-3">
-                <div className="field">
-                  <label htmlFor={`${idPrefix}-moneda-costo`}>Moneda de costo</label>
-                  <select
-                    ref={monedaCostoRef}
-                    id={`${idPrefix}-moneda-costo`}
-                    name="monedaCosto"
-                    value={monedaCosto}
-                    onChange={(e) => setMonedaCosto(e.target.value as Moneda | '')}
-                  >
-                    <option value="">Seleccione...</option>
-                    {MONEDAS.map((m) => (
-                      <option key={m} value={m}>
-                        {m}
-                      </option>
-                    ))}
-                  </select>
-                  <span className="error-msg">Seleccione moneda de costo (PEN o USD).</span>
-                </div>
-
-                <div className="field">
-                  <label htmlFor={`${idPrefix}-costo-ref`}>Costo referencial</label>
-                  <input
-                    id={`${idPrefix}-costo-ref`}
-                    name="costoReferencial"
-                    type="number"
-                    inputMode="decimal"
-                    min={0}
-                    step="0.01"
-                    value={costoReferencial}
-                    onChange={(e) => setCostoReferencial(e.target.value)}
-                    placeholder="Ej. 65.00"
-                  />
-                </div>
-
-                <div className="field">
-                  <label htmlFor={`${idPrefix}-markup`}>Margen / Markup (%)</label>
-                  <input
-                    id={`${idPrefix}-markup`}
-                    name="margenMarkupPct"
-                    type="number"
-                    inputMode="decimal"
-                    min={0}
-                    max={1000}
-                    step="0.01"
-                    value={margenMarkupPct}
-                    onChange={(e) => setMargenMarkupPct(e.target.value)}
-                    placeholder="Ej. 125"
-                  />
-                </div>
-              </div>
-
-              {precioSugerido !== null ? (
-                <div className="calc-preview-bar" aria-live="polite">
-                  <div>
-                    <span className="detail-mini-label">
-                      Precio sugerido ({monedaCosto || moneda})
-                    </span>
-                    <strong className="mono">
-                      {monedaCosto || moneda} {precioSugerido}
-                    </strong>
-                  </div>
-                  {monedaCosto === moneda ? (
-                    <button
-                      type="button"
-                      className="btn btn--secondary btn--sm"
-                      onClick={() => setTarifaBase(precioSugerido)}
-                    >
-                      Usar como precio de venta
-                    </button>
-                  ) : (
-                    <span className="field-hint">
-                      Moneda de costo ({monedaCosto}) distinta a venta ({moneda}): aplique tipo de
-                      cambio en el precio de venta.
-                    </span>
-                  )}
-                </div>
-              ) : null}
-            </div>
-          ) : null}
-        </fieldset>
 
         <div className="form-row-2">
           <div className="field">
-            <label htmlFor={`${idPrefix}-vigente-desde`}>Vigente desde *</label>
+            <label htmlFor={`${idPrefix}-costo`}>Costo proveedor ({moneda})</label>
             <input
-              id={`${idPrefix}-vigente-desde`}
-              name="vigenteDesde"
-              type="date"
-              value={vigenteDesde}
-              onChange={(e) => setVigenteDesde(e.target.value)}
-              required
+              id={`${idPrefix}-costo`}
+              name="costoReferencial"
+              type="number"
+              min={0}
+              step="0.01"
+              inputMode="decimal"
+              value={costoReferencial}
+              onChange={(e) => setCostoReferencial(e.target.value)}
+              placeholder="Opcional (ej. 140.00)"
             />
-            <span className="error-msg">Indique la fecha de inicio de vigencia.</span>
           </div>
 
           <div className="field">
-            <label htmlFor={`${idPrefix}-vigente-hasta`}>Vigente hasta</label>
+            <label htmlFor={`${idPrefix}-venta`}>
+              Precio de venta ({moneda}) <span aria-hidden="true">*</span>
+            </label>
             <input
-              ref={vigenteHastaRef}
-              id={`${idPrefix}-vigente-hasta`}
-              name="vigenteHasta"
-              type="date"
-              value={vigenteHasta}
-              onChange={(e) => {
-                setVigenteHasta(e.target.value);
-                e.target.setCustomValidity('');
-              }}
+              id={`${idPrefix}-venta`}
+              name="tarifaBase"
+              type="number"
+              required
+              min={0}
+              step="0.01"
+              inputMode="decimal"
+              value={tarifaBase}
+              onChange={(e) => setTarifaBase(e.target.value)}
+              placeholder="Ej. 165.00"
+              data-error={`${idPrefix}-venta-err`}
             />
-            <span className="error-msg">
-              La fecha fin de vigencia no puede ser anterior a la fecha de inicio.
+            <span id={`${idPrefix}-venta-err`} className="error-msg">
+              Ingresa un precio de venta válido.
             </span>
           </div>
         </div>
 
-        <label className="checkbox-inline" htmlFor={`${idPrefix}-activo`}>
-          <input
-            id={`${idPrefix}-activo`}
-            type="checkbox"
-            checked={activo}
-            onChange={(e) => setActivo(e.target.checked)}
-          />
-          Tarifa activa para nuevas cotizaciones
-        </label>
+        {margenPreview ? (
+          <div className="calc-preview-bar" aria-live="polite">
+            <div>
+              <span className="detail-mini-label">Margen estimado (venta − costo)</span>
+              <strong className={`mono ${margenPreview.diff < 0 ? 'text-danger' : ''}`}>
+                {moneda} {moneyFmt.format(margenPreview.diff)}
+                {margenPreview.pct !== null
+                  ? ` (${margenPreview.pct >= 0 ? '+' : ''}${margenPreview.pct.toFixed(1)}%)`
+                  : ''}
+              </strong>
+            </div>
+          </div>
+        ) : null}
 
-        <div className="field">
-          <label htmlFor={`${idPrefix}-obs`}>Observaciones comerciales</label>
-          <textarea
-            id={`${idPrefix}-obs`}
-            name="observaciones"
-            value={observaciones}
-            onChange={(e) => setObservaciones(e.target.value)}
-            maxLength={500}
-            placeholder="Condiciones especiales, inclusiones o notas para comercial..."
-          />
-        </div>
+        <details className="advanced-section" open={hasOptionalDetails}>
+          <summary>Detalles opcionales {usaFlota ? '(tipo de unidad, KM, ruta)' : '(ruta, notas)'}</summary>
+          <div className="form-grid" style={{ marginTop: '0.75rem' }}>
+            {usaFlota ? (
+              <div className="form-row-3">
+                <div className="field">
+                  <label htmlFor={`${idPrefix}-tipo-u`}>Tipo de unidad</label>
+                  <input
+                    id={`${idPrefix}-tipo-u`}
+                    name="tipoUnidad"
+                    type="text"
+                    list={`${idPrefix}-tipos-list`}
+                    maxLength={50}
+                    value={tipoUnidad}
+                    onChange={(e) => setTipoUnidad(e.target.value)}
+                    placeholder="Ej. Camioneta Pickup"
+                  />
+                  <datalist id={`${idPrefix}-tipos-list`}>
+                    {TIPOS_UNIDAD_SUGERIDOS.map((t) => (
+                      <option key={t} value={t} />
+                    ))}
+                  </datalist>
+                </div>
+
+                <div className="field">
+                  <label htmlFor={`${idPrefix}-km`}>KM libre</label>
+                  <input
+                    id={`${idPrefix}-km`}
+                    name="kmIncluido"
+                    type="number"
+                    min={0}
+                    step={1}
+                    inputMode="numeric"
+                    value={kmIncluido}
+                    onChange={(e) => setKmIncluido(e.target.value)}
+                    placeholder="Ej. 4500"
+                  />
+                </div>
+
+                <div className="field">
+                  <label htmlFor={`${idPrefix}-km-ad`}>KM adicional</label>
+                  <input
+                    id={`${idPrefix}-km-ad`}
+                    name="tarifaKmAdicional"
+                    type="number"
+                    min={0}
+                    step="0.0001"
+                    inputMode="decimal"
+                    value={tarifaKmAdicional}
+                    onChange={(e) => setTarifaKmAdicional(e.target.value)}
+                    placeholder="Ej. 0.45"
+                  />
+                </div>
+              </div>
+            ) : null}
+
+            <div className="field">
+              <label htmlFor={`${idPrefix}-ruta`}>Sede / Ruta</label>
+              <input
+                id={`${idPrefix}-ruta`}
+                name="ciudadRuta"
+                type="text"
+                maxLength={120}
+                value={ciudadRuta}
+                onChange={(e) => setCiudadRuta(e.target.value)}
+                placeholder="Ej. Arequipa / Lima"
+              />
+            </div>
+
+            <div className="field">
+              <label htmlFor={`${idPrefix}-obs`}>Observaciones</label>
+              <textarea
+                id={`${idPrefix}-obs`}
+                name="observaciones"
+                rows={2}
+                maxLength={500}
+                value={observaciones}
+                onChange={(e) => setObservaciones(e.target.value)}
+                placeholder="Condiciones o notas adicionales..."
+              />
+            </div>
+          </div>
+        </details>
+
+        {tarifa ? (
+          <div className="checkbox-field">
+            <input
+              id={`${idPrefix}-activo`}
+              type="checkbox"
+              checked={activo}
+              onChange={(e) => setActivo(e.target.checked)}
+            />
+            <label htmlFor={`${idPrefix}-activo`}>Tarifa activa</label>
+          </div>
+        ) : null}
 
         <div className="form-actions">
           <button type="button" className="btn btn--secondary" onClick={onClose} disabled={busy}>
             Cancelar
           </button>
           <button type="submit" className="btn btn--primary" disabled={busy}>
-            {busy ? 'Guardando...' : tarifa ? 'Guardar cambios' : 'Crear tarifa de venta'}
+            {busy ? 'Guardando...' : tarifa ? 'Guardar cambios' : 'Crear tarifa'}
           </button>
         </div>
       </form>

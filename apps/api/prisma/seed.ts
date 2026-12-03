@@ -794,10 +794,11 @@ async function main(): Promise<void> {
     }
   }
 
-  // 6.5. Tarifario Único de Venta (11 tarifas limpias: flota, traslados, adicionales, viáticos, implementos y correctivos)
+  // 6.5. Tarifario Unificado (Servicio + Proveedor o ACTIO Propio + Costo + Precio de Venta)
   const tarifarioServiciosSeed: Array<{
     codigo: string;
     codigoServicio: string;
+    idProveedor?: string | null;
     descripcion: string;
     unidadCobro: UnidadCobroTarifaEnum;
     moneda: MonedaEnum;
@@ -818,7 +819,8 @@ async function main(): Promise<void> {
     {
       codigo: 'TAR-SED-DIA',
       codigoServicio: 'ALQ-VEH',
-      descripcion: 'Alquiler Sedán por día',
+      idProveedor: null,
+      descripcion: 'Alquiler Sedán por día (Flota propia)',
       tipoUnidad: 'Sedán',
       modalidadServicio: ModalidadServicioEnum.SPOT,
       modalidadOperativa: ModalidadOperativaEnum.MAQUINA_SECA,
@@ -828,11 +830,12 @@ async function main(): Promise<void> {
       tarifaBase: '140.00',
       vigenteDesde: new Date('2026-01-01'),
       vigenteHasta: null,
-      observaciones: 'Tarifa diaria estándar de venta para unidad Sedán máquina seca.',
+      observaciones: 'Tarifa diaria estándar de venta para unidad Sedán propia.',
     },
     {
       codigo: 'TAR-SED-MES',
       codigoServicio: 'ALQ-VEH',
+      idProveedor: provFlota.idProveedor,
       descripcion: 'Alquiler Sedán mensual (4,500 km)',
       tipoUnidad: 'Sedán',
       modalidadServicio: ModalidadServicioEnum.REGULAR,
@@ -841,15 +844,18 @@ async function main(): Promise<void> {
       ciudadRuta: 'Arequipa Metropolitana',
       kmIncluido: 4500,
       moneda: MonedaEnum.USD,
+      monedaCosto: MonedaEnum.USD,
+      costoReferencial: '1300.00',
       tarifaBase: '1600.00',
       tarifaKmAdicional: '0.3500',
       vigenteDesde: new Date('2026-01-01'),
       vigenteHasta: null,
-      observaciones: 'Tarifa mensual corporativa para unidad Sedán sin conductor.',
+      observaciones: 'Tarifa mensual corporativa para unidad Sedán subarrendada.',
     },
     {
       codigo: 'TAR-4X4-DIA',
       codigoServicio: 'ALQ-VEH',
+      idProveedor: provFlota.idProveedor,
       descripcion: 'Alquiler Camioneta 4x4 por día',
       tipoUnidad: 'Camioneta Pickup',
       modalidadServicio: ModalidadServicioEnum.SPOT,
@@ -857,14 +863,17 @@ async function main(): Promise<void> {
       unidadCobro: UnidadCobroTarifaEnum.DIARIO,
       ciudadRuta: 'Arequipa / Sur',
       moneda: MonedaEnum.USD,
-      tarifaBase: '160.00',
+      monedaCosto: MonedaEnum.USD,
+      costoReferencial: '140.00',
+      tarifaBase: '165.00',
       vigenteDesde: new Date('2026-01-01'),
       vigenteHasta: null,
-      observaciones: 'Tarifa diaria estándar de venta para camioneta Pickup 4x4.',
+      observaciones: 'Tarifa diaria estándar para camioneta Pickup 4x4.',
     },
     {
       codigo: 'TAR-4X4-MES',
       codigoServicio: 'ALQ-VEH',
+      idProveedor: provFlota.idProveedor,
       descripcion: 'Alquiler Camioneta 4x4 mensual (4,500 km)',
       tipoUnidad: 'Camioneta Pickup',
       modalidadServicio: ModalidadServicioEnum.REGULAR,
@@ -873,15 +882,36 @@ async function main(): Promise<void> {
       ciudadRuta: 'Arequipa Metropolitana',
       kmIncluido: 4500,
       moneda: MonedaEnum.USD,
+      monedaCosto: MonedaEnum.USD,
+      costoReferencial: '1750.00',
       tarifaBase: '2200.00',
       tarifaKmAdicional: '0.4500',
       vigenteDesde: new Date('2026-01-01'),
       vigenteHasta: null,
-      observaciones: 'Tarifa mensual corporativa para camioneta Pickup 4x4 sin conductor.',
+      observaciones: 'Tarifa mensual corporativa para camioneta Pickup 4x4.',
+    },
+    {
+      codigo: 'TAR-4X4-PROP',
+      codigoServicio: 'ALQ-VEH',
+      idProveedor: null,
+      descripcion: 'Alquiler Camioneta 4x4 mensual — Flota ACTIO (4,500 km)',
+      tipoUnidad: 'Camioneta Pickup',
+      modalidadServicio: ModalidadServicioEnum.REGULAR,
+      modalidadOperativa: ModalidadOperativaEnum.MAQUINA_SECA,
+      unidadCobro: UnidadCobroTarifaEnum.MENSUAL,
+      ciudadRuta: 'Arequipa / Lima',
+      kmIncluido: 4500,
+      moneda: MonedaEnum.USD,
+      tarifaBase: '2150.00',
+      tarifaKmAdicional: '0.4500',
+      vigenteDesde: new Date('2026-01-01'),
+      vigenteHasta: null,
+      observaciones: 'Tarifa mensual con unidad propia ACTIO.',
     },
     {
       codigo: 'TAR-SPOT-AQP',
       codigoServicio: 'TRAS-UNI',
+      idProveedor: null,
       descripcion: 'Traslado Van con conductor (Arequipa – Matarani)',
       tipoUnidad: 'Van',
       modalidadServicio: ModalidadServicioEnum.SPOT,
@@ -890,6 +920,8 @@ async function main(): Promise<void> {
       ciudadRuta: 'Arequipa - Matarani / Mollendo',
       kmIncluido: 250,
       moneda: MonedaEnum.PEN,
+      monedaCosto: MonedaEnum.PEN,
+      costoReferencial: '450.00',
       tarifaBase: '620.00',
       tarifaKmAdicional: '2.2000',
       vigenteDesde: new Date('2026-01-01'),
@@ -899,9 +931,12 @@ async function main(): Promise<void> {
     {
       codigo: 'TAR-LAV-COMP',
       codigoServicio: 'LAV',
+      idProveedor: provTaller.idProveedor,
       descripcion: 'Lavado completo interior y exterior',
       unidadCobro: UnidadCobroTarifaEnum.SERVICIO,
       moneda: MonedaEnum.PEN,
+      monedaCosto: MonedaEnum.PEN,
+      costoReferencial: '35.00',
       tarifaBase: '50.00',
       vigenteDesde: new Date('2026-01-01'),
       vigenteHasta: null,
@@ -910,9 +945,12 @@ async function main(): Promise<void> {
     {
       codigo: 'TAR-ALIM-EJE',
       codigoServicio: 'ALIM',
+      idProveedor: provRestaurante.idProveedor,
       descripcion: 'Menú ejecutivo corporativo',
       unidadCobro: UnidadCobroTarifaEnum.DIARIO,
       moneda: MonedaEnum.PEN,
+      monedaCosto: MonedaEnum.PEN,
+      costoReferencial: '28.00',
       tarifaBase: '35.00',
       vigenteDesde: new Date('2026-01-01'),
       vigenteHasta: null,
@@ -921,9 +959,12 @@ async function main(): Promise<void> {
     {
       codigo: 'TAR-HOSP-DOB',
       codigoServicio: 'HOSP',
-      descripcion: 'Habitación doble corporativa',
+      idProveedor: provHotel.idProveedor,
+      descripcion: 'Habitación doble corporativa con desayuno',
       unidadCobro: UnidadCobroTarifaEnum.DIARIO,
       moneda: MonedaEnum.PEN,
+      monedaCosto: MonedaEnum.PEN,
+      costoReferencial: '180.00',
       tarifaBase: '220.00',
       vigenteDesde: new Date('2026-01-01'),
       vigenteHasta: null,
@@ -932,6 +973,7 @@ async function main(): Promise<void> {
     {
       codigo: 'IMP-BOT-01',
       codigoServicio: 'IMPL',
+      idProveedor: null,
       descripcion: 'Botiquín normado MTC',
       unidadCobro: UnidadCobroTarifaEnum.UNIDAD,
       moneda: MonedaEnum.PEN,
@@ -946,6 +988,7 @@ async function main(): Promise<void> {
     {
       codigo: 'IMP-EXT-06',
       codigoServicio: 'IMPL',
+      idProveedor: null,
       descripcion: 'Extintor PQS 6 kg',
       unidadCobro: UnidadCobroTarifaEnum.UNIDAD,
       moneda: MonedaEnum.PEN,
@@ -960,6 +1003,7 @@ async function main(): Promise<void> {
     {
       codigo: 'CORR-MANT-10K',
       codigoServicio: 'CORR',
+      idProveedor: provTaller.idProveedor,
       descripcion: 'Mantenimiento preventivo 10,000 km',
       unidadCobro: UnidadCobroTarifaEnum.SERVICIO,
       moneda: MonedaEnum.PEN,
@@ -980,32 +1024,41 @@ async function main(): Promise<void> {
     const existing = await prisma.tarifarioServicio.findFirst({
       where: { codigo: tar.codigo, eliminadoEn: null },
     });
-    const record =
-      existing ??
-      (await prisma.tarifarioServicio.create({
-        data: {
-          codigo: tar.codigo,
-          idServicio,
-          descripcion: tar.descripcion,
-          unidadCobro: tar.unidadCobro,
-          moneda: tar.moneda,
-          tarifaBase: tar.tarifaBase,
-          monedaCosto: tar.monedaCosto ?? null,
-          costoReferencial: tar.costoReferencial ?? null,
-          margenMarkupPct: tar.margenMarkupPct ?? null,
-          tipoUnidad: tar.tipoUnidad ?? null,
-          modalidadServicio: tar.modalidadServicio ?? null,
-          modalidadOperativa: tar.modalidadOperativa ?? null,
-          ciudadRuta: tar.ciudadRuta ?? null,
-          kmIncluido: tar.kmIncluido ?? null,
-          tarifaKmAdicional: tar.tarifaKmAdicional ?? null,
-          vigenteDesde: tar.vigenteDesde,
-          vigenteHasta: tar.vigenteHasta,
-          observaciones: tar.observaciones,
-          idCreadoPor: adminId,
-          idActualizadoPor: adminId,
-        },
-      }));
+    const record = existing
+      ? await prisma.tarifarioServicio.update({
+          where: { idTarifaServicio: existing.idTarifaServicio },
+          data: {
+            idProveedor: tar.idProveedor ?? null,
+            monedaCosto: tar.monedaCosto ?? existing.monedaCosto,
+            costoReferencial: tar.costoReferencial ?? existing.costoReferencial,
+            idActualizadoPor: adminId,
+          },
+        })
+      : await prisma.tarifarioServicio.create({
+          data: {
+            codigo: tar.codigo,
+            idServicio,
+            idProveedor: tar.idProveedor ?? null,
+            descripcion: tar.descripcion,
+            unidadCobro: tar.unidadCobro,
+            moneda: tar.moneda,
+            tarifaBase: tar.tarifaBase,
+            monedaCosto: tar.monedaCosto ?? null,
+            costoReferencial: tar.costoReferencial ?? null,
+            margenMarkupPct: tar.margenMarkupPct ?? null,
+            tipoUnidad: tar.tipoUnidad ?? null,
+            modalidadServicio: tar.modalidadServicio ?? null,
+            modalidadOperativa: tar.modalidadOperativa ?? null,
+            ciudadRuta: tar.ciudadRuta ?? null,
+            kmIncluido: tar.kmIncluido ?? null,
+            tarifaKmAdicional: tar.tarifaKmAdicional ?? null,
+            vigenteDesde: tar.vigenteDesde,
+            vigenteHasta: tar.vigenteHasta,
+            observaciones: tar.observaciones,
+            idCreadoPor: adminId,
+            idActualizadoPor: adminId,
+          },
+        });
     tarifariosPorCodigo.set(tar.codigo, record.idTarifaServicio);
   }
 

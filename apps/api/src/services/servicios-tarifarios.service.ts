@@ -47,7 +47,20 @@ const TARIFARIO_SERVICIO_INCLUDE = {
       aplicaModalidad: true,
     },
   },
+  proveedor: {
+    select: {
+      idProveedor: true,
+      nomProveedor: true,
+      docProveedor: true,
+      activo: true,
+    },
+  },
 } as const;
+
+function todayUtcDate(): Date {
+  const now = new Date();
+  return new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()));
+}
 
 function mapTarifarioServicio(row: {
   idTarifaServicio: string;
@@ -63,6 +76,13 @@ function mapTarifarioServicio(row: {
     requiereKm: boolean;
     aplicaModalidad: boolean;
   };
+  idProveedor: string | null;
+  proveedor: {
+    idProveedor: string;
+    nomProveedor: string;
+    docProveedor: string;
+    activo: boolean;
+  } | null;
   descripcion: string;
   unidadCobro: TarifarioServicioDto['unidadCobro'];
   moneda: Moneda;
@@ -88,6 +108,8 @@ function mapTarifarioServicio(row: {
     codigo: row.codigo,
     idServicio: row.idServicio,
     servicio: row.servicio,
+    idProveedor: row.idProveedor,
+    proveedor: row.proveedor,
     descripcion: row.descripcion,
     unidadCobro: row.unidadCobro,
     moneda: row.moneda,
@@ -166,6 +188,17 @@ async function getServicioOrThrow(idServicio: string) {
     throw new AppError(404, 'SERVICIO_NOT_FOUND', 'El servicio especificado no existe.');
   }
   return existing;
+}
+
+async function ensureProveedorExistsOptional(idProveedor?: string | null): Promise<void> {
+  if (!idProveedor) return;
+  const existing = await prisma.proveedor.findFirst({
+    where: { idProveedor },
+    select: { idProveedor: true },
+  });
+  if (!existing) {
+    throw new AppError(404, 'PROVEEDOR_NOT_FOUND', 'El proveedor seleccionado no existe.');
+  }
 }
 
 async function ensureServicioUniqueness(
@@ -420,6 +453,7 @@ export const serviciosTarifariosService = {
     q?: string;
     categoria?: CategoriaServicio;
     idServicio?: string;
+    idProveedor?: string;
     modalidadServicio?: ModalidadServicio;
     modalidadOperativa?: ModalidadOperativa;
     moneda?: Moneda;
@@ -438,6 +472,7 @@ export const serviciosTarifariosService = {
         { observaciones: { contains: qEscaped, mode: 'insensitive' } },
         { servicio: { nombreServicio: { contains: qEscaped, mode: 'insensitive' } } },
         { servicio: { codigo: { contains: qEscaped, mode: 'insensitive' } } },
+        { proveedor: { nomProveedor: { contains: qEscaped, mode: 'insensitive' } } },
       ];
     }
     if (filters.categoria) {
@@ -445,6 +480,9 @@ export const serviciosTarifariosService = {
     }
     if (filters.idServicio) {
       where.idServicio = filters.idServicio;
+    }
+    if (filters.idProveedor) {
+      where.idProveedor = filters.idProveedor === 'PROPIO' ? null : filters.idProveedor;
     }
     if (filters.modalidadServicio) {
       where.modalidadServicio = filters.modalidadServicio;
@@ -462,7 +500,11 @@ export const serviciosTarifariosService = {
     const rows = await prisma.tarifarioServicio.findMany({
       where,
       include: TARIFARIO_SERVICIO_INCLUDE,
-      orderBy: [{ activo: 'desc' }, { servicio: { categoria: 'asc' } }, { codigo: 'asc' }],
+      orderBy: [
+        { activo: 'desc' },
+        { servicio: { nombreServicio: 'asc' } },
+        { descripcion: 'asc' },
+      ],
       take: filters.limit,
       skip: filters.offset,
     });
@@ -475,22 +517,25 @@ export const serviciosTarifariosService = {
     actorId: string | null,
   ): Promise<TarifarioServicioDto> {
     const servicio = await getServicioOrThrow(input.idServicio);
+    await ensureProveedorExistsOptional(input.idProveedor);
 
     const usaFlota = servicioUsaCamposFlota(servicio);
-    if (usaFlota && (!input.tipoUnidad || input.tipoUnidad.length < 2)) {
-      throw new AppError(
-        400,
-        'VALIDATION_ERROR',
-        'Para servicios de flota debe indicar el tipo de unidad (ej. Camioneta Pickup, SUV, Van).',
-        { tipoUnidad: ['El tipo de unidad es obligatorio para servicios de flota.'] },
-      );
-    }
 
-    const vigenteDesde = parseIsoDateUtc(input.vigenteDesde);
+    const vigenteDesde = input.vigenteDesde ? parseIsoDateUtc(input.vigenteDesde) : todayUtcDate();
     if (!vigenteDesde) {
       throw new AppError(400, 'VALIDATION_ERROR', 'Fecha de inicio de vigencia inválida.');
     }
     const vigenteHasta = input.vigenteHasta ? parseIsoDateUtc(input.vigenteHasta) : null;
+    if (vigenteHasta && vigenteHasta < vigenteDesde) {
+      throw new AppError(
+        400,
+        'VALIDATION_ERROR',
+        'La fecha fin de vigencia no puede ser anterior a la fecha de inicio.',
+      );
+    }
+
+    const hasCosto = input.costoReferencial !== undefined && input.costoReferencial !== null;
+    const resolvedMonedaCosto = hasCosto ? (input.monedaCosto ?? input.moneda) : null;
 
     const created = await rawPrisma.$transaction(async (tx) => {
       const codigo = input.codigo ?? (await generateCodigoTarifarioServicio(tx));
@@ -503,7 +548,7 @@ export const serviciosTarifariosService = {
         throw new AppError(
           409,
           'DUPLICATE_TARIFARIO_SERVICIO',
-          `Ya existe una tarifa de venta activa con el código ${codigo}.`,
+          `Ya existe una tarifa activa con el código ${codigo}.`,
           { codigo: ['Este código de tarifa ya está registrado.'] },
         );
       }
@@ -512,15 +557,13 @@ export const serviciosTarifariosService = {
         data: {
           codigo,
           idServicio: input.idServicio,
+          idProveedor: input.idProveedor ?? null,
           descripcion: input.descripcion,
           unidadCobro: input.unidadCobro,
           moneda: input.moneda,
           tarifaBase: input.tarifaBase.toFixed(2),
-          monedaCosto: input.monedaCosto ?? null,
-          costoReferencial:
-            input.costoReferencial !== undefined && input.costoReferencial !== null
-              ? input.costoReferencial.toFixed(2)
-              : null,
+          monedaCosto: resolvedMonedaCosto,
+          costoReferencial: hasCosto ? input.costoReferencial!.toFixed(2) : null,
           margenMarkupPct:
             input.margenMarkupPct !== undefined && input.margenMarkupPct !== null
               ? input.margenMarkupPct.toFixed(2)
@@ -558,6 +601,8 @@ export const serviciosTarifariosService = {
       select: {
         idTarifaServicio: true,
         idServicio: true,
+        idProveedor: true,
+        moneda: true,
         tipoUnidad: true,
         monedaCosto: true,
         costoReferencial: true,
@@ -569,7 +614,7 @@ export const serviciosTarifariosService = {
       throw new AppError(
         404,
         'TARIFARIO_SERVICIO_NOT_FOUND',
-        'La tarifa de venta solicitada no existe.',
+        'La tarifa solicitada no existe.',
       );
     }
 
@@ -577,40 +622,33 @@ export const serviciosTarifariosService = {
       await ensureTarifarioServicioCodigoUnique(input.codigo, idTarifaServicio);
     }
 
+    if (input.idProveedor !== undefined) {
+      await ensureProveedorExistsOptional(input.idProveedor);
+    }
+
     const nextIdServicio = input.idServicio ?? existing.idServicio;
     const servicio = await getServicioOrThrow(nextIdServicio);
     const usaFlota = servicioUsaCamposFlota(servicio);
 
-    const nextTipoUnidad = input.tipoUnidad !== undefined ? input.tipoUnidad : existing.tipoUnidad;
-    if (usaFlota && (!nextTipoUnidad || nextTipoUnidad.length < 2)) {
-      throw new AppError(
-        400,
-        'VALIDATION_ERROR',
-        'Para servicios de flota debe indicar el tipo de unidad.',
-        { tipoUnidad: ['El tipo de unidad es obligatorio para servicios de flota.'] },
-      );
-    }
-
-    const nextMonedaCosto =
-      input.monedaCosto !== undefined ? input.monedaCosto : existing.monedaCosto;
+    const nextMoneda = input.moneda ?? existing.moneda;
     const nextCostoRef =
       input.costoReferencial !== undefined
         ? input.costoReferencial !== null
           ? input.costoReferencial.toFixed(2)
           : null
-        : existing.costoReferencial;
+        : existing.costoReferencial
+          ? existing.costoReferencial.toFixed(2)
+          : null;
 
-    if (nextCostoRef !== null && !nextMonedaCosto) {
-      throw new AppError(
-        400,
-        'VALIDATION_ERROR',
-        'Debe seleccionar la moneda de costo cuando registra un costo referencial.',
-        { monedaCosto: ['Debe seleccionar la moneda de costo.'] },
-      );
-    }
+    const nextMonedaCosto =
+      nextCostoRef === null
+        ? null
+        : input.monedaCosto !== undefined
+          ? (input.monedaCosto ?? nextMoneda)
+          : (existing.monedaCosto ?? nextMoneda);
 
     const nextVigenteDesde =
-      input.vigenteDesde !== undefined
+      input.vigenteDesde !== undefined && input.vigenteDesde !== null
         ? (parseIsoDateUtc(input.vigenteDesde) ?? existing.vigenteDesde)
         : existing.vigenteDesde;
 
@@ -637,11 +675,12 @@ export const serviciosTarifariosService = {
       data: {
         ...(input.codigo !== undefined ? { codigo: input.codigo } : {}),
         ...(input.idServicio !== undefined ? { idServicio: input.idServicio } : {}),
+        ...(input.idProveedor !== undefined ? { idProveedor: input.idProveedor } : {}),
         ...(input.descripcion !== undefined ? { descripcion: input.descripcion } : {}),
         ...(input.unidadCobro !== undefined ? { unidadCobro: input.unidadCobro } : {}),
         ...(input.moneda !== undefined ? { moneda: input.moneda } : {}),
         ...(input.tarifaBase !== undefined ? { tarifaBase: input.tarifaBase.toFixed(2) } : {}),
-        ...(input.monedaCosto !== undefined ? { monedaCosto: input.monedaCosto } : {}),
+        monedaCosto: nextMonedaCosto,
         ...(input.costoReferencial !== undefined
           ? {
               costoReferencial:
@@ -679,7 +718,9 @@ export const serviciosTarifariosService = {
               tarifaKmAdicional: null,
             }),
         ...(input.ciudadRuta !== undefined ? { ciudadRuta: input.ciudadRuta } : {}),
-        ...(input.vigenteDesde !== undefined ? { vigenteDesde: nextVigenteDesde } : {}),
+        ...(input.vigenteDesde !== undefined && input.vigenteDesde !== null
+          ? { vigenteDesde: nextVigenteDesde }
+          : {}),
         ...(input.vigenteHasta !== undefined ? { vigenteHasta: nextVigenteHasta } : {}),
         ...(input.observaciones !== undefined ? { observaciones: input.observaciones } : {}),
         ...(input.activo !== undefined ? { activo: input.activo } : {}),

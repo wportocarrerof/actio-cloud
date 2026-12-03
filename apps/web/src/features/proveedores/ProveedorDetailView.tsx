@@ -1,17 +1,14 @@
 import {
-  CATEGORIA_SERVICIO_LABELS,
   ESTADO_UNIDAD_LABELS,
   MONEDAS,
   TIPO_CUENTA_BANCARIA_LABELS,
-  UNIDAD_MEDIDA_LABELS,
   type CuentaBancariaProveedorDto,
   type Moneda,
   type ProveedorDetalleDto,
-  type ProveedorServicioDto,
 } from '@actio/shared';
 import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent } from 'react';
 
-export type ProveedorTab = 'servicios' | 'flota' | 'cuentas';
+export type ProveedorTab = 'cuentas' | 'flota';
 
 interface ProveedorDetailViewProps {
   detalle: ProveedorDetalleDto | null;
@@ -25,9 +22,6 @@ interface ProveedorDetailViewProps {
   onNewCuenta: () => void;
   onEditCuenta: (cuenta: CuentaBancariaProveedorDto) => void;
   onDeleteCuenta: (cuenta: CuentaBancariaProveedorDto) => void;
-  onNewServicio: () => void;
-  onEditServicio: (ps: ProveedorServicioDto) => void;
-  onDeleteServicio: (ps: ProveedorServicioDto) => void;
   onOpenUnidad?: (idUnidad: string) => void;
 }
 
@@ -45,18 +39,13 @@ export function ProveedorDetailView({
   onNewCuenta,
   onEditCuenta,
   onDeleteCuenta,
-  onNewServicio,
-  onEditServicio,
-  onDeleteServicio,
   onOpenUnidad,
 }: ProveedorDetailViewProps) {
   const [monedaFiltro, setMonedaFiltro] = useState<Moneda | 'ALL'>('ALL');
   const captionCuentasId = useId();
-  const captionServiciosId = useId();
   const captionFlotaId = useId();
 
   const tabCuentasRef = useRef<HTMLButtonElement>(null);
-  const tabServiciosRef = useRef<HTMLButtonElement>(null);
   const tabFlotaRef = useRef<HTMLButtonElement>(null);
 
   const filteredCuentas = useMemo(() => {
@@ -66,27 +55,17 @@ export function ProveedorDetailView({
   }, [detalle, monedaFiltro]);
 
   useEffect(() => {
-    const activeRef =
-      activeTab === 'cuentas'
-        ? tabCuentasRef.current
-        : activeTab === 'servicios'
-          ? tabServiciosRef.current
-          : tabFlotaRef.current;
+    const activeRef = activeTab === 'cuentas' ? tabCuentasRef.current : tabFlotaRef.current;
     activeRef?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
   }, [activeTab]);
 
   const handleTabKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
     if (event.key !== 'ArrowRight' && event.key !== 'ArrowLeft') return;
     event.preventDefault();
-    const order: ProveedorTab[] = ['servicios', 'flota', 'cuentas'];
-    const idx = order.indexOf(activeTab);
-    const nextIdx =
-      event.key === 'ArrowRight' ? (idx + 1) % order.length : (idx - 1 + order.length) % order.length;
-    const nextTab = order[nextIdx] ?? 'servicios';
+    const nextTab: ProveedorTab = activeTab === 'cuentas' ? 'flota' : 'cuentas';
     onTabChange(nextTab);
-    if (nextTab === 'servicios') tabServiciosRef.current?.focus();
-    else if (nextTab === 'flota') tabFlotaRef.current?.focus();
-    else tabCuentasRef.current?.focus();
+    if (nextTab === 'cuentas') tabCuentasRef.current?.focus();
+    else tabFlotaRef.current?.focus();
   };
 
   return (
@@ -133,12 +112,10 @@ export function ProveedorDetailView({
                     {detalle.activo ? 'Activo' : 'Inactivo'}
                   </span>
                   <span className="count-pill">
-                    {detalle.servicios.length}{' '}
-                    {detalle.servicios.length === 1 ? 'tarifa de compra' : 'tarifas de compra'} ·{' '}
-                    {detalle.unidades.length}{' '}
-                    {detalle.unidades.length === 1 ? 'unidad' : 'unidades'} ·{' '}
                     {detalle.cuentasBancarias.length}{' '}
-                    {detalle.cuentasBancarias.length === 1 ? 'cuenta' : 'cuentas'}
+                    {detalle.cuentasBancarias.length === 1 ? 'cuenta' : 'cuentas'} ·{' '}
+                    {detalle.unidades.length}{' '}
+                    {detalle.unidades.length === 1 ? 'unidad' : 'unidades'}
                   </span>
                 </div>
                 <h1>{detalle.nomProveedor}</h1>
@@ -211,16 +188,16 @@ export function ProveedorDetailView({
                 onKeyDown={handleTabKeyDown}
               >
                 <button
-                  ref={tabServiciosRef}
+                  ref={tabCuentasRef}
                   type="button"
                   role="tab"
-                  id="tab-prov-servicios"
-                  aria-selected={activeTab === 'servicios'}
-                  tabIndex={activeTab === 'servicios' ? 0 : -1}
+                  id="tab-prov-cuentas"
+                  aria-selected={activeTab === 'cuentas'}
+                  tabIndex={activeTab === 'cuentas' ? 0 : -1}
                   className="tab-btn"
-                  onClick={() => onTabChange('servicios')}
+                  onClick={() => onTabChange('cuentas')}
                 >
-                  Tarifas de compra ({detalle.servicios.length})
+                  Cuentas bancarias ({detalle.cuentasBancarias.length})
                 </button>
                 <button
                   ref={tabFlotaRef}
@@ -234,232 +211,9 @@ export function ProveedorDetailView({
                 >
                   Flota asociada ({detalle.unidades.length})
                 </button>
-                <button
-                  ref={tabCuentasRef}
-                  type="button"
-                  role="tab"
-                  id="tab-prov-cuentas"
-                  aria-selected={activeTab === 'cuentas'}
-                  tabIndex={activeTab === 'cuentas' ? 0 : -1}
-                  className="tab-btn"
-                  onClick={() => onTabChange('cuentas')}
-                >
-                  Cuentas bancarias ({detalle.cuentasBancarias.length})
-                </button>
               </div>
 
-              {/* TAB 1: TARIFAS DE COMPRA DEL PROVEEDOR (proveedor_servicios) */}
-              <div
-                role="tabpanel"
-                aria-labelledby="tab-prov-servicios"
-                hidden={activeTab !== 'servicios'}
-              >
-                <div className="tabpanel-inner">
-                  <div className="subpanel-bar">
-                    <p className="panel-subtitle">
-                      Tarifas de compra que te cobra este proveedor por cada servicio del catálogo.
-                      Un proveedor puede tener varias tarifas para un mismo servicio (ej. por tipo
-                      de unidad o tipo de mantenimiento).
-                    </p>
-                    <button
-                      type="button"
-                      className="btn btn--primary btn--sm"
-                      onClick={onNewServicio}
-                    >
-                      + Nueva tarifa de compra
-                    </button>
-                  </div>
-
-                  <div
-                    tabIndex={0}
-                    role="region"
-                    aria-labelledby={captionServiciosId}
-                    className="table-wrapper"
-                  >
-                    <table className="data-table data-table--prov-servicios">
-                      <caption id={captionServiciosId} className="visually-hidden">
-                        Tarifas de compra registradas para el proveedor
-                      </caption>
-                      <thead>
-                        <tr>
-                          <th scope="col">Tarifa de compra / Servicio</th>
-                          <th scope="col">Categoría</th>
-                          <th scope="col">Costo de compra</th>
-                          <th scope="col">Unidad</th>
-                          <th scope="col">Observaciones</th>
-                          <th scope="col">Estado</th>
-                          <th scope="col">Acciones</th>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {detalle.servicios.length === 0 ? (
-                          <tr className="empty-row">
-                            <td colSpan={7} className="empty-cell">
-                              Este proveedor aún no tiene tarifas de compra registradas.
-                            </td>
-                          </tr>
-                        ) : (
-                          detalle.servicios.map((ps) => (
-                            <tr key={ps.idProveedorServicio}>
-                              <th scope="row">
-                                <div className="client-name-block">
-                                  <strong>{ps.descripcionTarifa}</strong>
-                                  <small>{ps.servicio.nombreServicio}</small>
-                                </div>
-                              </th>
-                              <td>
-                                <span
-                                  className={`categoria-badge categoria-badge--${ps.servicio.categoria}`}
-                                >
-                                  {CATEGORIA_SERVICIO_LABELS[ps.servicio.categoria]}
-                                </span>
-                              </td>
-                              <td>
-                                {ps.costoReferencial && ps.moneda ? (
-                                  <span className="mono">
-                                    <span className={`moneda-badge moneda-badge--${ps.moneda}`}>
-                                      {ps.moneda}
-                                    </span>{' '}
-                                    <strong>{ps.costoReferencial}</strong>
-                                  </span>
-                                ) : ps.moneda ? (
-                                  <span className={`moneda-badge moneda-badge--${ps.moneda}`}>
-                                    {ps.moneda} (a cotizar)
-                                  </span>
-                                ) : (
-                                  <span className="text-muted">Según cotización</span>
-                                )}
-                              </td>
-                              <td>
-                                <span className="scope-badge">
-                                  {UNIDAD_MEDIDA_LABELS[ps.unidadMedidaEfectiva]}
-                                </span>
-                              </td>
-                              <td>
-                                {ps.observaciones ? (
-                                  <span>{ps.observaciones}</span>
-                                ) : (
-                                  <span className="text-muted">—</span>
-                                )}
-                              </td>
-                              <td>
-                                <span
-                                  className={`status-pill ${ps.activo ? 'status-pill--ok' : 'status-pill--muted'}`}
-                                >
-                                  {ps.activo ? 'Activo' : 'Inactivo'}
-                                </span>
-                              </td>
-                              <td>
-                                <div className="row-actions">
-                                  <button
-                                    type="button"
-                                    className="btn btn--ghost btn--xs"
-                                    onClick={() => onEditServicio(ps)}
-                                  >
-                                    Editar
-                                  </button>
-                                  <button
-                                    type="button"
-                                    className="btn btn--danger-text btn--xs"
-                                    onClick={() => onDeleteServicio(ps)}
-                                  >
-                                    Quitar
-                                  </button>
-                                </div>
-                              </td>
-                            </tr>
-                          ))
-                        )}
-                      </tbody>
-                    </table>
-                  </div>
-                </div>
-              </div>
-
-              {/* TAB 2: FLOTA ASOCIADA */}
-              <div
-                role="tabpanel"
-                aria-labelledby="tab-prov-flota"
-                hidden={activeTab !== 'flota'}
-              >
-                <div className="tabpanel-inner">
-                  <div className="subpanel-bar">
-                    <p className="panel-subtitle">
-                      Unidades vehiculares registradas en 1.3 Flota y Unidades cuyo propietario es
-                      este proveedor.
-                    </p>
-                  </div>
-
-                  <div
-                    tabIndex={0}
-                    role="region"
-                    aria-labelledby={captionFlotaId}
-                    className="table-wrapper"
-                  >
-                    <table className="data-table data-table--prov-unidades">
-                      <caption id={captionFlotaId} className="visually-hidden">
-                        Unidades vehiculares asociadas al proveedor
-                      </caption>
-                      <thead>
-                        <tr>
-                          <th scope="col">Placa</th>
-                          <th scope="col">Vehículo</th>
-                          <th scope="col">Odómetro</th>
-                          <th scope="col">Estado operativo</th>
-                          <th scope="col">Acciones</th>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {detalle.unidades.length === 0 ? (
-                          <tr className="empty-row">
-                            <td colSpan={5} className="empty-cell">
-                              Este proveedor no tiene unidades vehiculares asociadas en Flota.
-                            </td>
-                          </tr>
-                        ) : (
-                          detalle.unidades.map((u) => (
-                            <tr key={u.idUnidad}>
-                              <th scope="row">
-                                <span className="prefix-badge">{u.placa}</span>
-                              </th>
-                              <td>
-                                <div className="contact-lines">
-                                  <strong>
-                                    {u.marca} {u.modelo}
-                                    {u.anio ? ` (${u.anio})` : ''}
-                                  </strong>
-                                  <span className="cell-sub">{u.tipoUnidad}</span>
-                                </div>
-                              </td>
-                              <td className="mono">{numberFormatter.format(u.kilometraje)} km</td>
-                              <td>
-                                <span className={`estado-unidad estado-unidad--${u.estado}`}>
-                                  {ESTADO_UNIDAD_LABELS[u.estado]}
-                                </span>
-                              </td>
-                              <td>
-                                {onOpenUnidad ? (
-                                  <button
-                                    type="button"
-                                    className="btn btn--secondary btn--xs"
-                                    onClick={() => onOpenUnidad(u.idUnidad)}
-                                  >
-                                    Ver en Flota →
-                                  </button>
-                                ) : (
-                                  <span className="text-muted">—</span>
-                                )}
-                              </td>
-                            </tr>
-                          ))
-                        )}
-                      </tbody>
-                    </table>
-                  </div>
-                </div>
-              </div>
-
-              {/* TAB 3: CUENTAS BANCARIAS */}
+              {/* TAB 1: CUENTAS BANCARIAS */}
               <div
                 role="tabpanel"
                 aria-labelledby="tab-prov-cuentas"
@@ -578,6 +332,89 @@ export function ProveedorDetailView({
                                     Eliminar
                                   </button>
                                 </div>
+                              </td>
+                            </tr>
+                          ))
+                        )}
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+              </div>
+
+              {/* TAB 2: FLOTA ASOCIADA */}
+              <div
+                role="tabpanel"
+                aria-labelledby="tab-prov-flota"
+                hidden={activeTab !== 'flota'}
+              >
+                <div className="tabpanel-inner">
+                  <div className="subpanel-bar">
+                    <p className="panel-subtitle">
+                      Unidades vehiculares registradas en Operaciones → Flota y Unidades cuyo
+                      propietario es este proveedor.
+                    </p>
+                  </div>
+
+                  <div
+                    tabIndex={0}
+                    role="region"
+                    aria-labelledby={captionFlotaId}
+                    className="table-wrapper"
+                  >
+                    <table className="data-table data-table--prov-unidades">
+                      <caption id={captionFlotaId} className="visually-hidden">
+                        Unidades vehiculares asociadas al proveedor
+                      </caption>
+                      <thead>
+                        <tr>
+                          <th scope="col">Placa</th>
+                          <th scope="col">Vehículo</th>
+                          <th scope="col">Odómetro</th>
+                          <th scope="col">Estado operativo</th>
+                          <th scope="col">Acciones</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {detalle.unidades.length === 0 ? (
+                          <tr className="empty-row">
+                            <td colSpan={5} className="empty-cell">
+                              Este proveedor no tiene unidades vehiculares asociadas en Flota.
+                            </td>
+                          </tr>
+                        ) : (
+                          detalle.unidades.map((u) => (
+                            <tr key={u.idUnidad}>
+                              <th scope="row">
+                                <span className="prefix-badge">{u.placa}</span>
+                              </th>
+                              <td>
+                                <div className="contact-lines">
+                                  <strong>
+                                    {u.marca} {u.modelo}
+                                    {u.anio ? ` (${u.anio})` : ''}
+                                  </strong>
+                                  <span className="cell-sub">{u.tipoUnidad}</span>
+                                </div>
+                              </td>
+                              <td className="mono">{numberFormatter.format(u.kilometraje)} km</td>
+                              <td>
+                                <span className={`estado-unidad estado-unidad--${u.estado}`}>
+                                  {ESTADO_UNIDAD_LABELS[u.estado]}
+                                </span>
+                              </td>
+                              <td>
+                                {onOpenUnidad ? (
+                                  <button
+                                    type="button"
+                                    className="btn btn--secondary btn--xs"
+                                    onClick={() => onOpenUnidad(u.idUnidad)}
+                                  >
+                                    Ver en Flota →
+                                  </button>
+                                ) : (
+                                  <span className="text-muted">—</span>
+                                )}
                               </td>
                             </tr>
                           ))

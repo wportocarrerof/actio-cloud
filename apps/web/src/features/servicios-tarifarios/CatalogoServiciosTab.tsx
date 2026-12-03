@@ -1,43 +1,32 @@
-import {
-  CATEGORIA_SERVICIO_LABELS,
-  CATEGORIAS_SERVICIO,
-  UNIDAD_MEDIDA_LABELS,
-  VINCULO_UNIDAD_LABELS,
-  type CategoriaServicio,
-  type ServicioDto,
-} from '@actio/shared';
+import { servicioUsaCamposFlota, type ServicioDto } from '@actio/shared';
 import { useId, useMemo, useState } from 'react';
 
-type SortColumn = 'nombre' | 'categoria' | 'unidad' | 'activo';
+type SortColumn = 'nombreServicio' | 'tipo' | 'tarifas' | 'activo';
 type SortDirection = 'ascending' | 'descending';
 
-export type CategoriaServicioFiltro = 'all' | CategoriaServicio;
 export type EstadoActivoFiltro = 'all' | 'true' | 'false';
 
 interface CatalogoServiciosTabProps {
   servicios: ServicioDto[];
   loading: boolean;
   search: string;
-  categoriaFiltro: CategoriaServicioFiltro;
   activoFiltro: EstadoActivoFiltro;
   onSearchChange: (value: string) => void;
-  onCategoriaFiltroChange: (value: CategoriaServicioFiltro) => void;
   onActivoFiltroChange: (value: EstadoActivoFiltro) => void;
-  onViewTarifas: (servicio: ServicioDto) => void;
-  onViewTarifasProveedor: (servicio: ServicioDto) => void;
-  onCreateTarifa: (servicio: ServicioDto) => void;
   onEdit: (servicio: ServicioDto) => void;
   onToggleActivo: (servicio: ServicioDto) => void;
   onDelete: (servicio: ServicioDto) => void;
+  onAddTarifaForServicio: (servicio: ServicioDto) => void;
+  onViewTarifasForServicio: (servicio: ServicioDto) => void;
 }
 
 const PAGE_SIZE_OPTIONS = [10, 20, 50] as const;
 const textCollator = new Intl.Collator('es', { numeric: true, sensitivity: 'base' });
 
 const SORT_LABELS: Record<SortColumn, string> = {
-  nombre: 'Servicio',
-  categoria: 'Categoría',
-  unidad: 'Unidad',
+  nombreServicio: 'Servicio',
+  tipo: 'Tipo',
+  tarifas: 'Tarifas',
   activo: 'Estado',
 };
 
@@ -45,19 +34,16 @@ export function CatalogoServiciosTab({
   servicios,
   loading,
   search,
-  categoriaFiltro,
   activoFiltro,
   onSearchChange,
-  onCategoriaFiltroChange,
   onActivoFiltroChange,
-  onViewTarifas,
-  onViewTarifasProveedor,
-  onCreateTarifa,
   onEdit,
   onToggleActivo,
   onDelete,
+  onAddTarifaForServicio,
+  onViewTarifasForServicio,
 }: CatalogoServiciosTabProps) {
-  const [sortColumn, setSortColumn] = useState<SortColumn>('categoria');
+  const [sortColumn, setSortColumn] = useState<SortColumn>('nombreServicio');
   const [sortDirection, setSortDirection] = useState<SortDirection>('ascending');
   const [sortAnnouncement, setSortAnnouncement] = useState('');
   const [pageSize, setPageSize] = useState<number>(20);
@@ -66,21 +52,18 @@ export function CatalogoServiciosTab({
   const captionId = useId();
   const pageSizeId = useId();
   const searchId = useId();
-  const catFilterId = useId();
-  const estadoFilterId = useId();
+  const estadoId = useId();
 
   const sortedServicios = useMemo(() => {
     const factor = sortDirection === 'ascending' ? 1 : -1;
     return [...servicios].sort((a, b) => {
       switch (sortColumn) {
-        case 'nombre':
+        case 'nombreServicio':
           return factor * textCollator.compare(a.nombreServicio, b.nombreServicio);
-        case 'categoria': {
-          const cmp = textCollator.compare(a.categoria, b.categoria);
-          return cmp !== 0 ? factor * cmp : textCollator.compare(a.nombreServicio, b.nombreServicio);
-        }
-        case 'unidad':
-          return factor * textCollator.compare(a.unidadMedida, b.unidadMedida);
+        case 'tipo':
+          return factor * (Number(servicioUsaCamposFlota(b)) - Number(servicioUsaCamposFlota(a)));
+        case 'tarifas':
+          return factor * ((a.totalTarifas ?? 0) - (b.totalTarifas ?? 0));
         case 'activo':
           return factor * (Number(b.activo) - Number(a.activo));
       }
@@ -118,7 +101,7 @@ export function CatalogoServiciosTab({
       <search className="toolbar toolbar--inline">
         <div className="search-field">
           <label htmlFor={searchId} className="visually-hidden">
-            Buscar servicios por código, nombre o descripción
+            Buscar servicios por nombre o descripción
           </label>
           <input
             id={searchId}
@@ -128,7 +111,7 @@ export function CatalogoServiciosTab({
               onSearchChange(e.target.value);
               setPage(1);
             }}
-            placeholder="Buscar por código, nombre o descripción..."
+            placeholder="Buscar servicio..."
             autoCorrect="off"
             autoCapitalize="none"
             spellCheck={false}
@@ -136,32 +119,11 @@ export function CatalogoServiciosTab({
         </div>
 
         <div className="filter-select">
-          <label htmlFor={catFilterId} className="visually-hidden">
-            Filtrar por categoría
-          </label>
-          <select
-            id={catFilterId}
-            value={categoriaFiltro}
-            onChange={(e) => {
-              onCategoriaFiltroChange(e.target.value as CategoriaServicioFiltro);
-              setPage(1);
-            }}
-          >
-            <option value="all">Todas las categorías</option>
-            {CATEGORIAS_SERVICIO.map((cat) => (
-              <option key={cat} value={cat}>
-                {CATEGORIA_SERVICIO_LABELS[cat]}
-              </option>
-            ))}
-          </select>
-        </div>
-
-        <div className="filter-select">
-          <label htmlFor={estadoFilterId} className="visually-hidden">
+          <label htmlFor={estadoId} className="visually-hidden">
             Filtrar por estado
           </label>
           <select
-            id={estadoFilterId}
+            id={estadoId}
             value={activoFiltro}
             onChange={(e) => {
               onActivoFiltroChange(e.target.value as EstadoActivoFiltro);
@@ -175,13 +137,15 @@ export function CatalogoServiciosTab({
         </div>
 
         <span className="results-counter">
-          {loading ? 'Actualizando...' : `${sortedServicios.length} servicios`}
+          {loading
+            ? 'Cargando...'
+            : `${servicios.length} ${servicios.length === 1 ? 'servicio' : 'servicios'}`}
         </span>
       </search>
 
-      <div role="status" aria-live="polite" className="visually-hidden">
+      <p role="status" className="visually-hidden">
         {sortAnnouncement}
-      </div>
+      </p>
 
       <div
         tabIndex={0}
@@ -191,145 +155,131 @@ export function CatalogoServiciosTab({
       >
         <table className="data-table data-table--servicios">
           <caption id={captionId} className="visually-hidden">
-            Catálogo maestro de servicios
+            Catálogo base de servicios
           </caption>
           <thead>
             <tr>
-              <th scope="col" aria-sort={getAriaSort('nombre')}>
-                <button type="button" className="sort-btn" onClick={() => handleSort('nombre')}>
-                  Servicio <span className="sort-indicator" aria-hidden="true" />
+              <th scope="col" aria-sort={getAriaSort('nombreServicio')}>
+                <button
+                  type="button"
+                  className="sort-btn"
+                  onClick={() => handleSort('nombreServicio')}
+                >
+                  <span>Servicio</span>
+                  <span className="sort-indicator" aria-hidden="true" />
                 </button>
               </th>
-              <th scope="col" aria-sort={getAriaSort('categoria')}>
-                <button type="button" className="sort-btn" onClick={() => handleSort('categoria')}>
-                  Categoría <span className="sort-indicator" aria-hidden="true" />
+              <th scope="col" aria-sort={getAriaSort('tipo')}>
+                <button type="button" className="sort-btn" onClick={() => handleSort('tipo')}>
+                  <span>Tipo</span>
+                  <span className="sort-indicator" aria-hidden="true" />
                 </button>
               </th>
-              <th scope="col" aria-sort={getAriaSort('unidad')}>
-                <button type="button" className="sort-btn" onClick={() => handleSort('unidad')}>
-                  Unidad / Reglas <span className="sort-indicator" aria-hidden="true" />
+              <th scope="col" aria-sort={getAriaSort('tarifas')}>
+                <button type="button" className="sort-btn" onClick={() => handleSort('tarifas')}>
+                  <span>Tarifas</span>
+                  <span className="sort-indicator" aria-hidden="true" />
                 </button>
               </th>
-              <th scope="col">Vínculos</th>
               <th scope="col" aria-sort={getAriaSort('activo')}>
                 <button type="button" className="sort-btn" onClick={() => handleSort('activo')}>
-                  Estado <span className="sort-indicator" aria-hidden="true" />
+                  <span>Estado</span>
+                  <span className="sort-indicator" aria-hidden="true" />
                 </button>
               </th>
               <th scope="col">Acciones</th>
             </tr>
           </thead>
           <tbody>
-            {paginated.length === 0 ? (
+            {loading ? (
               <tr className="empty-row">
-                <td colSpan={6} className="empty-cell">
-                  {loading
-                    ? 'Cargando catálogo de servicios...'
-                    : 'No se encontraron servicios con los filtros seleccionados.'}
+                <td colSpan={5} className="empty-cell">
+                  Cargando servicios...
+                </td>
+              </tr>
+            ) : paginated.length === 0 ? (
+              <tr className="empty-row">
+                <td colSpan={5} className="empty-cell">
+                  No se encontraron servicios con los filtros actuales.
                 </td>
               </tr>
             ) : (
-              paginated.map((srv) => (
-                <tr key={srv.idServicio}>
-                  <th scope="row">
-                    <div className="client-name-block">
-                      <strong>{srv.nombreServicio}</strong>
-                      <small title={srv.descripcion ?? undefined}>
-                        {srv.descripcion ?? 'Sin descripción operativa'}
-                      </small>
-                    </div>
-                  </th>
-                  <td>
-                    <span className={`categoria-badge categoria-badge--${srv.categoria}`}>
-                      {CATEGORIA_SERVICIO_LABELS[srv.categoria]}
-                    </span>
-                  </td>
-                  <td>
-                    <div className="contact-lines">
-                      <span>
-                        <strong>{UNIDAD_MEDIDA_LABELS[srv.unidadMedida]}</strong> ·{' '}
-                        {VINCULO_UNIDAD_LABELS[srv.vinculoUnidad]}
-                      </span>
-                      <div className="req-list">
-                        {srv.esTercerizable ? (
-                          <span className="req-badge">Tercerizable</span>
-                        ) : (
-                          <span className="scope-badge">Solo interno</span>
-                        )}
-                        {srv.requiereKm && <span className="req-badge">KM</span>}
-                        {srv.aplicaModalidad && <span className="req-badge">Modalidad</span>}
+              paginated.map((srv) => {
+                const esVehiculo = servicioUsaCamposFlota(srv);
+                const totalTar = srv.totalTarifas ?? 0;
+                return (
+                  <tr key={srv.idServicio}>
+                    <th scope="row">
+                      <div className="client-name-block">
+                        <strong>{srv.nombreServicio}</strong>
+                        {srv.descripcion ? <small>{srv.descripcion}</small> : null}
                       </div>
-                    </div>
-                  </td>
-                  <td>
-                    <div className="contact-lines">
+                    </th>
+                    <td>
+                      <span
+                        className={`categoria-badge ${esVehiculo ? 'categoria-badge--FLOTA' : 'categoria-badge--GENERAL'}`}
+                      >
+                        {esVehiculo ? 'Vehículo / Flota' : 'Servicio general'}
+                      </span>
+                    </td>
+                    <td>
                       <button
                         type="button"
-                        className="breadcrumb-link"
-                        onClick={() => onViewTarifas(srv)}
-                        title="Ver tarifas de venta de este servicio"
+                        className="btn btn--link btn--xs"
+                        onClick={() => onViewTarifasForServicio(srv)}
+                        title="Ver tarifas de este servicio"
                       >
-                        {srv.totalTarifas ?? 0}{' '}
-                        {(srv.totalTarifas ?? 0) === 1 ? 'tarifa venta' : 'tarifas venta'}
+                        {totalTar} {totalTar === 1 ? 'tarifa' : 'tarifas'}
                       </button>
-                      <button
-                        type="button"
-                        className="breadcrumb-link"
-                        onClick={() => onViewTarifasProveedor(srv)}
-                        title="Ver tarifas de compra de proveedores para este servicio"
+                    </td>
+                    <td>
+                      <span
+                        className={`status-pill ${srv.activo ? 'status-pill--ok' : 'status-pill--muted'}`}
                       >
-                        {srv.totalProveedores ?? 0}{' '}
-                        {(srv.totalProveedores ?? 0) === 1 ? 'tarifa prov.' : 'tarifas prov.'}
-                      </button>
-                    </div>
-                  </td>
-                  <td>
-                    <span
-                      className={`status-pill ${srv.activo ? 'status-pill--ok' : 'status-pill--muted'}`}
-                    >
-                      {srv.activo ? 'Activo' : 'Inactivo'}
-                    </span>
-                  </td>
-                  <td>
-                    <div className="row-actions">
-                      <button
-                        type="button"
-                        className="btn btn--secondary btn--xs"
-                        onClick={() => onCreateTarifa(srv)}
-                      >
-                        + Tarifa
-                      </button>
-                      <button
-                        type="button"
-                        className="btn btn--ghost btn--xs"
-                        onClick={() => onEdit(srv)}
-                      >
-                        Editar
-                      </button>
-                      <button
-                        type="button"
-                        className="btn btn--ghost btn--xs"
-                        onClick={() => onToggleActivo(srv)}
-                      >
-                        {srv.activo ? 'Desactivar' : 'Activar'}
-                      </button>
-                      <button
-                        type="button"
-                        className="btn btn--danger-text btn--xs"
-                        onClick={() => onDelete(srv)}
-                      >
-                        Eliminar
-                      </button>
-                    </div>
-                  </td>
-                </tr>
-              ))
+                        {srv.activo ? 'Activo' : 'Inactivo'}
+                      </span>
+                    </td>
+                    <td>
+                      <div className="row-actions">
+                        <button
+                          type="button"
+                          className="btn btn--secondary btn--xs"
+                          onClick={() => onAddTarifaForServicio(srv)}
+                        >
+                          + Tarifa
+                        </button>
+                        <button
+                          type="button"
+                          className="btn btn--ghost btn--xs"
+                          onClick={() => onEdit(srv)}
+                        >
+                          Editar
+                        </button>
+                        <button
+                          type="button"
+                          className="btn btn--ghost btn--xs"
+                          onClick={() => onToggleActivo(srv)}
+                        >
+                          {srv.activo ? 'Desactivar' : 'Activar'}
+                        </button>
+                        <button
+                          type="button"
+                          className="btn btn--danger-text btn--xs"
+                          onClick={() => onDelete(srv)}
+                        >
+                          Eliminar
+                        </button>
+                      </div>
+                    </td>
+                  </tr>
+                );
+              })
             )}
           </tbody>
         </table>
       </div>
 
-      <div className="table-footer">
+      <footer className="table-footer">
         <div className="table-footer-size">
           <label htmlFor={pageSizeId}>Filas por página:</label>
           <select
@@ -348,9 +298,11 @@ export function CatalogoServiciosTab({
           </select>
         </div>
 
-        <div className="pagination">
+        <nav className="pagination" aria-label="Paginación de servicios">
           <span className="pagination-info">
-            Mostrando {rangeStart}–{rangeEnd} de {sortedServicios.length}
+            {sortedServicios.length === 0
+              ? '0 registros'
+              : `Mostrando ${rangeStart}–${rangeEnd} de ${sortedServicios.length}`}
           </span>
           <div className="pagination-buttons">
             <button
@@ -359,7 +311,7 @@ export function CatalogoServiciosTab({
               disabled={safePage <= 1}
               onClick={() => setPage((p) => Math.max(1, p - 1))}
             >
-              Anterior
+              ← Anterior
             </button>
             <button
               type="button"
@@ -367,11 +319,11 @@ export function CatalogoServiciosTab({
               disabled={safePage >= totalPages}
               onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
             >
-              Siguiente
+              Siguiente →
             </button>
           </div>
-        </div>
-      </div>
+        </nav>
+      </footer>
     </div>
   );
 }

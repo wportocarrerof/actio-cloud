@@ -1631,17 +1631,16 @@ th[aria-sort='descending'] .sort-indicator::after {
 }
 
 .data-table--servicios {
-  --label-2: 'Categoría';
-  --label-3: 'Unidad / Reglas';
-  --label-4: 'Vínculos';
-  --label-5: 'Estado';
-  --label-6: 'Acciones';
+  --label-2: 'Tipo';
+  --label-3: 'Tarifas';
+  --label-4: 'Estado';
+  --label-5: 'Acciones';
 }
 
 .data-table--tarifario-servicios {
-  --label-2: 'Categoría / Alcance';
-  --label-3: 'Precio de venta';
-  --label-4: 'Vigencia';
+  --label-2: 'Proveedor';
+  --label-3: 'Costo';
+  --label-4: 'Precio de venta';
   --label-5: 'Estado';
   --label-6: 'Acciones';
 }

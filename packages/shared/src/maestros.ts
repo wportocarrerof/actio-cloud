@@ -583,6 +583,8 @@ export interface TarifarioServicioDto {
   codigo: string;
   idServicio: string;
   servicio: TarifarioServicioResumenServicioDto;
+  idProveedor: string | null;
+  proveedor: UnidadResumenProveedorDto | null;
   descripcion: string;
   unidadCobro: UnidadCobroTarifa;
   moneda: 'PEN' | 'USD';
@@ -608,6 +610,7 @@ export interface TarifarioServicioDto {
 export interface CreateTarifarioServicioInput {
   codigo?: string | null;
   idServicio: string;
+  idProveedor?: string | null;
   descripcion: string;
   unidadCobro: UnidadCobroTarifa;
   moneda: 'PEN' | 'USD';
@@ -621,7 +624,7 @@ export interface CreateTarifarioServicioInput {
   ciudadRuta?: string | null;
   kmIncluido?: number | null;
   tarifaKmAdicional?: number | string | null;
-  vigenteDesde: string;
+  vigenteDesde?: string | null;
   vigenteHasta?: string | null;
   observaciones?: string | null;
   activo?: boolean;

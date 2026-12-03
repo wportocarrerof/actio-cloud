@@ -1,12 +1,9 @@
 import type {
-  CreateProveedorServicioInput,
   CreateServicioInput,
   CreateTarifarioServicioInput,
   ProveedorDto,
-  ProveedorServicioListadoDto,
   ServicioDto,
   TarifarioServicioDto,
-  UpdateProveedorServicioInput,
   UpdateServicioInput,
   UpdateTarifarioServicioInput,
 } from '@actio/shared';
@@ -14,26 +11,19 @@ import { servicioUsaCamposFlota } from '@actio/shared';
 import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
 import { ConfirmDialog } from '../../components/ConfirmDialog';
 import { api, ApiClientError } from '../../lib/api';
-import { ProveedorServicioFormDialog } from '../proveedores/ProveedorServicioFormDialog';
-import {
-  CatalogoServiciosTab,
-  type CategoriaServicioFiltro,
-  type EstadoActivoFiltro,
-} from './CatalogoServiciosTab';
+import { CatalogoServiciosTab, type EstadoActivoFiltro } from './CatalogoServiciosTab';
 import { ServicioFormDialog } from './ServicioFormDialog';
 import { TarifarioServicioFormDialog } from './TarifarioServicioFormDialog';
 import {
   TarifarioServiciosTab,
   type MonedaFiltro as TarifaMonedaFiltro,
 } from './TarifarioServiciosTab';
-import { TarifasProveedoresTab } from './TarifasProveedoresTab';
 
-type TarifariosTab = 'catalogo' | 'tarifas' | 'proveedores';
+type TarifariosTab = 'tarifas' | 'servicios';
 
 type DeleteTarget =
   | { kind: 'servicio'; item: ServicioDto }
-  | { kind: 'tarifa'; item: TarifarioServicioDto }
-  | { kind: 'tarifaProveedor'; item: ProveedorServicioListadoDto };
+  | { kind: 'tarifa'; item: TarifarioServicioDto };
 
 interface ServiciosTarifariosPageProps {
   onOpenProveedor?: (idProveedor: string) => void;
@@ -41,39 +31,31 @@ interface ServiciosTarifariosPageProps {
 
 function readTabFromLocation(): TarifariosTab {
   const raw = new URLSearchParams(window.location.search).get('tab');
-  if (raw === 'tarifas' || raw === 'correctivos') return 'tarifas';
-  if (raw === 'proveedores') return 'proveedores';
-  return 'catalogo';
+  if (raw === 'servicios' || raw === 'catalogo') return 'servicios';
+  return 'tarifas';
 }
 
 export function ServiciosTarifariosPage({ onOpenProveedor }: ServiciosTarifariosPageProps) {
   const [activeTab, setActiveTab] = useState<TarifariosTab>(() => readTabFromLocation());
 
-  const [servicios, setServicios] = useState<ServicioDto[]>([]);
   const [allServicios, setAllServicios] = useState<ServicioDto[]>([]);
   const [allProveedores, setAllProveedores] = useState<ProveedorDto[]>([]);
+
+  const [servicios, setServicios] = useState<ServicioDto[]>([]);
   const [loadingServicios, setLoadingServicios] = useState(true);
   const [srvSearch, setSrvSearch] = useState('');
-  const [srvCatFiltro, setSrvCatFiltro] = useState<CategoriaServicioFiltro>('all');
   const [srvActivoFiltro, setSrvActivoFiltro] = useState<EstadoActivoFiltro>('all');
 
   const [tarifas, setTarifas] = useState<TarifarioServicioDto[]>([]);
   const [loadingTarifas, setLoadingTarifas] = useState(true);
   const [tarSearch, setTarSearch] = useState('');
-  const [tarCatFiltro, setTarCatFiltro] = useState<CategoriaServicioFiltro>('all');
   const [tarServicioFiltro, setTarServicioFiltro] = useState('');
+  const [tarProveedorFiltro, setTarProveedorFiltro] = useState('');
   const [tarMonedaFiltro, setTarMonedaFiltro] = useState<TarifaMonedaFiltro>('all');
   const [tarActivoFiltro, setTarActivoFiltro] = useState<EstadoActivoFiltro>('all');
 
-  const [provTarifas, setProvTarifas] = useState<ProveedorServicioListadoDto[]>([]);
-  const [loadingProvTarifas, setLoadingProvTarifas] = useState(true);
-  const [provSearch, setProvSearch] = useState('');
-  const [provProveedorFiltro, setProvProveedorFiltro] = useState('');
-  const [provServicioFiltro, setProvServicioFiltro] = useState('');
-  const [provMonedaFiltro, setProvMonedaFiltro] = useState<TarifaMonedaFiltro>('all');
-  const [provActivoFiltro, setProvActivoFiltro] = useState<EstadoActivoFiltro>('all');
-
   const [pageError, setPageError] = useState<string | null>(null);
+  const [toast, setToast] = useState<string | null>(null);
   const [refreshTick, setRefreshTick] = useState(0);
 
   const [servicioDialog, setServicioDialog] = useState<{
@@ -87,20 +69,18 @@ export function ServiciosTarifariosPage({ onOpenProveedor }: ServiciosTarifarios
     defaultServicioId?: string;
   }>({ open: false, item: null });
 
-  const [provTarifaDialog, setProvTarifaDialog] = useState<{
-    open: boolean;
-    item: ProveedorServicioListadoDto | null;
-    defaultProveedorId?: string;
-    defaultServicioId?: string;
-  }>({ open: false, item: null });
-
   const [deleteTarget, setDeleteTarget] = useState<DeleteTarget | null>(null);
   const [deleteBusy, setDeleteBusy] = useState(false);
   const [deleteError, setDeleteError] = useState<string | null>(null);
 
-  const tabCatalogoRef = useRef<HTMLButtonElement>(null);
   const tabTarifasRef = useRef<HTMLButtonElement>(null);
-  const tabProveedoresRef = useRef<HTMLButtonElement>(null);
+  const tabServiciosRef = useRef<HTMLButtonElement>(null);
+
+  useEffect(() => {
+    if (!toast) return;
+    const timer = window.setTimeout(() => setToast(null), 3500);
+    return () => window.clearTimeout(timer);
+  }, [toast]);
 
   useEffect(() => {
     const onPopState = () => {
@@ -118,26 +98,25 @@ export function ServiciosTarifariosPage({ onOpenProveedor }: ServiciosTarifarios
   }, []);
 
   const handleTabKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
-    const order: TarifariosTab[] = ['catalogo', 'tarifas', 'proveedores'];
-    const refs: Record<TarifariosTab, HTMLButtonElement | null> = {
-      catalogo: tabCatalogoRef.current,
-      tarifas: tabTarifasRef.current,
-      proveedores: tabProveedoresRef.current,
-    };
-    const currentIdx = order.indexOf(activeTab);
-    let nextIdx: number | null = null;
-
-    if (event.key === 'ArrowRight') nextIdx = (currentIdx + 1) % order.length;
-    else if (event.key === 'ArrowLeft') nextIdx = (currentIdx - 1 + order.length) % order.length;
-    else if (event.key === 'Home') nextIdx = 0;
-    else if (event.key === 'End') nextIdx = order.length - 1;
-
-    if (nextIdx === null) return;
+    if (
+      event.key !== 'ArrowRight' &&
+      event.key !== 'ArrowLeft' &&
+      event.key !== 'Home' &&
+      event.key !== 'End'
+    ) {
+      return;
+    }
     event.preventDefault();
-    const nextTab = order[nextIdx];
-    if (!nextTab) return;
+    const nextTab: TarifariosTab =
+      event.key === 'Home'
+        ? 'tarifas'
+        : event.key === 'End'
+          ? 'servicios'
+          : activeTab === 'tarifas'
+            ? 'servicios'
+            : 'tarifas';
     switchTab(nextTab);
-    const nextBtn = refs[nextTab];
+    const nextBtn = nextTab === 'tarifas' ? tabTarifasRef.current : tabServiciosRef.current;
     nextBtn?.focus();
     nextBtn?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
   };
@@ -159,7 +138,44 @@ export function ServiciosTarifariosPage({ onOpenProveedor }: ServiciosTarifarios
     return () => controller.abort();
   }, [refreshTick]);
 
-  // Cargar Catálogo Maestro de Servicios (con filtros de la pestaña)
+  // Cargar Tarifario Unificado
+  useEffect(() => {
+    const controller = new AbortController();
+    setLoadingTarifas(true);
+    const timer = window.setTimeout(() => {
+      api
+        .listTarifarioServicios(
+          {
+            q: tarSearch,
+            idServicio: tarServicioFiltro || undefined,
+            idProveedor: tarProveedorFiltro || undefined,
+            moneda: tarMonedaFiltro,
+            activo: tarActivoFiltro,
+          },
+          controller.signal,
+        )
+        .then((rows) => {
+          setTarifas(rows);
+          setPageError(null);
+        })
+        .catch((error: unknown) => {
+          if (error instanceof DOMException && error.name === 'AbortError') return;
+          setPageError(
+            error instanceof ApiClientError ? error.message : 'No se pudo cargar el tarifario.',
+          );
+        })
+        .finally(() => {
+          if (!controller.signal.aborted) setLoadingTarifas(false);
+        });
+    }, 160);
+
+    return () => {
+      window.clearTimeout(timer);
+      controller.abort();
+    };
+  }, [tarSearch, tarServicioFiltro, tarProveedorFiltro, tarMonedaFiltro, tarActivoFiltro, refreshTick]);
+
+  // Cargar Catálogo de Servicios
   useEffect(() => {
     const controller = new AbortController();
     setLoadingServicios(true);
@@ -168,7 +184,6 @@ export function ServiciosTarifariosPage({ onOpenProveedor }: ServiciosTarifarios
         .listServicios(
           {
             q: srvSearch,
-            categoria: srvCatFiltro,
             activo: srvActivoFiltro,
           },
           controller.signal,
@@ -194,178 +209,44 @@ export function ServiciosTarifariosPage({ onOpenProveedor }: ServiciosTarifarios
       window.clearTimeout(timer);
       controller.abort();
     };
-  }, [srvSearch, srvCatFiltro, srvActivoFiltro, refreshTick]);
+  }, [srvSearch, srvActivoFiltro, refreshTick]);
 
-  // Cargar Tarifario Único de Venta
-  useEffect(() => {
-    const controller = new AbortController();
-    setLoadingTarifas(true);
-    const timer = window.setTimeout(() => {
-      api
-        .listTarifarioServicios(
-          {
-            q: tarSearch,
-            categoria: tarCatFiltro,
-            idServicio: tarServicioFiltro || undefined,
-            moneda: tarMonedaFiltro,
-            activo: tarActivoFiltro,
-          },
-          controller.signal,
-        )
-        .then((rows) => {
-          setTarifas(rows);
-          setPageError(null);
-        })
-        .catch((error: unknown) => {
-          if (error instanceof DOMException && error.name === 'AbortError') return;
-          setPageError(
-            error instanceof ApiClientError
-              ? error.message
-              : 'No se pudo cargar el tarifario de venta.',
-          );
-        })
-        .finally(() => {
-          if (!controller.signal.aborted) setLoadingTarifas(false);
-        });
-    }, 160);
-
-    return () => {
-      window.clearTimeout(timer);
-      controller.abort();
-    };
-  }, [tarSearch, tarCatFiltro, tarServicioFiltro, tarMonedaFiltro, tarActivoFiltro, refreshTick]);
-
-  // Cargar Tarifas de Proveedores (globales)
-  useEffect(() => {
-    const controller = new AbortController();
-    setLoadingProvTarifas(true);
-    const timer = window.setTimeout(() => {
-      api
-        .listAllServiciosProveedores(
-          {
-            q: provSearch,
-            idProveedor: provProveedorFiltro || undefined,
-            idServicio: provServicioFiltro || undefined,
-            moneda: provMonedaFiltro,
-            activo: provActivoFiltro,
-          },
-          controller.signal,
-        )
-        .then((rows) => {
-          setProvTarifas(rows);
-          setPageError(null);
-        })
-        .catch((error: unknown) => {
-          if (error instanceof DOMException && error.name === 'AbortError') return;
-          setPageError(
-            error instanceof ApiClientError
-              ? error.message
-              : 'No se pudieron cargar las tarifas de proveedores.',
-          );
-        })
-        .finally(() => {
-          if (!controller.signal.aborted) setLoadingProvTarifas(false);
-        });
-    }, 160);
-
-    return () => {
-      window.clearTimeout(timer);
-      controller.abort();
-    };
-  }, [
-    provSearch,
-    provProveedorFiltro,
-    provServicioFiltro,
-    provMonedaFiltro,
-    provActivoFiltro,
-    refreshTick,
-  ]);
-
-  const kpis = useMemo(() => {
-    const srvActivos = allServicios.filter((s) => s.activo).length;
-    const srvTercerizables = allServicios.filter((s) => s.activo && s.esTercerizable).length;
-    const tarVigentes = tarifas.filter((t) => t.activo && t.estadoVigencia === 'VIGENTE').length;
-    const tarFlota = tarifas.filter((t) => servicioUsaCamposFlota(t.servicio)).length;
+  const metrics = useMemo(() => {
     const tarUsd = tarifas.filter((t) => t.moneda === 'USD').length;
     const tarPen = tarifas.filter((t) => t.moneda === 'PEN').length;
-    const provTarActivas = provTarifas.filter((t) => t.activo).length;
-    const provTarUsd = provTarifas.filter((t) => t.moneda === 'USD').length;
-    const provTarPen = provTarifas.filter((t) => t.moneda === 'PEN').length;
-    const provUnicos = new Set(provTarifas.map((t) => t.idProveedor)).size;
+    const propias = tarifas.filter((t) => !t.idProveedor).length;
+    const terceros = tarifas.filter((t) => Boolean(t.idProveedor)).length;
+    const provUnicos = new Set(tarifas.map((t) => t.idProveedor).filter(Boolean)).size;
+    const srvFlota = allServicios.filter((s) => servicioUsaCamposFlota(s)).length;
     return {
-      srvTotal: allServicios.length,
-      srvActivos,
-      srvTercerizables,
-      tarTotal: tarifas.length,
-      tarVigentes,
-      tarFlota,
+      totalTarifas: tarifas.length,
       tarUsd,
       tarPen,
-      provTarTotal: provTarifas.length,
-      provTarActivas,
-      provTarUsd,
-      provTarPen,
+      propias,
+      terceros,
       provUnicos,
+      totalServicios: allServicios.length,
+      srvFlota,
+      srvGenerales: allServicios.length - srvFlota,
     };
-  }, [allServicios, tarifas, provTarifas]);
+  }, [tarifas, allServicios]);
 
-  const reloadAll = () => setRefreshTick((v) => v + 1);
-
-  const handlePrimaryCreate = () => {
-    if (activeTab === 'catalogo') {
-      setServicioDialog({ open: true, item: null });
-    } else if (activeTab === 'tarifas') {
-      setTarifaDialog({
-        open: true,
-        item: null,
-        defaultServicioId: tarServicioFiltro || undefined,
-      });
-    } else {
-      setProvTarifaDialog({
-        open: true,
-        item: null,
-        defaultProveedorId: provProveedorFiltro || undefined,
-        defaultServicioId: provServicioFiltro || undefined,
-      });
-    }
-  };
-
-  const primaryButtonLabel =
-    activeTab === 'catalogo'
-      ? '+ Nuevo servicio'
-      : activeTab === 'tarifas'
-        ? '+ Nueva tarifa de venta'
-        : '+ Nueva tarifa de proveedor';
-
-  const handleOpenTarifasDeServicio = (srv: ServicioDto) => {
-    setTarCatFiltro('all');
-    setTarServicioFiltro(srv.idServicio);
-    switchTab('tarifas');
-  };
-
-  const handleOpenTarifasProveedorDeServicio = (srv: ServicioDto) => {
-    setProvProveedorFiltro('');
-    setProvServicioFiltro(srv.idServicio);
-    switchTab('proveedores');
-  };
-
-  const handleCreateTarifaDeServicio = (srv: ServicioDto) => {
-    setTarifaDialog({ open: true, item: null, defaultServicioId: srv.idServicio });
-  };
-
-  const handleSubmitServicio = async (data: CreateServicioInput | UpdateServicioInput) => {
+  const handleSaveServicio = async (data: CreateServicioInput | UpdateServicioInput) => {
     if (servicioDialog.item) {
-      await api.updateServicio(servicioDialog.item.idServicio, data);
+      await api.updateServicio(servicioDialog.item.idServicio, data as UpdateServicioInput);
+      setToast('Servicio actualizado.');
     } else {
       await api.createServicio(data as CreateServicioInput);
+      setToast('Servicio creado.');
     }
-    reloadAll();
+    setRefreshTick((t) => t + 1);
   };
 
   const handleToggleServicioActivo = async (srv: ServicioDto) => {
     try {
       await api.updateServicio(srv.idServicio, { activo: !srv.activo });
-      reloadAll();
+      setRefreshTick((t) => t + 1);
+      setToast(srv.activo ? 'Servicio desactivado.' : 'Servicio activado.');
     } catch (error) {
       setPageError(
         error instanceof ApiClientError ? error.message : 'No se pudo actualizar el servicio.',
@@ -373,55 +254,30 @@ export function ServiciosTarifariosPage({ onOpenProveedor }: ServiciosTarifarios
     }
   };
 
-  const handleSubmitTarifa = async (
+  const handleSaveTarifa = async (
     data: CreateTarifarioServicioInput | UpdateTarifarioServicioInput,
   ) => {
     if (tarifaDialog.item) {
-      await api.updateTarifarioServicio(tarifaDialog.item.idTarifaServicio, data);
+      await api.updateTarifarioServicio(
+        tarifaDialog.item.idTarifaServicio,
+        data as UpdateTarifarioServicioInput,
+      );
+      setToast('Tarifa actualizada.');
     } else {
       await api.createTarifarioServicio(data as CreateTarifarioServicioInput);
+      setToast('Tarifa registrada.');
     }
-    reloadAll();
+    setRefreshTick((t) => t + 1);
   };
 
-  const handleToggleTarifaActivo = async (tarifa: TarifarioServicioDto) => {
+  const handleToggleTarifaActivo = async (tar: TarifarioServicioDto) => {
     try {
-      await api.updateTarifarioServicio(tarifa.idTarifaServicio, { activo: !tarifa.activo });
-      reloadAll();
+      await api.updateTarifarioServicio(tar.idTarifaServicio, { activo: !tar.activo });
+      setRefreshTick((t) => t + 1);
+      setToast(tar.activo ? 'Tarifa desactivada.' : 'Tarifa activada.');
     } catch (error) {
       setPageError(
         error instanceof ApiClientError ? error.message : 'No se pudo actualizar la tarifa.',
-      );
-    }
-  };
-
-  const handleSubmitProvTarifa = async (
-    data: CreateProveedorServicioInput | UpdateProveedorServicioInput,
-    selectedProveedorId?: string,
-  ) => {
-    if (provTarifaDialog.item) {
-      await api.updateProveedorServicio(
-        provTarifaDialog.item.idProveedorServicio,
-        data as UpdateProveedorServicioInput,
-      );
-    } else {
-      if (!selectedProveedorId) {
-        throw new Error('Debe seleccionar un proveedor.');
-      }
-      await api.createProveedorServicio(selectedProveedorId, data as CreateProveedorServicioInput);
-    }
-    reloadAll();
-  };
-
-  const handleToggleProvTarifaActivo = async (row: ProveedorServicioListadoDto) => {
-    try {
-      await api.updateProveedorServicio(row.idProveedorServicio, { activo: !row.activo });
-      reloadAll();
-    } catch (error) {
-      setPageError(
-        error instanceof ApiClientError
-          ? error.message
-          : 'No se pudo actualizar la tarifa del proveedor.',
       );
     }
   };
@@ -433,47 +289,33 @@ export function ServiciosTarifariosPage({ onOpenProveedor }: ServiciosTarifarios
     try {
       if (deleteTarget.kind === 'servicio') {
         await api.deleteServicio(deleteTarget.item.idServicio);
-      } else if (deleteTarget.kind === 'tarifa') {
-        await api.deleteTarifarioServicio(deleteTarget.item.idTarifaServicio);
+        setToast('Servicio eliminado.');
       } else {
-        await api.deleteProveedorServicio(deleteTarget.item.idProveedorServicio);
+        await api.deleteTarifarioServicio(deleteTarget.item.idTarifaServicio);
+        setToast('Tarifa eliminada.');
       }
       setDeleteTarget(null);
-      reloadAll();
+      setRefreshTick((t) => t + 1);
     } catch (error) {
       setDeleteError(
-        error instanceof ApiClientError ? error.message : 'No se pudo eliminar el registro.',
+        error instanceof ApiClientError ? error.message : 'No se pudo completar la eliminación.',
       );
     } finally {
       setDeleteBusy(false);
     }
   };
 
-  const deleteConfirmMeta = useMemo(() => {
-    if (!deleteTarget) return null;
+  const deleteDialogContent = useMemo(() => {
+    if (!deleteTarget) return { title: '', message: '' };
     if (deleteTarget.kind === 'servicio') {
-      const refs =
-        (deleteTarget.item.totalProveedores ?? 0) + (deleteTarget.item.totalTarifas ?? 0);
       return {
-        title: 'Eliminar servicio del catálogo',
-        message: `¿Seguro que deseas eliminar el servicio "${deleteTarget.item.nombreServicio}" (${deleteTarget.item.codigo})?`,
-        warning:
-          refs > 0
-            ? `Tiene ${deleteTarget.item.totalProveedores ?? 0} tarifa(s) de compra en proveedores y ${deleteTarget.item.totalTarifas ?? 0} tarifa(s) de venta vinculadas; si está en uso el sistema bloqueará su eliminación y deberás desactivarlo.`
-            : null,
-      };
-    }
-    if (deleteTarget.kind === 'tarifa') {
-      return {
-        title: 'Eliminar tarifa de venta',
-        message: `¿Seguro que deseas eliminar la tarifa ${deleteTarget.item.codigo} (${deleteTarget.item.descripcion})?`,
-        warning: null,
+        title: 'Eliminar servicio',
+        message: `¿Confirma eliminar el servicio "${deleteTarget.item.nombreServicio}"?`,
       };
     }
     return {
-      title: 'Eliminar tarifa de proveedor',
-      message: `¿Seguro que deseas quitar la tarifa "${deleteTarget.item.descripcionTarifa}" de ${deleteTarget.item.proveedor.nomProveedor}?`,
-      warning: null,
+      title: 'Eliminar tarifa',
+      message: `¿Confirma eliminar la tarifa "${deleteTarget.item.descripcion}"?`,
     };
   }, [deleteTarget]);
 
@@ -483,46 +325,78 @@ export function ServiciosTarifariosPage({ onOpenProveedor }: ServiciosTarifarios
         <div>
           <h1>Servicios y Tarifas</h1>
           <p>
-            Administra en un solo lugar tus servicios base, tus precios de venta al cliente y las
-            tarifas de compra que te cobran tus proveedores.
+            Administra tus tarifas por servicio y proveedor (costo y precio de venta) para cotizar
+            rápido.
           </p>
         </div>
-        <button type="button" className="btn btn--primary" onClick={handlePrimaryCreate}>
-          {primaryButtonLabel}
-        </button>
+
+        <div className="page-intro-actions">
+          {activeTab === 'tarifas' ? (
+            <button
+              type="button"
+              className="btn btn--primary"
+              onClick={() =>
+                setTarifaDialog({
+                  open: true,
+                  item: null,
+                  defaultServicioId: tarServicioFiltro || undefined,
+                })
+              }
+            >
+              + Nueva tarifa
+            </button>
+          ) : (
+            <button
+              type="button"
+              className="btn btn--primary"
+              onClick={() => setServicioDialog({ open: true, item: null })}
+            >
+              + Nuevo servicio
+            </button>
+          )}
+        </div>
       </div>
 
-      {pageError && (
+      {pageError ? (
         <div className="alert alert--error" role="alert">
           {pageError}
         </div>
-      )}
+      ) : null}
 
-      <div className="kpi-grid">
-        <div className="kpi-card">
-          <span className="kpi-label">Catálogo de Servicios</span>
-          <strong className="kpi-value">{kpis.srvActivos}</strong>
-          <span className="kpi-meta">
-            {kpis.srvTotal} registrados · {kpis.srvTercerizables} tercerizables
-          </span>
+      {toast ? (
+        <div className="alert alert--success" role="status" aria-live="polite">
+          {toast}
         </div>
-        <div className="kpi-card">
-          <span className="kpi-label">Tarifario de Venta (ACTIO)</span>
-          <strong className="kpi-value">{kpis.tarVigentes}</strong>
-          <span className="kpi-meta">
-            {kpis.tarUsd} USD · {kpis.tarPen} PEN ({kpis.tarFlota} flota)
-          </span>
-        </div>
-        <div className="kpi-card">
-          <span className="kpi-label">Tarifas de Proveedores</span>
-          <strong className="kpi-value">{kpis.provTarActivas}</strong>
-          <span className="kpi-meta">
-            {kpis.provTarUsd} USD · {kpis.provTarPen} PEN ({kpis.provUnicos} proveedores)
-          </span>
-        </div>
-      </div>
+      ) : null}
 
-      <section className="panel">
+      <section className="kpi-grid" aria-label="Resumen de servicios y tarifas">
+        <article className="kpi-card">
+          <span className="kpi-label">Tarifas en vista</span>
+          <strong className="kpi-value">{metrics.totalTarifas}</strong>
+          <span className="kpi-meta">
+            {metrics.tarUsd} USD · {metrics.tarPen} PEN
+          </span>
+        </article>
+        <article className="kpi-card">
+          <span className="kpi-label">Origen de tarifas</span>
+          <strong className="kpi-value">
+            {metrics.propias} / {metrics.terceros}
+          </strong>
+          <span className="kpi-meta">
+            ACTIO Propio / Terceros ({metrics.provUnicos}{' '}
+            {metrics.provUnicos === 1 ? 'proveedor' : 'proveedores'})
+          </span>
+        </article>
+        <article className="kpi-card">
+          <span className="kpi-label">Servicios base</span>
+          <strong className="kpi-value">{metrics.totalServicios}</strong>
+          <span className="kpi-meta">
+            {metrics.srvFlota} de vehículo · {metrics.srvGenerales} generales
+          </span>
+        </article>
+      </section>
+
+      <section className="panel" aria-label="Gestión de tarifario y servicios">
         <div className="tabs">
           <div
             role="tablist"
@@ -531,126 +405,77 @@ export function ServiciosTarifariosPage({ onOpenProveedor }: ServiciosTarifarios
             onKeyDown={handleTabKeyDown}
           >
             <button
-              ref={tabCatalogoRef}
-              type="button"
-              role="tab"
-              id="tab-st-catalogo"
-              aria-selected={activeTab === 'catalogo'}
-              tabIndex={activeTab === 'catalogo' ? 0 : -1}
-              className="tab-btn"
-              onClick={() => switchTab('catalogo')}
-            >
-              Catálogo de Servicios ({servicios.length})
-            </button>
-            <button
               ref={tabTarifasRef}
               type="button"
               role="tab"
-              id="tab-st-tarifas"
+              id="tab-tarifas"
               aria-selected={activeTab === 'tarifas'}
               tabIndex={activeTab === 'tarifas' ? 0 : -1}
               className="tab-btn"
               onClick={() => switchTab('tarifas')}
             >
-              Tarifario de Venta ({tarifas.length})
+              Tarifario ({tarifas.length})
             </button>
             <button
-              ref={tabProveedoresRef}
+              ref={tabServiciosRef}
               type="button"
               role="tab"
-              id="tab-st-proveedores"
-              aria-selected={activeTab === 'proveedores'}
-              tabIndex={activeTab === 'proveedores' ? 0 : -1}
+              id="tab-servicios"
+              aria-selected={activeTab === 'servicios'}
+              tabIndex={activeTab === 'servicios' ? 0 : -1}
               className="tab-btn"
-              onClick={() => switchTab('proveedores')}
+              onClick={() => switchTab('servicios')}
             >
-              Tarifas de Proveedores ({provTarifas.length})
+              Servicios ({allServicios.length})
             </button>
           </div>
 
-          <div
-            role="tabpanel"
-            aria-labelledby="tab-st-catalogo"
-            hidden={activeTab !== 'catalogo'}
-          >
-            <CatalogoServiciosTab
-              servicios={servicios}
-              loading={loadingServicios}
-              search={srvSearch}
-              categoriaFiltro={srvCatFiltro}
-              activoFiltro={srvActivoFiltro}
-              onSearchChange={setSrvSearch}
-              onCategoriaFiltroChange={setSrvCatFiltro}
-              onActivoFiltroChange={setSrvActivoFiltro}
-              onViewTarifas={handleOpenTarifasDeServicio}
-              onViewTarifasProveedor={handleOpenTarifasProveedorDeServicio}
-              onCreateTarifa={handleCreateTarifaDeServicio}
-              onEdit={(item) => setServicioDialog({ open: true, item })}
-              onToggleActivo={handleToggleServicioActivo}
-              onDelete={(item) => {
-                setDeleteError(null);
-                setDeleteTarget({ kind: 'servicio', item });
-              }}
-            />
-          </div>
-
-          <div
-            role="tabpanel"
-            aria-labelledby="tab-st-tarifas"
-            hidden={activeTab !== 'tarifas'}
-          >
+          <div role="tabpanel" aria-labelledby="tab-tarifas" hidden={activeTab !== 'tarifas'}>
             <TarifarioServiciosTab
               tarifas={tarifas}
               servicios={allServicios}
+              proveedores={allProveedores}
               loading={loadingTarifas}
               search={tarSearch}
-              categoriaFiltro={tarCatFiltro}
               servicioFiltro={tarServicioFiltro}
+              proveedorFiltro={tarProveedorFiltro}
               monedaFiltro={tarMonedaFiltro}
               activoFiltro={tarActivoFiltro}
               onSearchChange={setTarSearch}
-              onCategoriaFiltroChange={(val) => {
-                setTarCatFiltro(val);
-                setTarServicioFiltro('');
-              }}
               onServicioFiltroChange={setTarServicioFiltro}
+              onProveedorFiltroChange={setTarProveedorFiltro}
               onMonedaFiltroChange={setTarMonedaFiltro}
               onActivoFiltroChange={setTarActivoFiltro}
               onEdit={(item) => setTarifaDialog({ open: true, item })}
-              onToggleActivo={handleToggleTarifaActivo}
+              onToggleActivo={(item) => void handleToggleTarifaActivo(item)}
               onDelete={(item) => {
                 setDeleteError(null);
                 setDeleteTarget({ kind: 'tarifa', item });
               }}
+              onOpenProveedor={onOpenProveedor}
             />
           </div>
 
-          <div
-            role="tabpanel"
-            aria-labelledby="tab-st-proveedores"
-            hidden={activeTab !== 'proveedores'}
-          >
-            <TarifasProveedoresTab
-              tarifas={provTarifas}
-              proveedores={allProveedores}
-              servicios={allServicios}
-              loading={loadingProvTarifas}
-              search={provSearch}
-              proveedorFiltro={provProveedorFiltro}
-              servicioFiltro={provServicioFiltro}
-              monedaFiltro={provMonedaFiltro}
-              activoFiltro={provActivoFiltro}
-              onSearchChange={setProvSearch}
-              onProveedorFiltroChange={setProvProveedorFiltro}
-              onServicioFiltroChange={setProvServicioFiltro}
-              onMonedaFiltroChange={setProvMonedaFiltro}
-              onActivoFiltroChange={setProvActivoFiltro}
-              onOpenProveedor={onOpenProveedor}
-              onEdit={(item) => setProvTarifaDialog({ open: true, item })}
-              onToggleActivo={handleToggleProvTarifaActivo}
+          <div role="tabpanel" aria-labelledby="tab-servicios" hidden={activeTab !== 'servicios'}>
+            <CatalogoServiciosTab
+              servicios={servicios}
+              loading={loadingServicios}
+              search={srvSearch}
+              activoFiltro={srvActivoFiltro}
+              onSearchChange={setSrvSearch}
+              onActivoFiltroChange={setSrvActivoFiltro}
+              onEdit={(item) => setServicioDialog({ open: true, item })}
+              onToggleActivo={(item) => void handleToggleServicioActivo(item)}
               onDelete={(item) => {
                 setDeleteError(null);
-                setDeleteTarget({ kind: 'tarifaProveedor', item });
+                setDeleteTarget({ kind: 'servicio', item });
+              }}
+              onAddTarifaForServicio={(srv) =>
+                setTarifaDialog({ open: true, item: null, defaultServicioId: srv.idServicio })
+              }
+              onViewTarifasForServicio={(srv) => {
+                setTarServicioFiltro(srv.idServicio);
+                switchTab('tarifas');
               }}
             />
           </div>
@@ -661,42 +486,30 @@ export function ServiciosTarifariosPage({ onOpenProveedor }: ServiciosTarifarios
         open={servicioDialog.open}
         servicio={servicioDialog.item}
         onClose={() => setServicioDialog({ open: false, item: null })}
-        onSubmit={handleSubmitServicio}
+        onSubmit={handleSaveServicio}
       />
 
       <TarifarioServicioFormDialog
         open={tarifaDialog.open}
         servicios={allServicios}
+        proveedores={allProveedores}
         tarifa={tarifaDialog.item}
         defaultServicioId={tarifaDialog.defaultServicioId}
         onClose={() => setTarifaDialog({ open: false, item: null })}
-        onSubmit={handleSubmitTarifa}
-      />
-
-      <ProveedorServicioFormDialog
-        open={provTarifaDialog.open}
-        proveedorNombre={provTarifaDialog.item?.proveedor.nomProveedor}
-        proveedores={allProveedores}
-        defaultProveedorId={provTarifaDialog.defaultProveedorId}
-        defaultServicioId={provTarifaDialog.defaultServicioId}
-        catalogoServicios={allServicios}
-        proveedorServicio={provTarifaDialog.item}
-        onClose={() => setProvTarifaDialog({ open: false, item: null })}
-        onSubmit={handleSubmitProvTarifa}
+        onSubmit={handleSaveTarifa}
       />
 
       <ConfirmDialog
         open={deleteTarget !== null}
-        title={deleteConfirmMeta?.title ?? 'Confirmar eliminación'}
-        message={deleteConfirmMeta?.message ?? ''}
-        warningMessage={deleteConfirmMeta?.warning ?? null}
+        title={deleteDialogContent.title}
+        message={deleteDialogContent.message}
         busy={deleteBusy}
         errorMessage={deleteError}
         onCancel={() => {
-          setDeleteError(null);
           setDeleteTarget(null);
+          setDeleteError(null);
         }}
-        onConfirm={handleConfirmDelete}
+        onConfirm={() => void handleConfirmDelete()}
       />
     </div>
   );
