@@ -19,7 +19,7 @@ import {
   type MonedaFiltro as TarifaMonedaFiltro,
 } from './TarifarioServiciosTab';
 
-type TarifariosTab = 'tarifas' | 'servicios';
+type TarifariosTab = 'servicios' | 'tarifas';
 
 type DeleteTarget =
   | { kind: 'servicio'; item: ServicioDto }
@@ -31,8 +31,8 @@ interface ServiciosTarifariosPageProps {
 
 function readTabFromLocation(): TarifariosTab {
   const raw = new URLSearchParams(window.location.search).get('tab');
-  if (raw === 'servicios' || raw === 'catalogo') return 'servicios';
-  return 'tarifas';
+  if (raw === 'tarifas' || raw === 'tarifario') return 'tarifas';
+  return 'servicios';
 }
 
 export function ServiciosTarifariosPage({ onOpenProveedor }: ServiciosTarifariosPageProps) {
@@ -109,12 +109,12 @@ export function ServiciosTarifariosPage({ onOpenProveedor }: ServiciosTarifarios
     event.preventDefault();
     const nextTab: TarifariosTab =
       event.key === 'Home'
-        ? 'tarifas'
+        ? 'servicios'
         : event.key === 'End'
-          ? 'servicios'
-          : activeTab === 'tarifas'
-            ? 'servicios'
-            : 'tarifas';
+          ? 'tarifas'
+          : activeTab === 'servicios'
+            ? 'tarifas'
+            : 'servicios';
     switchTab(nextTab);
     const nextBtn = nextTab === 'tarifas' ? tabTarifasRef.current : tabServiciosRef.current;
     nextBtn?.focus();
@@ -405,18 +405,6 @@ export function ServiciosTarifariosPage({ onOpenProveedor }: ServiciosTarifarios
             onKeyDown={handleTabKeyDown}
           >
             <button
-              ref={tabTarifasRef}
-              type="button"
-              role="tab"
-              id="tab-tarifas"
-              aria-selected={activeTab === 'tarifas'}
-              tabIndex={activeTab === 'tarifas' ? 0 : -1}
-              className="tab-btn"
-              onClick={() => switchTab('tarifas')}
-            >
-              Tarifario ({tarifas.length})
-            </button>
-            <button
               ref={tabServiciosRef}
               type="button"
               role="tab"
@@ -428,6 +416,42 @@ export function ServiciosTarifariosPage({ onOpenProveedor }: ServiciosTarifarios
             >
               Servicios ({allServicios.length})
             </button>
+            <button
+              ref={tabTarifasRef}
+              type="button"
+              role="tab"
+              id="tab-tarifas"
+              aria-selected={activeTab === 'tarifas'}
+              tabIndex={activeTab === 'tarifas' ? 0 : -1}
+              className="tab-btn"
+              onClick={() => switchTab('tarifas')}
+            >
+              Tarifario ({tarifas.length})
+            </button>
+          </div>
+
+          <div role="tabpanel" aria-labelledby="tab-servicios" hidden={activeTab !== 'servicios'}>
+            <CatalogoServiciosTab
+              servicios={servicios}
+              loading={loadingServicios}
+              search={srvSearch}
+              activoFiltro={srvActivoFiltro}
+              onSearchChange={setSrvSearch}
+              onActivoFiltroChange={setSrvActivoFiltro}
+              onEdit={(item) => setServicioDialog({ open: true, item })}
+              onToggleActivo={(item) => void handleToggleServicioActivo(item)}
+              onDelete={(item) => {
+                setDeleteError(null);
+                setDeleteTarget({ kind: 'servicio', item });
+              }}
+              onAddTarifaForServicio={(srv) =>
+                setTarifaDialog({ open: true, item: null, defaultServicioId: srv.idServicio })
+              }
+              onViewTarifasForServicio={(srv) => {
+                setTarServicioFiltro(srv.idServicio);
+                switchTab('tarifas');
+              }}
+            />
           </div>
 
           <div role="tabpanel" aria-labelledby="tab-tarifas" hidden={activeTab !== 'tarifas'}>
@@ -453,30 +477,6 @@ export function ServiciosTarifariosPage({ onOpenProveedor }: ServiciosTarifarios
                 setDeleteTarget({ kind: 'tarifa', item });
               }}
               onOpenProveedor={onOpenProveedor}
-            />
-          </div>
-
-          <div role="tabpanel" aria-labelledby="tab-servicios" hidden={activeTab !== 'servicios'}>
-            <CatalogoServiciosTab
-              servicios={servicios}
-              loading={loadingServicios}
-              search={srvSearch}
-              activoFiltro={srvActivoFiltro}
-              onSearchChange={setSrvSearch}
-              onActivoFiltroChange={setSrvActivoFiltro}
-              onEdit={(item) => setServicioDialog({ open: true, item })}
-              onToggleActivo={(item) => void handleToggleServicioActivo(item)}
-              onDelete={(item) => {
-                setDeleteError(null);
-                setDeleteTarget({ kind: 'servicio', item });
-              }}
-              onAddTarifaForServicio={(srv) =>
-                setTarifaDialog({ open: true, item: null, defaultServicioId: srv.idServicio })
-              }
-              onViewTarifasForServicio={(srv) => {
-                setTarServicioFiltro(srv.idServicio);
-                switchTab('tarifas');
-              }}
             />
           </div>
         </div>
