@@ -7,7 +7,7 @@ import {
   servicioDisponibilidadQuerySchema,
   updateServicioSchema,
 } from '../domain/servicios-tarifarios.js';
-import { resolveActorId } from '../lib/audit.js';
+import { buildActorOptions, resolveActorId } from '../lib/audit.js';
 import { flotaService } from '../services/flota.service.js';
 import { serviciosTarifariosService } from '../services/servicios-tarifarios.service.js';
 
@@ -15,7 +15,7 @@ export async function serviciosRoutes(
   app: FastifyInstance,
   options: { env: Env },
 ): Promise<void> {
-  const actorOptions = { allowDevHeaderFallback: options.env.NODE_ENV !== 'production' };
+  const actorOptions = buildActorOptions(options.env);
 
   app.get('/api/servicios', async (request) => {
     const query = listServiciosQuerySchema.parse(request.query);

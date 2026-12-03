@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
-import { access, mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
+import { access, mkdir, open, readFile, rename, rm, writeFile } from 'node:fs/promises';
 import path from 'node:path';
+import type { Readable } from 'node:stream';
 import type { StorageDriverEnum } from '@prisma/client';
 import type { Env } from '../config/env.js';
 import { AppError } from './errors.js';
@@ -9,6 +10,7 @@ export interface StorageAdapter {
   readonly driver: StorageDriverEnum;
   putObject(storageKey: string, data: Buffer): Promise<void>;
   getObject(storageKey: string): Promise<Buffer | null>;
+  getObjectStream(storageKey: string): Promise<Readable | null>;
   deleteObject(storageKey: string): Promise<void>;
   exists(storageKey: string): Promise<boolean>;
 }
@@ -68,6 +70,19 @@ export class LocalFilesystemStorageAdapter implements StorageAdapter {
     const fullPath = this.resolveSafePath(storageKey);
     try {
       return await readFile(fullPath);
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException)?.code === 'ENOENT') {
+        return null;
+      }
+      throw error;
+    }
+  }
+
+  async getObjectStream(storageKey: string): Promise<Readable | null> {
+    const fullPath = this.resolveSafePath(storageKey);
+    try {
+      const handle = await open(fullPath, 'r');
+      return handle.createReadStream();
     } catch (error) {
       if ((error as NodeJS.ErrnoException)?.code === 'ENOENT') {
         return null;

@@ -221,7 +221,7 @@ describe('Rutas Submódulo 1.3 — Flota, Documentos Vehiculares y Servicios', (
     await app.close();
 
     expect(res.statusCode).toBe(204);
-    expect(spy).toHaveBeenCalledWith(DOC_ID, null);
+    expect(spy).toHaveBeenCalledWith(DOC_ID, null, expect.anything());
   });
 
   it('GET /api/servicios retorna catálogo maestro filtrado', async () => {

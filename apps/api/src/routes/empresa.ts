@@ -7,13 +7,17 @@ import {
   updateEmpresaConfiguracionSchema,
   uploadEmpresaLogoSchema,
 } from '../domain/empresa.js';
-import { resolveActorId } from '../lib/audit.js';
+import { buildActorOptions, resolveActorId } from '../lib/audit.js';
 import { empresaService } from '../services/empresa.service.js';
 
 const LOGO_UPLOAD_BODY_LIMIT = 3_500_000; // ~2 MiB en base64 + overhead JSON
 
 export async function empresaRoutes(app: FastifyInstance, options: { env: Env }): Promise<void> {
-  const actorOptions = { allowDevHeaderFallback: options.env.NODE_ENV !== 'production' };
+  const actorOptions = buildActorOptions(options.env);
+  const uploadRateLimit = {
+    max: options.env.NODE_ENV === 'test' ? 1000 : 25,
+    timeWindow: '1 minute',
+  };
 
   app.get('/api/empresa', async () => {
     return empresaService.getEmpresa();
@@ -59,14 +63,17 @@ export async function empresaRoutes(app: FastifyInstance, options: { env: Env })
       .header('Cross-Origin-Resource-Policy', 'same-site')
       .header(
         'Cache-Control',
-        hasVersionQuery ? 'public, max-age=31536000, immutable' : 'no-cache',
+        hasVersionQuery ? 'private, max-age=31536000, immutable' : 'no-cache',
       )
       .send(logo.bytes);
   });
 
   app.put(
     '/api/empresa/logo',
-    { bodyLimit: LOGO_UPLOAD_BODY_LIMIT },
+    {
+      bodyLimit: LOGO_UPLOAD_BODY_LIMIT,
+      config: { rateLimit: uploadRateLimit },
+    },
     async (request) => {
       const body = uploadEmpresaLogoSchema.parse(request.body);
       const actorId = await resolveActorId(request, actorOptions);

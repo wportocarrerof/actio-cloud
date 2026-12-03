@@ -64,6 +64,27 @@ describe('dominio archivos — detección magic bytes y validaciones', () => {
     expect(imgRes.ok).toBe(true);
   });
 
+  it('rechaza PDF truncado sin marcador %%EOF o con acciones ejecutables (/JavaScript)', () => {
+    const truncatedPdf = Buffer.from('%PDF-1.7\n1 0 obj\n<<>>\nendobj\n', 'utf8');
+    const truncRes = validateUploadedFile(truncatedPdf, {
+      allowedMimeTypes: DOCUMENTO_ADJUNTO_MIME_TYPES,
+      maxBytes: DOCUMENTO_ADJUNTO_MAX_BYTES,
+      label: 'documento vehicular',
+    });
+    expect(truncRes.ok).toBe(false);
+
+    const jsPdf = Buffer.from(
+      '%PDF-1.7\n1 0 obj\n<< /S /JavaScript /JS (app.alert(1)) >>\nendobj\n%%EOF\n',
+      'utf8',
+    );
+    const jsRes = validateUploadedFile(jsPdf, {
+      allowedMimeTypes: DOCUMENTO_ADJUNTO_MIME_TYPES,
+      maxBytes: DOCUMENTO_ADJUNTO_MAX_BYTES,
+      label: 'documento vehicular',
+    });
+    expect(jsRes.ok).toBe(false);
+  });
+
   it('rechaza archivos vacíos o que exceden el límite configurado', () => {
     const emptyRes = validateUploadedFile(Buffer.alloc(0), {
       allowedMimeTypes: FOTO_UNIDAD_MIME_TYPES,

@@ -191,7 +191,7 @@ export const empresaService = {
     const current = await ensureEmpresaRecord(actorId);
 
     const updated = await prisma.empresaConfiguracion.update({
-      where: { idEmpresa: current.idEmpresa },
+      where: { idEmpresa: current.idEmpresa, eliminadoEn: null },
       data: {
         ruc: input.ruc,
         razonSocial: input.razonSocial,
@@ -292,7 +292,7 @@ export const empresaService = {
     const sanitizedName = input.fileName.replace(/[/\\]/g, '_').slice(0, 180);
 
     const updated = await prisma.empresaConfiguracion.update({
-      where: { idEmpresa: current.idEmpresa },
+      where: { idEmpresa: current.idEmpresa, eliminadoEn: null },
       data: {
         logoBytes: Uint8Array.from(decoded),
         logoMimeType: validation.mimeType,
@@ -311,7 +311,7 @@ export const empresaService = {
     const current = await ensureEmpresaRecord(actorId);
 
     const updated = await prisma.empresaConfiguracion.update({
-      where: { idEmpresa: current.idEmpresa },
+      where: { idEmpresa: current.idEmpresa, eliminadoEn: null },
       data: {
         logoBytes: null,
         logoMimeType: null,
@@ -385,24 +385,28 @@ export const empresaService = {
     input: UpdateCuentaBancariaEmpresaDto,
     actorId: string | null,
   ): Promise<CuentaBancariaEmpresaDto> {
-    const existing = await prisma.cuentaBancariaEmpresa.findFirst({
-      where: { idCuentaBancariaEmpresa },
-    });
-    if (!existing) {
-      throw new AppError(404, 'CUENTA_EMPRESA_NOT_FOUND', 'Cuenta bancaria de la empresa no encontrada.');
-    }
-
-    const nextTipo = input.tipoCuenta ?? existing.tipoCuenta;
-    const nextMoneda = input.moneda ?? existing.moneda;
-    if (nextTipo === 'DETRACCION_BN' && nextMoneda !== 'PEN') {
-      throw new AppError(
-        400,
-        'VALIDATION_ERROR',
-        'Una cuenta de Detracción (Banco de la Nación) debe estar expresada en Soles (PEN).',
-      );
-    }
-
     const updated = await rawPrisma.$transaction(async (tx) => {
+      const existing = await tx.cuentaBancariaEmpresa.findFirst({
+        where: { idCuentaBancariaEmpresa, eliminadoEn: null },
+      });
+      if (!existing) {
+        throw new AppError(
+          404,
+          'CUENTA_EMPRESA_NOT_FOUND',
+          'Cuenta bancaria de la empresa no encontrada.',
+        );
+      }
+
+      const nextTipo = input.tipoCuenta ?? existing.tipoCuenta;
+      const nextMoneda = input.moneda ?? existing.moneda;
+      if (nextTipo === 'DETRACCION_BN' && nextMoneda !== 'PEN') {
+        throw new AppError(
+          400,
+          'VALIDATION_ERROR',
+          'Una cuenta de Detracción (Banco de la Nación) debe estar expresada en Soles (PEN).',
+        );
+      }
+
       if (input.esPrincipal === true) {
         await tx.$queryRaw`
           SELECT id_empresa

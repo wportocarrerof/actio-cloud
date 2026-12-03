@@ -18,3 +18,13 @@ artefactos/
 .gitignore
 *.log
 .DS_Store
+
+# Respaldos locales de PostgreSQL (preservar migraciones versionadas)
+backups/
+**/*.sql
+!apps/api/prisma/migrations/**/*.sql
+**/*.dump
+
+# Almacenamiento local de archivos binarios
+storage/
+apps/api/storage/

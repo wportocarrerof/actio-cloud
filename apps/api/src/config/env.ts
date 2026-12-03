@@ -1,5 +1,16 @@
 import { z } from 'zod';
 
+const optionalBooleanEnv = z.preprocess((val) => {
+  if (val === undefined || val === null || val === '') return undefined;
+  if (typeof val === 'boolean') return val;
+  if (typeof val === 'string') {
+    const normalized = val.trim().toLowerCase();
+    if (normalized === 'true' || normalized === '1') return true;
+    if (normalized === 'false' || normalized === '0') return false;
+  }
+  return val;
+}, z.boolean().optional());
+
 const envSchema = z
   .object({
     NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
@@ -13,6 +24,8 @@ const envSchema = z
       }, z.boolean())
       .default(false),
     CORS_ORIGIN: z.string().min(1).default('http://localhost:5173'),
+    ALLOW_DEV_ACTOR_HEADER: optionalBooleanEnv,
+    ALLOW_DEV_LAN_CORS: optionalBooleanEnv,
     DATABASE_URL: z
       .string()
       .min(1, 'DATABASE_URL es obligatoria en apps/api/.env')
@@ -22,23 +35,60 @@ const envSchema = z
   })
   .superRefine((env, ctx) => {
     if (env.NODE_ENV === 'production') {
+      if (env.ALLOW_DEV_ACTOR_HEADER === true) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ['ALLOW_DEV_ACTOR_HEADER'],
+          message: 'ALLOW_DEV_ACTOR_HEADER no puede habilitarse en producción.',
+        });
+      }
+
       const origins = env.CORS_ORIGIN.split(',')
         .map((v) => v.trim())
         .filter(Boolean);
-      const hasInvalidProdOrigin =
-        origins.length === 0 ||
-        origins.some(
-          (origin) =>
-            !origin.startsWith('https://') ||
-            /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/i.test(origin),
-        );
-      if (hasInvalidProdOrigin) {
+
+      if (origins.length === 0) {
         ctx.addIssue({
           code: z.ZodIssueCode.custom,
           path: ['CORS_ORIGIN'],
           message:
             'En producción, CORS_ORIGIN debe especificar orígenes https:// válidos (sin localhost).',
         });
+        return;
+      }
+
+      for (const origin of origins) {
+        let parsedUrl: URL;
+        try {
+          parsedUrl = new URL(origin);
+        } catch {
+          ctx.addIssue({
+            code: z.ZodIssueCode.custom,
+            path: ['CORS_ORIGIN'],
+            message: `CORS_ORIGIN contiene un origen inválido: "${origin}".`,
+          });
+          continue;
+        }
+
+        if (parsedUrl.origin !== origin) {
+          ctx.addIssue({
+            code: z.ZodIssueCode.custom,
+            path: ['CORS_ORIGIN'],
+            message: `CORS_ORIGIN no debe incluir barra final ni rutas: use "${parsedUrl.origin}".`,
+          });
+          continue;
+        }
+
+        const isLocalhost =
+          parsedUrl.hostname.toLowerCase() === 'localhost' || parsedUrl.hostname === '127.0.0.1';
+        if (parsedUrl.protocol !== 'https:' || isLocalhost) {
+          ctx.addIssue({
+            code: z.ZodIssueCode.custom,
+            path: ['CORS_ORIGIN'],
+            message:
+              'En producción, CORS_ORIGIN debe especificar orígenes https:// válidos (sin localhost).',
+          });
+        }
       }
     }
   });

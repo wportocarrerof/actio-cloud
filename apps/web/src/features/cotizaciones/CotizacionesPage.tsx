@@ -32,6 +32,7 @@ import {
 interface CotizacionesPageProps {
   onOpenCliente?: (idCliente: string) => void;
   onOpenProveedor?: (idProveedor: string) => void;
+  onCreateValorizacionFromCotizacion?: (idCotizacion: string) => void;
 }
 
 type DeleteTarget =
@@ -60,7 +61,11 @@ function writeCotizacionIdToLocation(cotizacionId: string | null, replace = fals
   }
 }
 
-export function CotizacionesPage({ onOpenCliente, onOpenProveedor }: CotizacionesPageProps) {
+export function CotizacionesPage({
+  onOpenCliente,
+  onOpenProveedor,
+  onCreateValorizacionFromCotizacion,
+}: CotizacionesPageProps) {
   const initialId = useMemo(() => readCotizacionIdFromLocation(), []);
 
   const [cotizaciones, setCotizaciones] = useState<CotizacionDto[]>([]);
@@ -428,6 +433,11 @@ export function CotizacionesPage({ onOpenCliente, onOpenProveedor }: Cotizacione
             }}
             onOpenCliente={onOpenCliente}
             onOpenProveedor={onOpenProveedor}
+            onCreateValorizacion={
+              onCreateValorizacionFromCotizacion
+                ? () => onCreateValorizacionFromCotizacion(detalle.idCotizacion)
+                : undefined
+            }
           />
         ) : (
           <section className="panel">

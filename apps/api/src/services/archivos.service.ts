@@ -156,4 +156,21 @@ export const archivosService = {
       data: buildSoftDeleteData(actorId, false),
     });
   },
+
+  /**
+   * Elimina físicamente objetos binarios en el StorageAdapter tras confirmar su borrado lógico en BD.
+   * Opera en modo best-effort para no revertir transacciones ya confirmadas.
+   */
+  async purgeStorageKeysBestEffort(
+    storage: StorageAdapter | undefined,
+    storageKeys: readonly string[],
+  ): Promise<void> {
+    if (!storage || storageKeys.length === 0) return;
+    const uniqueKeys = Array.from(new Set(storageKeys.filter(Boolean)));
+    await Promise.all(
+      uniqueKeys.map((storageKey) =>
+        storage.deleteObject(storageKey).catch(() => undefined),
+      ),
+    );
+  },
 };

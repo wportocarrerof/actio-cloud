@@ -7,14 +7,14 @@ import {
   tarifarioDisponibilidadQuerySchema,
   updateTarifarioServicioSchema,
 } from '../domain/servicios-tarifarios.js';
-import { resolveActorId } from '../lib/audit.js';
+import { buildActorOptions, resolveActorId } from '../lib/audit.js';
 import { serviciosTarifariosService } from '../services/servicios-tarifarios.service.js';
 
 export async function tarifariosRoutes(
   app: FastifyInstance,
   options: { env: Env },
 ): Promise<void> {
-  const actorOptions = { allowDevHeaderFallback: options.env.NODE_ENV !== 'production' };
+  const actorOptions = buildActorOptions(options.env);
 
   // Tarifario Único de Venta (tarifario_servicios)
   app.get('/api/tarifarios/servicios', async (request) => {

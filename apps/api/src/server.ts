@@ -11,10 +11,17 @@ async function start(): Promise<void> {
     if (closing) return;
     closing = true;
     app.log.info({ signal }, 'Cerrando servidor ordenadamente...');
+    const forceExitTimer = setTimeout(() => {
+      app.log.error('Tiempo máximo de cierre agotado (10s); forzando salida.');
+      process.exit(1);
+    }, 10_000);
+    forceExitTimer.unref();
     try {
       await app.close();
+      clearTimeout(forceExitTimer);
       process.exit(0);
     } catch (error) {
+      clearTimeout(forceExitTimer);
       app.log.error(error, 'Error durante el cierre ordenado del servidor');
       process.exit(1);
     }

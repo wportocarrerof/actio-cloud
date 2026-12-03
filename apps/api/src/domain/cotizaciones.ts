@@ -357,6 +357,8 @@ export const listCotizacionesQuerySchema = z.object({
   modalidadOperativa: z.enum(MODALIDADES_OPERATIVA).optional(),
   moneda: z.enum(MONEDAS).optional(),
   idCliente: uuidSchema.optional(),
+  limit: z.coerce.number().int().min(1).max(500).optional(),
+  offset: z.coerce.number().int().min(0).optional(),
 });
 
 export const cotizacionDisponibilidadQuerySchema = z.object({

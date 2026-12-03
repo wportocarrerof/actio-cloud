@@ -20,6 +20,7 @@ export type Submodulo =
   | 'flota'
   | 'tarifarios'
   | 'cotizaciones'
+  | 'valorizaciones'
   | 'empresa';
 
 export type HealthState =
@@ -138,14 +139,13 @@ export const NAV_AREAS: readonly NavAreaConfig[] = [
     id: 'valorizaciones',
     label: 'Valorizaciones',
     heading: 'Valorizaciones y Seguimiento',
-    pendingArea: true,
     items: [
       {
         id: 'valorizaciones-clientes',
         label: 'Valorizaciones a Clientes',
         description: 'Consolidación de días, KM, extras y correctivos',
         icon: 'receipt',
-        pendingBadge: 'M4',
+        submodulo: 'valorizaciones',
       },
       {
         id: 'valorizaciones-proveedores',

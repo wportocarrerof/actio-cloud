@@ -98,13 +98,6 @@ const COTIZACION_SUMMARY_INCLUDE = {
       email: true,
     },
   },
-  items: {
-    where: { eliminadoEn: null },
-    select: {
-      cantidadUnidades: true,
-      esOpcional: true,
-    },
-  },
   _count: {
     select: {
       valorizaciones: { where: { eliminadoEn: null } },
@@ -293,18 +286,12 @@ function mapCotizacionItem(row: CotizacionItemRow, incluyeIgv: boolean): Cotizac
 
 function mapCotizacionBase(
   row: CotizacionHeaderRow,
-  itemsForCount: ReadonlyArray<{ cantidadUnidades: number; esOpcional: boolean }>,
+  stats: {
+    totalItems: number;
+    totalItemsOpcionales: number;
+    totalUnidadesSolicitadas: number;
+  },
 ): CotizacionDto {
-  let totalItemsOpcionales = 0;
-  let totalUnidadesSolicitadas = 0;
-  for (const item of itemsForCount) {
-    if (item.esOpcional) {
-      totalItemsOpcionales += 1;
-    } else {
-      totalUnidadesSolicitadas += item.cantidadUnidades;
-    }
-  }
-
   return {
     idCotizacion: row.idCotizacion,
     codigoCotizacion: row.codigoCotizacion,
@@ -333,9 +320,9 @@ function mapCotizacionBase(
     totalEstimado: row.totalEstimado.toFixed(2),
     motivoRechazo: row.motivoRechazo,
     observaciones: row.observaciones,
-    totalItems: itemsForCount.length,
-    totalItemsOpcionales,
-    totalUnidadesSolicitadas,
+    totalItems: stats.totalItems,
+    totalItemsOpcionales: stats.totalItemsOpcionales,
+    totalUnidadesSolicitadas: stats.totalUnidadesSolicitadas,
     totalValorizacionesVinculadas: row._count.valorizaciones,
     creadoEn: row.creadoEn.toISOString(),
     actualizadoEn: row.actualizadoEn.toISOString(),
@@ -345,7 +332,21 @@ function mapCotizacionBase(
 function mapCotizacionDetalle(
   row: CotizacionHeaderRow & { items: CotizacionItemRow[] },
 ): CotizacionDetalleDto {
-  const base = mapCotizacionBase(row, row.items);
+  let totalItemsOpcionales = 0;
+  let totalUnidadesSolicitadas = 0;
+  for (const item of row.items) {
+    if (item.esOpcional) {
+      totalItemsOpcionales += 1;
+    } else {
+      totalUnidadesSolicitadas += item.cantidadUnidades;
+    }
+  }
+
+  const base = mapCotizacionBase(row, {
+    totalItems: row.items.length,
+    totalItemsOpcionales,
+    totalUnidadesSolicitadas,
+  });
   const itemsDto = row.items.map((item) => mapCotizacionItem(item, row.incluyeIgv));
   const totales = calcularTotalesCotizacion({
     moneda: row.moneda,
@@ -627,9 +628,53 @@ export const cotizacionesService = {
       where,
       include: COTIZACION_SUMMARY_INCLUDE,
       orderBy: [{ fechaEmision: 'desc' }, { creadoEn: 'desc' }],
+      ...(query.limit !== undefined ? { take: query.limit } : {}),
+      ...(query.offset !== undefined ? { skip: query.offset } : {}),
     });
 
-    return rows.map((row) => mapCotizacionBase(row, row.items));
+    if (rows.length === 0) {
+      return [];
+    }
+
+    const grouped = await prisma.cotizacionItem.groupBy({
+      by: ['idCotizacion', 'esOpcional'],
+      where: {
+        idCotizacion: { in: rows.map((r) => r.idCotizacion) },
+        eliminadoEn: null,
+      },
+      _count: { _all: true },
+      _sum: { cantidadUnidades: true },
+    });
+
+    const statsById = new Map<
+      string,
+      { totalItems: number; totalItemsOpcionales: number; totalUnidadesSolicitadas: number }
+    >();
+    for (const g of grouped) {
+      const current = statsById.get(g.idCotizacion) ?? {
+        totalItems: 0,
+        totalItemsOpcionales: 0,
+        totalUnidadesSolicitadas: 0,
+      };
+      current.totalItems += g._count._all;
+      if (g.esOpcional) {
+        current.totalItemsOpcionales += g._count._all;
+      } else {
+        current.totalUnidadesSolicitadas += g._sum.cantidadUnidades ?? 0;
+      }
+      statsById.set(g.idCotizacion, current);
+    }
+
+    return rows.map((row) =>
+      mapCotizacionBase(
+        row,
+        statsById.get(row.idCotizacion) ?? {
+          totalItems: 0,
+          totalItemsOpcionales: 0,
+          totalUnidadesSolicitadas: 0,
+        },
+      ),
+    );
   },
 
   async checkDisponibilidad(params: {
