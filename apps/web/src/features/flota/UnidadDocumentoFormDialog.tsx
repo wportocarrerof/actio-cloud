@@ -1,4 +1,6 @@
 import {
+  DOCUMENTO_ADJUNTO_MAX_BYTES,
+  DOCUMENTO_ADJUNTO_MIME_TYPES,
   TIPO_DOCUMENTO_UNIDAD_LABELS,
   TIPOS_DOCUMENTO_UNIDAD,
   type CreateUnidadDocumentoInput,
@@ -6,17 +8,33 @@ import {
   type UnidadDocumentoDto,
   type UpdateUnidadDocumentoInput,
 } from '@actio/shared';
-import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
+import { useEffect, useId, useRef, useState, type ChangeEvent, type FormEvent } from 'react';
 import { ModalDialog } from '../../components/ModalDialog';
 import { ApiClientError } from '../../lib/api';
 import { useFormValidationAria } from '../../lib/useFormValidationAria';
+
+export interface DocumentoAttachmentChange {
+  file?: File | null;
+  removeExisting?: boolean;
+}
 
 interface UnidadDocumentoFormDialogProps {
   open: boolean;
   unidadPlaca: string;
   documento: UnidadDocumentoDto | null;
   onClose: () => void;
-  onSubmit: (data: CreateUnidadDocumentoInput | UpdateUnidadDocumentoInput) => Promise<void>;
+  onSubmit: (
+    data: CreateUnidadDocumentoInput | UpdateUnidadDocumentoInput,
+    attachment: DocumentoAttachmentChange,
+  ) => Promise<void>;
+}
+
+const ALLOWED_DOC_MIMES = new Set<string>(DOCUMENTO_ADJUNTO_MIME_TYPES);
+
+function formatFileSize(bytes: number): string {
+  if (bytes < 1024) return `${bytes} B`;
+  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
+  return `${(bytes / (1024 * 1024)).toFixed(2)} MB`;
 }
 
 export function UnidadDocumentoFormDialog({
@@ -29,6 +47,7 @@ export function UnidadDocumentoFormDialog({
   const formRef = useRef<HTMLFormElement>(null);
   const firstInputRef = useRef<HTMLSelectElement>(null);
   const fechaVencRef = useRef<HTMLInputElement>(null);
+  const fileInputRef = useRef<HTMLInputElement>(null);
   const idPrefix = useId();
 
   const [tipoDocumento, setTipoDocumento] = useState<TipoDocumentoUnidad | ''>('');
@@ -38,6 +57,8 @@ export function UnidadDocumentoFormDialog({
   const [fechaVencimiento, setFechaVencimiento] = useState('');
   const [observaciones, setObservaciones] = useState('');
   const [activo, setActivo] = useState(true);
+  const [selectedFile, setSelectedFile] = useState<File | null>(null);
+  const [removeExistingArchivo, setRemoveExistingArchivo] = useState(false);
 
   const [busy, setBusy] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
@@ -48,6 +69,9 @@ export function UnidadDocumentoFormDialog({
     if (!open) return;
     setErrorMessage(null);
     fechaVencRef.current?.setCustomValidity('');
+    setSelectedFile(null);
+    setRemoveExistingArchivo(false);
+    if (fileInputRef.current) fileInputRef.current.value = '';
 
     if (documento) {
       setTipoDocumento(documento.tipoDocumento);
@@ -80,6 +104,28 @@ export function UnidadDocumentoFormDialog({
     }
   }, [open, fechaEmision, fechaVencimiento]);
 
+  const handleFileChange = (event: ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0] ?? null;
+    if (!file) return;
+
+    if (!ALLOWED_DOC_MIMES.has(file.type)) {
+      setErrorMessage('Formato no válido. Adjunte un archivo PDF, JPG, PNG o WebP.');
+      event.target.value = '';
+      return;
+    }
+
+    if (file.size === 0 || file.size > DOCUMENTO_ADJUNTO_MAX_BYTES) {
+      setErrorMessage('El archivo adjunto excede el límite permitido de 10 MB o está vacío.');
+      event.target.value = '';
+      return;
+    }
+
+    setErrorMessage(null);
+    setSelectedFile(file);
+    setRemoveExistingArchivo(false);
+    event.target.value = '';
+  };
+
   const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     const form = formRef.current;
@@ -88,15 +134,21 @@ export function UnidadDocumentoFormDialog({
     setBusy(true);
     setErrorMessage(null);
     try {
-      await onSubmit({
-        tipoDocumento,
-        numeroDocumento: numeroDocumento.trim() || null,
-        entidadEmisora: entidadEmisora.trim() || null,
-        fechaEmision: fechaEmision || null,
-        fechaVencimiento: fechaVencimiento || null,
-        observaciones: observaciones.trim() || null,
-        activo,
-      });
+      await onSubmit(
+        {
+          tipoDocumento,
+          numeroDocumento: numeroDocumento.trim() || null,
+          entidadEmisora: entidadEmisora.trim() || null,
+          fechaEmision: fechaEmision || null,
+          fechaVencimiento: fechaVencimiento || null,
+          observaciones: observaciones.trim() || null,
+          activo,
+        },
+        {
+          file: selectedFile,
+          removeExisting: removeExistingArchivo,
+        },
+      );
       onClose();
     } catch (error) {
       if (error instanceof ApiClientError) {
@@ -108,6 +160,8 @@ export function UnidadDocumentoFormDialog({
       setBusy(false);
     }
   };
+
+  const currentArchivo = !removeExistingArchivo ? (documento?.archivo ?? null) : null;
 
   return (
     <ModalDialog
@@ -211,6 +265,83 @@ export function UnidadDocumentoFormDialog({
                 ⚠
               </span>{' '}
               La fecha de vencimiento no puede ser anterior a la emisión.
+            </div>
+          </div>
+        </div>
+
+        <div className="field">
+          <label htmlFor={`${idPrefix}-archivo`}>Archivo de respaldo (PDF o imagen)</label>
+          <span className="field-hint">
+            Opcional · PDF, JPG, PNG o WebP (máximo 10 MB).
+          </span>
+
+          <div className="doc-archivo-box">
+            {selectedFile ? (
+              <div className="doc-archivo-selected">
+                <div className="contact-lines">
+                  <strong>{selectedFile.name}</strong>
+                  <span className="cell-sub">
+                    Nuevo archivo ({formatFileSize(selectedFile.size)}) · se guardará al confirmar
+                  </span>
+                </div>
+                <button
+                  type="button"
+                  className="btn btn--danger-text btn--xs"
+                  onClick={() => setSelectedFile(null)}
+                  disabled={busy}
+                >
+                  Quitar
+                </button>
+              </div>
+            ) : currentArchivo ? (
+              <div className="doc-archivo-selected">
+                <div className="contact-lines">
+                  <strong>{currentArchivo.nombreOriginal}</strong>
+                  <span className="cell-sub">
+                    {currentArchivo.mimeType === 'application/pdf' ? 'Documento PDF' : 'Imagen'} ·{' '}
+                    {formatFileSize(currentArchivo.tamanoBytes)}
+                  </span>
+                </div>
+                <div className="row-actions">
+                  <a
+                    href={currentArchivo.url}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="btn btn--secondary btn--xs"
+                  >
+                    Ver
+                  </a>
+                  <button
+                    type="button"
+                    className="btn btn--danger-text btn--xs"
+                    onClick={() => setRemoveExistingArchivo(true)}
+                    disabled={busy}
+                  >
+                    Quitar adjunto
+                  </button>
+                </div>
+              </div>
+            ) : (
+              <span className="cell-sub">
+                {removeExistingArchivo
+                  ? 'El archivo actual se eliminará al guardar.'
+                  : 'Sin archivo adjunto.'}
+              </span>
+            )}
+
+            <div className="doc-archivo-picker">
+              <input
+                ref={fileInputRef}
+                id={`${idPrefix}-archivo`}
+                type="file"
+                accept="application/pdf,image/jpeg,image/png,image/webp"
+                className="visually-hidden"
+                onChange={handleFileChange}
+                disabled={busy}
+              />
+              <label htmlFor={`${idPrefix}-archivo`} className="btn btn--secondary btn--xs">
+                {selectedFile || currentArchivo ? 'Reemplazar archivo' : '+ Adjuntar archivo'}
+              </label>
             </div>
           </div>
         </div>

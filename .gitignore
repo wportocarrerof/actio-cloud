@@ -38,3 +38,7 @@ artefactos/
 
 # Local PostgreSQL backups
 backups/
+
+# Local uploaded files storage (portable StorageAdapter local driver)
+storage/
+apps/api/storage/

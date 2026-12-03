@@ -50,6 +50,7 @@ import type {
   UnidadDisponibilidadDto,
   UnidadDocumentoDto,
   UnidadDto,
+  UnidadFotoDto,
   UpdateClienteInput,
   UpdateContactoInput,
   UpdateCotizacionInput,
@@ -63,6 +64,7 @@ import type {
   UpdateServicioInput,
   UpdateTarifarioServicioInput,
   UpdateUnidadDocumentoInput,
+  UpdateUnidadFotoInput,
   UpdateUnidadInput,
   UploadEmpresaLogoInput,
 } from '@actio/shared';
@@ -82,6 +84,7 @@ export class ApiClientError extends Error {
 }
 
 const DEFAULT_HTTP_TIMEOUT_MS = 20_000;
+const UPLOAD_HTTP_TIMEOUT_MS = 60_000;
 
 async function requestJson<T>(url: string, init?: RequestInit): Promise<T> {
   const controller = new AbortController();
@@ -100,10 +103,13 @@ async function requestJson<T>(url: string, init?: RequestInit): Promise<T> {
     }
   }
 
+  const isFormData = typeof FormData !== 'undefined' && init?.body instanceof FormData;
+  const timeoutMs = isFormData ? UPLOAD_HTTP_TIMEOUT_MS : DEFAULT_HTTP_TIMEOUT_MS;
+
   const timeoutId = setTimeout(() => {
     timedOut = true;
     controller.abort();
-  }, DEFAULT_HTTP_TIMEOUT_MS);
+  }, timeoutMs);
 
   let response: Response;
   try {
@@ -111,7 +117,7 @@ async function requestJson<T>(url: string, init?: RequestInit): Promise<T> {
       ...init,
       signal: controller.signal,
       headers: {
-        ...(init?.body ? { 'Content-Type': 'application/json' } : {}),
+        ...(init?.body && !isFormData ? { 'Content-Type': 'application/json' } : {}),
         ...init?.headers,
       },
     });
@@ -561,6 +567,44 @@ export const api = {
 
   deleteUnidadDocumento(idDocumentoUnidad: string): Promise<void> {
     return requestJson<void>(`/api/unidad-documentos/${idDocumentoUnidad}`, {
+      method: 'DELETE',
+    });
+  },
+
+  uploadUnidadDocumentoArchivo(
+    idDocumentoUnidad: string,
+    file: File,
+  ): Promise<UnidadDocumentoDto> {
+    const formData = new FormData();
+    formData.append('file', file);
+    return requestJson<UnidadDocumentoDto>(`/api/unidad-documentos/${idDocumentoUnidad}/archivo`, {
+      method: 'PUT',
+      body: formData,
+    });
+  },
+
+  deleteUnidadDocumentoArchivo(idDocumentoUnidad: string): Promise<UnidadDocumentoDto> {
+    return requestJson<UnidadDocumentoDto>(`/api/unidad-documentos/${idDocumentoUnidad}/archivo`, {
+      method: 'DELETE',
+    });
+  },
+
+  uploadUnidadFoto(idUnidad: string, formData: FormData): Promise<UnidadFotoDto> {
+    return requestJson<UnidadFotoDto>(`/api/unidades/${idUnidad}/fotos`, {
+      method: 'POST',
+      body: formData,
+    });
+  },
+
+  updateUnidadFoto(idFotoUnidad: string, input: UpdateUnidadFotoInput): Promise<UnidadFotoDto> {
+    return requestJson<UnidadFotoDto>(`/api/unidad-fotos/${idFotoUnidad}`, {
+      method: 'PATCH',
+      body: JSON.stringify(input),
+    });
+  },
+
+  deleteUnidadFoto(idFotoUnidad: string): Promise<void> {
+    return requestJson<void>(`/api/unidad-fotos/${idFotoUnidad}`, {
       method: 'DELETE',
     });
   },
