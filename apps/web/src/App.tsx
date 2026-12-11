@@ -56,15 +56,23 @@ export function App() {
   );
 
   const openUnidadInFlota = useCallback(
-    (idUnidad: string) => {
-      navigateTo('flota', { unidad: idUnidad });
+    (idUnidad: string, fromProveedorId?: string) => {
+      const extraParams: Record<string, string> = { unidad: idUnidad };
+      if (fromProveedorId) {
+        extraParams.desdeProveedor = fromProveedorId;
+      }
+      navigateTo('flota', extraParams);
     },
     [navigateTo],
   );
 
   const openProveedorInMaestros = useCallback(
-    (idProveedor: string) => {
-      navigateTo('proveedores', { proveedor: idProveedor });
+    (idProveedor: string, tab?: 'tarifas' | 'flota') => {
+      const extraParams: Record<string, string> = { proveedor: idProveedor };
+      if (tab) {
+        extraParams.tab = tab;
+      }
+      navigateTo('proveedores', extraParams);
     },
     [navigateTo],
   );

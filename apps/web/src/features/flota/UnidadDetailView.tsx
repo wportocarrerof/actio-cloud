@@ -22,6 +22,7 @@ interface UnidadDetailViewProps {
   loading: boolean;
   activeTab: UnidadDetailTab;
   onTabChange: (tab: UnidadDetailTab) => void;
+  backLabel?: string;
   onBack: () => void;
   onEditUnidad: (unidad: UnidadDetalleDto) => void;
   onToggleUnidadActivo: (unidad: UnidadDetalleDto) => void;
@@ -61,6 +62,7 @@ export function UnidadDetailView({
   loading,
   activeTab,
   onTabChange,
+  backLabel = 'Volver a flota',
   onBack,
   onEditUnidad,
   onToggleUnidadActivo,
@@ -118,7 +120,7 @@ export function UnidadDetailView({
     <div className="detail-page">
       <nav className="breadcrumb-bar" aria-label="Ruta de navegación">
         <button type="button" className="btn btn--secondary btn--sm" onClick={onBack}>
-          ← Volver a flota
+          ← {backLabel}
         </button>
         {detalle ? (
           <ol className="breadcrumb-list">
@@ -139,7 +141,7 @@ export function UnidadDetailView({
             <h2>Unidad no encontrada</h2>
             <p>La unidad solicitada no existe o fue eliminada.</p>
             <button type="button" className="btn btn--primary btn--sm" onClick={onBack}>
-              Volver al directorio
+              {backLabel}
             </button>
           </div>
         ) : (

@@ -76,11 +76,6 @@ export function ClienteDetailView({
         </button>
         {detalle ? (
           <ol className="breadcrumb-list">
-            <li>
-              <button type="button" className="breadcrumb-link" onClick={onBack}>
-                Clientes
-              </button>
-            </li>
             <li aria-current="page">
               <span className="breadcrumb-current">
                 {detalle.codigoPrefijo} · {detalle.razonSocial}

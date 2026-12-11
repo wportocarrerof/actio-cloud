@@ -13,6 +13,7 @@ import type {
   VinculoUnidad,
 } from '@actio/shared';
 import type { Prisma } from '@prisma/client';
+import { buildArchivoUrl } from '../domain/archivos.js';
 import type {
   CreateCuentaBancariaParsed,
   CreateProveedorParsed,
@@ -163,7 +164,19 @@ function mapUnidadResumen(u: {
   estado: EstadoUnidad;
   kilometraje: number;
   activo: boolean;
+  fotos: Array<{
+    esPortada: boolean;
+    archivo: {
+      idArchivo: string;
+      sha256: string;
+    };
+  }>;
 }): UnidadResumenDto {
+  const portada = u.fotos.find((f) => f.esPortada) ?? u.fotos[0] ?? null;
+  const fotoPortadaUrl = portada
+    ? buildArchivoUrl(portada.archivo.idArchivo, portada.archivo.sha256)
+    : null;
+
   return {
     idUnidad: u.idUnidad,
     placa: u.placa,
@@ -174,6 +187,7 @@ function mapUnidadResumen(u: {
     estado: u.estado,
     kilometraje: u.kilometraje,
     activo: u.activo,
+    fotoPortadaUrl,
   };
 }
 
@@ -289,6 +303,20 @@ export const proveedoresService = {
             estado: true,
             kilometraje: true,
             activo: true,
+            fotos: {
+              where: { eliminadoEn: null, archivo: { eliminadoEn: null } },
+              orderBy: [{ esPortada: 'desc' }, { orden: 'asc' }, { creadoEn: 'desc' }],
+              take: 1,
+              select: {
+                esPortada: true,
+                archivo: {
+                  select: {
+                    idArchivo: true,
+                    sha256: true,
+                  },
+                },
+              },
+            },
           },
           orderBy: [{ activo: 'desc' }, { placa: 'asc' }],
         },

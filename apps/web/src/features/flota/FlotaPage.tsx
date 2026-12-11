@@ -39,7 +39,7 @@ type DeleteTarget =
   | { kind: 'foto'; item: UnidadFotoDto };
 
 interface FlotaPageProps {
-  onOpenProveedor?: (idProveedor: string) => void;
+  onOpenProveedor?: (idProveedor: string, tab?: 'tarifas' | 'flota') => void;
 }
 
 function readUnidadFromLocation(): string | null {
@@ -48,9 +48,16 @@ function readUnidadFromLocation(): string | null {
   return id && id.trim() ? id.trim() : null;
 }
 
+function readDesdeProveedorFromLocation(): string | null {
+  const params = new URLSearchParams(window.location.search);
+  const id = params.get('desdeProveedor');
+  return id && id.trim() ? id.trim() : null;
+}
+
 function writeUnidadToLocation(idUnidad: string | null, replace = false) {
   const url = new URL(window.location.href);
   url.searchParams.set('modulo', 'flota');
+  url.searchParams.delete('desdeProveedor');
   if (idUnidad) {
     url.searchParams.set('unidad', idUnidad);
   } else {
@@ -66,10 +73,12 @@ function writeUnidadToLocation(idUnidad: string | null, replace = false) {
 
 export function FlotaPage({ onOpenProveedor }: FlotaPageProps) {
   const initialUnidadId = useMemo(() => readUnidadFromLocation(), []);
+  const initialDesdeProveedorId = useMemo(() => readDesdeProveedorFromLocation(), []);
 
   const [unidades, setUnidades] = useState<UnidadDto[]>([]);
   const [proveedores, setProveedores] = useState<ProveedorDto[]>([]);
   const [activeUnidadId, setActiveUnidadId] = useState<string | null>(initialUnidadId);
+  const [desdeProveedorId, setDesdeProveedorId] = useState<string | null>(initialDesdeProveedorId);
   const [detalle, setDetalle] = useState<UnidadDetalleDto | null>(null);
   const [detailTab, setDetailTab] = useState<UnidadDetailTab>('documentos');
 
@@ -159,6 +168,7 @@ export function FlotaPage({ onOpenProveedor }: FlotaPageProps) {
     const onPopState = () => {
       const nextId = readUnidadFromLocation();
       setActiveUnidadId(nextId);
+      setDesdeProveedorId(readDesdeProveedorFromLocation());
       setPageError(null);
       if (!nextId && listDirtyRef.current) {
         void loadUnidades();
@@ -170,6 +180,7 @@ export function FlotaPage({ onOpenProveedor }: FlotaPageProps) {
 
   const openUnidadDetail = useCallback((idUnidad: string) => {
     setActiveUnidadId(idUnidad);
+    setDesdeProveedorId(null);
     setDetailTab('documentos');
     setPageError(null);
     writeUnidadToLocation(idUnidad, false);
@@ -179,6 +190,7 @@ export function FlotaPage({ onOpenProveedor }: FlotaPageProps) {
   const backToList = useCallback(
     (replace = false) => {
       setActiveUnidadId(null);
+      setDesdeProveedorId(null);
       setDetalle(null);
       setLightboxIndex(null);
       setPageError(null);
@@ -457,7 +469,14 @@ export function FlotaPage({ onOpenProveedor }: FlotaPageProps) {
           loading={loadingDetail}
           activeTab={detailTab}
           onTabChange={setDetailTab}
-          onBack={() => backToList(false)}
+          backLabel={desdeProveedorId ? 'Volver a proveedor' : 'Volver a flota'}
+          onBack={() => {
+            if (desdeProveedorId && onOpenProveedor) {
+              onOpenProveedor(desdeProveedorId, 'flota');
+            } else {
+              backToList(false);
+            }
+          }}
           onEditUnidad={(u) => {
             setEditingUnidad(u);
             setUnidadModalOpen(true);

@@ -4082,6 +4082,12 @@ button:focus-visible {
    REGISTRO FOTOGRÁFICO DE UNIDADES Y ADJUNTOS VEHICULARES
    ============================================================================ */
 
+.flota-thumb-cell {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.625rem;
+}
+
 .flota-thumb {
   width: 48px;
   height: 34px;

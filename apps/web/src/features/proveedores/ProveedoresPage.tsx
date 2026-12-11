@@ -26,7 +26,7 @@ type DeleteTarget =
   | { kind: 'tarifa'; item: TarifarioServicioDto };
 
 interface ProveedoresPageProps {
-  onOpenUnidad?: (idUnidad: string) => void;
+  onOpenUnidad?: (idUnidad: string, fromProveedorId?: string) => void;
 }
 
 function readLocationState(): { proveedorId: string | null; tab: ProveedorTab } {
@@ -447,7 +447,9 @@ export function ProveedoresPage({ onOpenUnidad }: ProveedoresPageProps) {
             setDeleteError(null);
             setDeleteTarget({ kind: 'tarifa', item: tar });
           }}
-          onOpenUnidad={onOpenUnidad}
+          onOpenUnidad={
+            onOpenUnidad ? (idUnidad) => onOpenUnidad(idUnidad, activeProveedorId) : undefined
+          }
         />
       ) : (
         <ProveedoresListView

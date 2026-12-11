@@ -77,11 +77,6 @@ export function ProveedorDetailView({
         </button>
         {detalle ? (
           <ol className="breadcrumb-list">
-            <li>
-              <button type="button" className="breadcrumb-link" onClick={onBack}>
-                Proveedores
-              </button>
-            </li>
             <li aria-current="page">
               <span className="breadcrumb-current">
                 {detalle.docProveedor} · {detalle.nomProveedor}
@@ -395,7 +390,20 @@ export function ProveedorDetailView({
                           detalle.unidades.map((u) => (
                             <tr key={u.idUnidad}>
                               <th scope="row">
-                                <span className="prefix-badge">{u.placa}</span>
+                                <div className="flota-thumb-cell">
+                                  {u.fotoPortadaUrl ? (
+                                    <img
+                                      src={u.fotoPortadaUrl}
+                                      alt={`Foto de ${u.placa}`}
+                                      className="flota-thumb"
+                                      width={48}
+                                      height={34}
+                                      loading="lazy"
+                                      decoding="async"
+                                    />
+                                  ) : null}
+                                  <span className="prefix-badge">{u.placa}</span>
+                                </div>
                               </th>
                               <td>
                                 <div className="contact-lines">
@@ -419,7 +427,7 @@ export function ProveedorDetailView({
                                     className="btn btn--secondary btn--xs"
                                     onClick={() => onOpenUnidad(u.idUnidad)}
                                   >
-                                    Ver en Flota →
+                                    Ver unidad →
                                   </button>
                                 ) : (
                                   <span className="text-muted">—</span>

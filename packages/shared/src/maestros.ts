@@ -472,6 +472,7 @@ export interface UnidadResumenDto {
   estado: EstadoUnidad;
   kilometraje: number;
   activo: boolean;
+  fotoPortadaUrl: string | null;
 }
 
 export interface CreateUnidadInput {
