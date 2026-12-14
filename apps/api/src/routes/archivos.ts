@@ -33,32 +33,37 @@ export async function archivosRoutes(
         });
       }
 
-      const isDownload = request.query?.download === '1' || request.query?.download === 'true';
-      const hasVersionQuery = Boolean(request.query?.v);
-      const isPdf = meta.mimeType === 'application/pdf';
+      try {
+        const isDownload = request.query?.download === '1' || request.query?.download === 'true';
+        const hasVersionQuery = Boolean(request.query?.v);
+        const isPdf = meta.mimeType === 'application/pdf';
 
-      const response = reply
-        .header('Content-Type', meta.mimeType)
-        .header('Content-Length', meta.tamanoBytes)
-        .header('ETag', meta.etag)
-        .header(
-          'Content-Disposition',
-          buildContentDisposition(isDownload ? 'attachment' : 'inline', meta.nombreOriginal),
-        )
-        .header('X-Content-Type-Options', 'nosniff')
-        .header('Cross-Origin-Resource-Policy', 'same-site')
-        .header(
-          'Cache-Control',
-          hasVersionQuery ? 'private, max-age=31536000, immutable' : 'no-cache',
-        )
-        .header(
-          'Content-Security-Policy',
-          isPdf && !isDownload
-            ? "default-src 'none'; frame-ancestors 'self'; object-src 'self'"
-            : "default-src 'none'; frame-ancestors 'self'; sandbox",
-        );
+        const response = reply
+          .header('Content-Type', meta.mimeType)
+          .header('Content-Length', meta.tamanoBytes)
+          .header('ETag', meta.etag)
+          .header(
+            'Content-Disposition',
+            buildContentDisposition(isDownload ? 'attachment' : 'inline', meta.nombreOriginal),
+          )
+          .header('X-Content-Type-Options', 'nosniff')
+          .header('Cross-Origin-Resource-Policy', 'same-site')
+          .header(
+            'Cache-Control',
+            hasVersionQuery ? 'private, max-age=31536000, immutable' : 'no-cache',
+          )
+          .header(
+            'Content-Security-Policy',
+            isPdf && !isDownload
+              ? "default-src 'none'; frame-ancestors 'self'; object-src 'self'"
+              : "default-src 'none'; frame-ancestors 'self'; sandbox",
+          );
 
-      return response.send(stream);
+        return response.send(stream);
+      } catch (error) {
+        stream.destroy();
+        throw error;
+      }
     },
   );
 }

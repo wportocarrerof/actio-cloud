@@ -8,19 +8,12 @@ import type {
 } from '@actio/shared';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { buildApp } from '../app.js';
-import type { Env } from '../config/env.js';
 import { AppError } from '../lib/errors.js';
 import * as prismaLib from '../lib/prisma.js';
 import { flotaService } from '../services/flota.service.js';
+import { buildTestEnv } from '../test/fixtures-env.js';
 
-const testEnv: Env = {
-  NODE_ENV: 'test',
-  HOST: '127.0.0.1',
-  PORT: 3001,
-  TRUST_PROXY: false,
-  CORS_ORIGIN: 'http://localhost:5173',
-  DATABASE_URL: 'postgresql://postgres:test@localhost:5432/actio_dev?schema=public',
-};
+const testEnv = buildTestEnv();
 
 const UNIDAD_ID = '66666666-6666-4666-8666-666666666666';
 const DOC_ID = '77777777-7777-4777-8777-777777777777';

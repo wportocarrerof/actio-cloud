@@ -1541,34 +1541,34 @@ export const valorizacionesService = {
         where: { idValorizacion, eliminadoEn: null },
         _max: { orden: true },
       });
-      let nextOrden = (maxOrderRow._max.orden ?? 0) + 1;
+      const startOrden = (maxOrderRow._max.orden ?? 0) + 1;
 
-      for (const item of preview.items) {
-        const obsParts: string[] = [];
-        if (item.placaNoEncontrada && item.placa) {
-          obsParts.push(`Placa ref.: ${item.placa}`);
-        }
-        if (item.observaciones) {
-          obsParts.push(item.observaciones);
-        }
-        const obsFinal = obsParts.length > 0 ? obsParts.join(' · ').slice(0, 500) : null;
+      const itemsToCreate: Prisma.ValorizacionItemCreateManyInput[] = preview.items.map(
+        (item, idx) => {
+          const obsParts: string[] = [];
+          if (item.placaNoEncontrada && item.placa) {
+            obsParts.push(`Placa ref.: ${item.placa}`);
+          }
+          if (item.observaciones) {
+            obsParts.push(item.observaciones);
+          }
+          const obsFinal = obsParts.length > 0 ? obsParts.join(' · ').slice(0, 500) : null;
 
-        const totalLinea = calcularTotalLineaValorizacion({
-          cantidad: item.cantidad,
-          precioUnit: item.precioUnit,
-          adicional: 0,
-          esCobrado: true,
-        });
+          const totalLinea = calcularTotalLineaValorizacion({
+            cantidad: item.cantidad,
+            precioUnit: item.precioUnit,
+            adicional: 0,
+            esCobrado: true,
+          });
 
-        await tx.valorizacionItem.create({
-          data: {
+          return {
             idValorizacion,
             idCotizacionItem: null,
             idUnidad: item.idUnidadResuelta,
             idTarifaServicio: null,
             idProveedor: null,
             idServicio: null,
-            orden: nextOrden,
+            orden: startOrden + idx,
             tipoConcepto: 'CORR',
             descripcion: item.descripcion,
             fechaInicio: val.periodoInicio,
@@ -1582,10 +1582,11 @@ export const valorizacionesService = {
             observaciones: obsFinal,
             idCreadoPor: actorId ?? null,
             idActualizadoPor: actorId ?? null,
-          },
-        });
-        nextOrden += 1;
-      }
+          };
+        },
+      );
+
+      await tx.valorizacionItem.createMany({ data: itemsToCreate });
 
       await recalculateHeaderTotalsTx(tx, idValorizacion, val.moneda as Moneda, actorId);
     });

@@ -18,6 +18,36 @@ const MIME_TO_EXTENSION: Record<SupportedBinaryMimeType, string> = {
 
 const ISO_DATE_REGEX = /^\d{4}-\d{2}-\d{2}$/;
 
+const FORBIDDEN_PDF_TOKENS = [
+  Buffer.from('/JavaScript', 'ascii'),
+  Buffer.from('/Launch', 'ascii'),
+  Buffer.from('/RichMedia', 'ascii'),
+  Buffer.from('/SubmitForm', 'ascii'),
+] as const;
+
+function isAsciiWordByte(byte: number): boolean {
+  return (
+    (byte >= 0x30 && byte <= 0x39) || // 0-9
+    (byte >= 0x41 && byte <= 0x5a) || // A-Z
+    (byte >= 0x61 && byte <= 0x7a) || // a-z
+    byte === 0x5f // _
+  );
+}
+
+function hasExecutablePdfAction(bytes: Buffer): boolean {
+  for (const token of FORBIDDEN_PDF_TOKENS) {
+    let idx = bytes.indexOf(token);
+    while (idx !== -1) {
+      const nextByte = bytes[idx + token.length];
+      if (nextByte === undefined || !isAsciiWordByte(nextByte)) {
+        return true;
+      }
+      idx = bytes.indexOf(token, idx + 1);
+    }
+  }
+  return false;
+}
+
 /**
  * Inspecciona los bytes iniciales (magic numbers) para determinar el tipo real del archivo.
  */
@@ -119,8 +149,7 @@ export function validateUploadedFile<T extends SupportedBinaryMimeType>(
       };
     }
 
-    const pdfLatin1 = bytes.toString('latin1');
-    if (/\/(?:JavaScript|Launch|RichMedia|SubmitForm)\b/.test(pdfLatin1)) {
+    if (hasExecutablePdfAction(bytes)) {
       return {
         ok: false,
         message: 'Por seguridad no se admiten archivos PDF con scripts o acciones ejecutables.',

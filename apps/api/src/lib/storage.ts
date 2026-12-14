@@ -83,7 +83,11 @@ export class LocalFilesystemStorageAdapter implements StorageAdapter {
     const fullPath = this.resolveSafePath(storageKey);
     try {
       const handle = await open(fullPath, 'r');
-      return handle.createReadStream();
+      const stream = handle.createReadStream({ autoClose: true });
+      stream.once('error', () => {
+        void handle.close().catch(() => undefined);
+      });
+      return stream;
     } catch (error) {
       if ((error as NodeJS.ErrnoException)?.code === 'ENOENT') {
         return null;
@@ -129,7 +133,17 @@ export class GcsStorageAdapter implements StorageAdapter {
       );
     }
     this.bucketName = trimmed;
-    this.client = client ?? new Storage();
+    this.client =
+      client ??
+      new Storage({
+        timeout: 15_000,
+        retryOptions: {
+          autoRetry: true,
+          maxRetries: 2,
+          totalTimeout: 20,
+          maxRetryDelay: 4,
+        },
+      });
   }
 
   private getFile(storageKey: string) {
@@ -157,11 +171,42 @@ export class GcsStorageAdapter implements StorageAdapter {
 
   async getObjectStream(storageKey: string): Promise<Readable | null> {
     const file = this.getFile(storageKey);
-    const [found] = await file.exists();
-    if (!found) {
-      return null;
-    }
-    return file.createReadStream();
+    const stream = file.createReadStream();
+
+    return new Promise<Readable | null>((resolve, reject) => {
+      let settled = false;
+
+      const cleanup = () => {
+        stream.off('response', onReady);
+        stream.off('readable', onReady);
+        stream.off('end', onReady);
+        stream.off('error', onError);
+      };
+
+      const onReady = () => {
+        if (settled) return;
+        settled = true;
+        cleanup();
+        resolve(stream);
+      };
+
+      const onError = (error: unknown) => {
+        if (settled) return;
+        settled = true;
+        cleanup();
+        stream.destroy();
+        if (isGcsNotFoundError(error)) {
+          resolve(null);
+          return;
+        }
+        reject(error);
+      };
+
+      stream.once('response', onReady);
+      stream.once('readable', onReady);
+      stream.once('end', onReady);
+      stream.once('error', onError);
+    });
   }
 
   async deleteObject(storageKey: string): Promise<void> {

@@ -1,5 +1,9 @@
 import type { Moneda, ValorizacionExcelRowIssueDto } from '@actio/shared';
+import { Prisma } from '@prisma/client';
 import ExcelJS from 'exceljs';
+import { roundMoney } from './finanzas.js';
+
+const Decimal = Prisma.Decimal;
 
 export interface ParsedValorizacionExcelRow {
   fila: number;
@@ -151,8 +155,9 @@ export function validateSafeXlsxBuffer(buffer: Buffer): ValidateSafeXlsxResult {
   return { ok: true };
 }
 
-function round2(n: number): number {
-  return Math.round((n + Number.EPSILON) * 100) / 100;
+function toMoneyDecimalNumber(value: Prisma.Decimal): number {
+  const rounded = value.toDecimalPlaces(2, Decimal.ROUND_HALF_UP).toNumber();
+  return Object.is(rounded, -0) ? 0 : rounded;
 }
 
 function normalizeHeader(value: string): string {
@@ -446,6 +451,8 @@ export async function parseValorizacionExcelBuffer(
   const { headerRowNumber, columns } = headerInfo;
   const { tipoCambio, markupFactor } = detectParameters(matchedSheet, headerRowNumber, columns);
   const effectiveMarkup = markupFactor ?? 1;
+  const effectiveMarkupDec = new Decimal(effectiveMarkup);
+  const tipoCambioDec = tipoCambio !== null && tipoCambio > 0 ? new Decimal(tipoCambio) : null;
 
   const items: ParsedValorizacionExcelRow[] = [];
   const errores: ValorizacionExcelRowIssueDto[] = [];
@@ -531,10 +538,10 @@ export async function parseValorizacionExcelBuffer(
       return;
     }
 
-    const costoPen = penParsed.value !== null && penParsed.value > 0 ? round2(penParsed.value) : null;
-    const costoUsd = usdParsed.value !== null && usdParsed.value > 0 ? round2(usdParsed.value) : null;
+    const costoPen = penParsed.value !== null && penParsed.value > 0 ? roundMoney(penParsed.value) : null;
+    const costoUsd = usdParsed.value !== null && usdParsed.value > 0 ? roundMoney(usdParsed.value) : null;
     const precioDirecto =
-      precioParsed.value !== null && precioParsed.value > 0 ? round2(precioParsed.value) : null;
+      precioParsed.value !== null && precioParsed.value > 0 ? roundMoney(precioParsed.value) : null;
 
     if (
       (penParsed.value !== null && penParsed.value < 0) ||
@@ -553,32 +560,34 @@ export async function parseValorizacionExcelBuffer(
       precioUnit = precioDirecto;
     } else if (moneda === 'USD') {
       if (costoUsd !== null) {
-        precioUnit = round2(costoUsd * effectiveMarkup);
+        precioUnit = toMoneyDecimalNumber(new Decimal(costoUsd).mul(effectiveMarkupDec));
       } else if (costoPen !== null) {
-        if (!tipoCambio || tipoCambio <= 0) {
+        if (!tipoCambioDec) {
           errores.push({
             fila: r,
             mensaje: `Se requiere Tipo de Cambio en la hoja para convertir COSTO PEN a USD en "${desc}".`,
           });
           return;
         }
-        resolvedCostoUsd = round2(costoPen / tipoCambio);
-        precioUnit = round2((costoPen / tipoCambio) * effectiveMarkup);
+        const costoUsdExact = new Decimal(costoPen).div(tipoCambioDec);
+        resolvedCostoUsd = toMoneyDecimalNumber(costoUsdExact);
+        precioUnit = toMoneyDecimalNumber(costoUsdExact.mul(effectiveMarkupDec));
       }
     } else {
       // moneda === 'PEN'
       if (costoPen !== null) {
-        precioUnit = round2(costoPen * effectiveMarkup);
+        precioUnit = toMoneyDecimalNumber(new Decimal(costoPen).mul(effectiveMarkupDec));
       } else if (costoUsd !== null) {
-        if (!tipoCambio || tipoCambio <= 0) {
+        if (!tipoCambioDec) {
           errores.push({
             fila: r,
             mensaje: `Se requiere Tipo de Cambio en la hoja para convertir COSTO USD a PEN en "${desc}".`,
           });
           return;
         }
-        resolvedCostoPen = round2(costoUsd * tipoCambio);
-        precioUnit = round2(costoUsd * tipoCambio * effectiveMarkup);
+        const costoPenExact = new Decimal(costoUsd).mul(tipoCambioDec);
+        resolvedCostoPen = toMoneyDecimalNumber(costoPenExact);
+        precioUnit = toMoneyDecimalNumber(costoPenExact.mul(effectiveMarkupDec));
       }
     }
 
@@ -603,15 +612,18 @@ export async function parseValorizacionExcelBuffer(
       ? placaRaw.toUpperCase().replace(/\s+/g, '')
       : null;
 
+    const cantidadRounded = roundMoney(cantidad);
+    const totalLinea = toMoneyDecimalNumber(new Decimal(cantidadRounded).mul(new Decimal(precioUnit)));
+
     items.push({
       fila: r,
       descripcion: desc.slice(0, 200),
       placa: placaNormalized,
-      cantidad: round2(cantidad),
+      cantidad: cantidadRounded,
       costoPen: resolvedCostoPen,
       costoUsd: resolvedCostoUsd,
       precioUnit,
-      totalLinea: round2(cantidad * precioUnit),
+      totalLinea,
       observaciones: obsRaw ? obsRaw.slice(0, 500) : null,
     });
   });
@@ -623,13 +635,16 @@ export async function parseValorizacionExcelBuffer(
     });
   }
 
-  const totalEstimadoSinIgv = round2(items.reduce((acc, item) => acc + item.totalLinea, 0));
+  const totalEstimadoSinIgv = toMoneyDecimalNumber(
+    items.reduce((acc, item) => acc.plus(new Decimal(item.totalLinea)), new Decimal(0)),
+  );
 
   return {
     hojaUsada: matchedSheet.name,
     moneda,
-    tipoCambio: tipoCambio !== null ? round2(tipoCambio) : null,
-    markupPorcentaje: markupFactor !== null ? round2(markupFactor * 100) : null,
+    tipoCambio: tipoCambio !== null ? roundMoney(tipoCambio) : null,
+    markupPorcentaje:
+      markupFactor !== null ? toMoneyDecimalNumber(new Decimal(markupFactor).mul(100)) : null,
     items,
     filasOmitidas,
     errores,
@@ -789,11 +804,14 @@ export async function buildValorizacionCorrectivosTemplate(moneda: Moneda): Prom
       row.getCell(8).value = ex.obs;
     }
 
-    const costoUsdUnrounded = ex ? ex.costoPen / DEFAULT_TIPO_CAMBIO : undefined;
-    const costoUsdResult = costoUsdUnrounded !== undefined ? round2(costoUsdUnrounded) : undefined;
-    const precioClienteResult = ex
-      ? round2(
-          (moneda === 'USD' ? (costoUsdUnrounded ?? 0) : ex.costoPen) * DEFAULT_MARKUP_FACTOR,
+    const costoPenDec = ex ? new Decimal(ex.costoPen) : undefined;
+    const costoUsdExact = costoPenDec ? costoPenDec.div(DEFAULT_TIPO_CAMBIO) : undefined;
+    const costoUsdResult = costoUsdExact ? toMoneyDecimalNumber(costoUsdExact) : undefined;
+    const precioClienteResult = costoPenDec
+      ? toMoneyDecimalNumber(
+          (moneda === 'USD' ? (costoUsdExact ?? new Decimal(0)) : costoPenDec).mul(
+            DEFAULT_MARKUP_FACTOR,
+          ),
         )
       : undefined;
 
@@ -839,11 +857,15 @@ export async function buildValorizacionCorrectivosTemplate(moneda: Moneda): Prom
   totalRow.getCell(6).font = { name: 'Calibri', size: 10, bold: true };
   totalRow.getCell(6).alignment = { horizontal: 'right', vertical: 'middle' };
 
-  const exampleTotal = round2(
+  const exampleTotal = toMoneyDecimalNumber(
     examples.reduce((acc, ex) => {
-      const base = moneda === 'USD' ? ex.costoPen / DEFAULT_TIPO_CAMBIO : ex.costoPen;
-      return acc + round2(base * DEFAULT_MARKUP_FACTOR);
-    }, 0),
+      const base =
+        moneda === 'USD'
+          ? new Decimal(ex.costoPen).div(DEFAULT_TIPO_CAMBIO)
+          : new Decimal(ex.costoPen);
+      const lineTotal = base.mul(DEFAULT_MARKUP_FACTOR).toDecimalPlaces(2, Decimal.ROUND_HALF_UP);
+      return acc.plus(lineTotal);
+    }, new Decimal(0)),
   );
   totalRow.getCell(7).value = {
     formula: `SUM(G4:G${totalRowNum - 1})`,

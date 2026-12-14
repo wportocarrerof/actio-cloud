@@ -7,18 +7,10 @@ import type {
 } from '@actio/shared';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { buildApp } from '../app.js';
-import type { Env } from '../config/env.js';
 import { prisma, rawPrisma } from '../lib/prisma.js';
+import { buildTestEnv } from '../test/fixtures-env.js';
 
-const testEnv: Env = {
-  NODE_ENV: 'test',
-  HOST: '127.0.0.1',
-  PORT: 3001,
-  TRUST_PROXY: false,
-  CORS_ORIGIN: 'http://localhost:5173',
-  DATABASE_URL:
-    process.env.DATABASE_URL ?? 'postgresql://postgres:test@localhost:5432/actio_dev?schema=public',
-};
+const testEnv = buildTestEnv();
 
 describe('Rutas Módulo 2 — Gestión de Cotizaciones (integración HTTP + PostgreSQL)', () => {
   const createdCotizacionIds: string[] = [];
