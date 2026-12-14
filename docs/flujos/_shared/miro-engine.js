@@ -289,6 +289,24 @@
       applyNodeHighlights();
     }
 
+    function escapeHtml(value) {
+      return String(value ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    function sanitizeRelativeOrHttpHref(rawHref) {
+      const href = String(rawHref ?? '').trim();
+      if (!href) return '#';
+      if (/^(https?:\/\/[^\s"'<>]+|[a-zA-Z0-9._/-]+(?:#[a-zA-Z0-9_-]+)?)$/.test(href)) {
+        return href;
+      }
+      return '#';
+    }
+
     function selectNode(key, updateHash = false) {
       const info = nodeInfo[key];
       if (!info || !inspector) return;
@@ -304,7 +322,7 @@
       if (rolesBox) {
         const roles = info.roles || [];
         rolesBox.innerHTML = roles
-          .map((r) => `<span class="role-chip" data-role="${r}">${r}</span>`)
+          .map((r) => `<span class="role-chip" data-role="${escapeHtml(r)}">${escapeHtml(r)}</span>`)
           .join('');
         rolesBox.classList.toggle('hidden', roles.length === 0);
       }
@@ -312,7 +330,7 @@
       const rulesBox = document.getElementById('inspRules');
       if (rulesBox) {
         const rules = info.rules || [];
-        rulesBox.innerHTML = rules.map((r) => `<div>• ${r}</div>`).join('');
+        rulesBox.innerHTML = rules.map((r) => `<div>• ${escapeHtml(r)}</div>`).join('');
         rulesBox.classList.toggle('hidden', rules.length === 0);
       }
 
@@ -320,7 +338,7 @@
       const drillLink = document.getElementById('inspDrillLink');
       if (drillLink) {
         if (info.href) {
-          drillLink.href = info.href;
+          drillLink.href = sanitizeRelativeOrHttpHref(info.href);
           drillLink.textContent = info.hrefLabel || 'Ver flujo detallado →';
           drillLink.classList.remove('hidden');
         } else {
@@ -365,8 +383,11 @@
         const key = node.dataset.node;
         const info = nodeInfo[key];
         if (info && info.href) {
-          e.stopPropagation();
-          window.location.href = info.href;
+          const safeHref = sanitizeRelativeOrHttpHref(info.href);
+          if (safeHref !== '#') {
+            e.stopPropagation();
+            window.location.href = safeHref;
+          }
         }
       });
     });
@@ -399,7 +420,7 @@
         navEl.innerHTML = modules
           .map(
             (m) =>
-              `<a class="module-link-chip ${m.id === pageId ? 'current' : ''}" href="${m.href}">${m.label}</a>`,
+              `<a class="module-link-chip ${m.id === pageId ? 'current' : ''}" href="${escapeHtml(sanitizeRelativeOrHttpHref(m.href))}">${escapeHtml(m.label)}</a>`,
           )
           .join('');
         navEl.dataset.ready = '1';
@@ -434,19 +455,20 @@
             (pageId === 'm2' && item.page === '02-cotizaciones.html');
 
           const chips = item.areas
-            .map((a) => `<span class="role-chip" data-role="${a}">${a}</span>`)
+            .map((a) => `<span class="role-chip" data-role="${escapeHtml(a)}">${escapeHtml(a)}</span>`)
             .join('');
 
+          const safeJumpTarget = sanitizeRelativeOrHttpHref(`${item.page}#${item.nodeId}`);
           const jumpHtml = isSamePage
-            ? `<button type="button" class="glossary-jump" data-jump-node="${item.nodeId}">Ver aquí →</button>`
-            : `<a class="glossary-jump" href="${item.page}#${item.nodeId}">Ir a ${item.pageLabel} →</a>`;
+            ? `<button type="button" class="glossary-jump" data-jump-node="${escapeHtml(item.nodeId)}">Ver aquí →</button>`
+            : `<a class="glossary-jump" href="${escapeHtml(safeJumpTarget)}">Ir a ${escapeHtml(item.pageLabel)} →</a>`;
 
           return `
             <article class="glossary-item">
               <div class="glossary-item-top">
-                <div class="glossary-term">${item.term}</div>
+                <div class="glossary-term">${escapeHtml(item.term)}</div>
               </div>
-              <p class="glossary-summary">${item.summary}</p>
+              <p class="glossary-summary">${escapeHtml(item.summary)}</p>
               <div class="glossary-footer">
                 <div style="display:flex;gap:4px;flex-wrap:wrap;">${chips}</div>
                 ${jumpHtml}

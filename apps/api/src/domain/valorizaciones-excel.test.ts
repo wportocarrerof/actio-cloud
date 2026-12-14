@@ -126,4 +126,29 @@ describe('valorizaciones-excel', () => {
     expect(parsed.totalEstimadoSinIgv).toBe(600);
     expect(elapsedMs).toBeLessThan(2000);
   });
+
+  it('usa aritmética decimal exacta (ROUND_HALF_UP) sin deriva IEEE-754 en conversiones y totales', async () => {
+    const wb = new ExcelJS.Workbook();
+    const ws = wb.addWorksheet('Decimales');
+    ws.getCell('A1').value = 'TIPO DE CAMBIO';
+    ws.getCell('B1').value = 3.785;
+    ws.getCell('C1').value = 'MARKUP';
+    ws.getCell('D1').value = 125;
+    ws.getRow(2).values = ['DESCRIPCIÓN', 'CANTIDAD', 'COSTO PEN'];
+    ws.getRow(3).values = ['REPUESTO A', 3, 100.1];
+    ws.getRow(4).values = ['REPUESTO B', 1, 1.005];
+
+    const buf = Buffer.from(await wb.xlsx.writeBuffer());
+    const parsed = await parseValorizacionExcelBuffer(buf, 'USD');
+
+    expect(parsed.errores).toEqual([]);
+    expect(parsed.items).toHaveLength(2);
+    // 100.10 / 3.785 * 1.25 = 33.05812417... -> 33.06; 3 * 33.06 = 99.18
+    expect(parsed.items[0]?.precioUnit).toBe(33.06);
+    expect(parsed.items[0]?.totalLinea).toBe(99.18);
+    // 1.005 -> roundMoney(1.005) = 1.01; 1.01 / 3.785 * 1.25 = 0.3335535... -> 0.33
+    expect(parsed.items[1]?.costoPen).toBe(1.01);
+    expect(parsed.items[1]?.precioUnit).toBe(0.33);
+    expect(parsed.totalEstimadoSinIgv).toBe(99.51);
+  });
 });

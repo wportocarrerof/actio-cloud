@@ -30,22 +30,25 @@ const MAX_JSON_BODY_BYTES = 64 * 1024; // 64 KiB suficiente para DTOs de maestro
 const MAX_MULTIPART_FILE_BYTES = DOCUMENTO_ADJUNTO_MAX_BYTES + 1024 * 1024; // 11 MiB (permite que dominio responda 400 claro si excede 8/10 MB)
 
 const DEV_LOCALHOST_ORIGIN_REGEX = /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/;
-const DEV_LAN_ORIGIN_REGEX =
-  /^http:\/\/(192\.168\.\d{1,3}\.\d{1,3}|10\.\d{1,3}\.\d{1,3}\.\d{1,3}|172\.(1[6-9]|2\d|3[0-1])\.\d{1,3}\.\d{1,3})(:\d+)?$/;
+const IPV4_OCTET = '(?:25[0-5]|2[0-4]\\d|1\\d\\d|[1-9]?\\d)';
+const DEV_LAN_ORIGIN_REGEX = new RegExp(
+  `^http://(?:192\\.168\\.${IPV4_OCTET}\\.${IPV4_OCTET}|10\\.${IPV4_OCTET}\\.${IPV4_OCTET}\\.${IPV4_OCTET}|172\\.(?:1[6-9]|2\\d|3[01])\\.${IPV4_OCTET}\\.${IPV4_OCTET})(?::\\d+)?$`,
+);
 
 function buildCorsOrigin(env: Env) {
-  const allowed = env.CORS_ORIGIN.split(',')
+  const allowedList = env.CORS_ORIGIN.split(',')
     .map((v) => v.trim().replace(/\/+$/, ''))
     .filter(Boolean);
+  const allowedSet = new Set(allowedList);
 
   if (env.NODE_ENV !== 'development') {
-    return allowed.length === 1 ? allowed[0] : allowed;
+    return allowedList.length === 1 ? allowedList[0] : allowedList;
   }
 
   return (origin: string | undefined, callback: (err: Error | null, allow: boolean) => void) => {
     if (
       !origin ||
-      allowed.includes(origin) ||
+      allowedSet.has(origin) ||
       DEV_LOCALHOST_ORIGIN_REGEX.test(origin) ||
       (env.ALLOW_DEV_LAN_CORS === true && DEV_LAN_ORIGIN_REGEX.test(origin))
     ) {

@@ -5,6 +5,7 @@ import { Readable } from 'node:stream';
 import type { Storage } from '@google-cloud/storage';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { loadEnv } from '../config/env.js';
+import { MOCK_DATABASE_URL } from '../test/fixtures-env.js';
 import {
   createStorageAdapter,
   GcsStorageAdapter,
@@ -13,6 +14,7 @@ import {
 
 function createFakeGcsClient() {
   const objects = new Map<string, Buffer>();
+  const existsSpy = vi.fn(async (fullKey: string) => [objects.has(fullKey)] as [boolean]);
 
   const client = {
     bucket: vi.fn((bucketName: string) => ({
@@ -33,14 +35,28 @@ function createFakeGcsClient() {
           delete: vi.fn(async () => {
             objects.delete(fullKey);
           }),
-          exists: vi.fn(async () => [objects.has(fullKey)] as [boolean]),
-          createReadStream: vi.fn(() => Readable.from(objects.get(fullKey) ?? Buffer.alloc(0))),
+          exists: vi.fn(() => existsSpy(fullKey)),
+          createReadStream: vi.fn(() => {
+            const found = objects.get(fullKey);
+            if (!found) {
+              const stream = new Readable({
+                read() {
+                  const err = Object.assign(new Error('No such object'), { code: 404 });
+                  this.destroy(err);
+                },
+              });
+              return stream;
+            }
+            const stream = Readable.from([found]);
+            queueMicrotask(() => stream.emit('response', { statusCode: 200 }));
+            return stream;
+          }),
         };
       }),
     })),
   };
 
-  return { client: client as unknown as Storage, objects };
+  return { client: client as unknown as Storage, objects, existsSpy };
 }
 
 describe('storage adapters', () => {
@@ -69,7 +85,7 @@ describe('storage adapters', () => {
   });
 
   it('persiste, lee, verifica y elimina objetos en GcsStorageAdapter', async () => {
-    const { client } = createFakeGcsClient();
+    const { client, existsSpy } = createFakeGcsClient();
     const adapter = new GcsStorageAdapter('actio-test-bucket', client);
 
     const payload = Buffer.from('imagen-gcs-binaria');
@@ -79,7 +95,9 @@ describe('storage adapters', () => {
     expect(await adapter.exists('unidades/abc/foto-1.webp')).toBe(true);
     expect(await adapter.getObject('unidades/abc/foto-1.webp')).toEqual(payload);
 
+    existsSpy.mockClear();
     const stream = await adapter.getObjectStream('unidades/abc/foto-1.webp');
+    expect(existsSpy).not.toHaveBeenCalled();
     expect(stream).not.toBeNull();
     const chunks: Buffer[] = [];
     for await (const chunk of stream!) {
@@ -90,7 +108,9 @@ describe('storage adapters', () => {
     await adapter.deleteObject('unidades/abc/foto-1.webp');
     expect(await adapter.exists('unidades/abc/foto-1.webp')).toBe(false);
     expect(await adapter.getObject('unidades/abc/foto-1.webp')).toBeNull();
+    existsSpy.mockClear();
     expect(await adapter.getObjectStream('unidades/abc/foto-1.webp')).toBeNull();
+    expect(existsSpy).not.toHaveBeenCalled();
   });
 
   it('rechaza storageKeys inseguros en GcsStorageAdapter', async () => {
@@ -122,7 +142,7 @@ describe('storage adapters', () => {
     expect(() =>
       loadEnv({
         NODE_ENV: 'development',
-        DATABASE_URL: 'postgresql://user:pass@localhost:5432/actio_dev',
+        DATABASE_URL: MOCK_DATABASE_URL,
         STORAGE_DRIVER: 'GCS',
       }),
     ).toThrow('GCS_BUCKET_NAME');
@@ -133,7 +153,7 @@ describe('storage adapters', () => {
       PORT: '8080',
       TRUST_PROXY: 'true',
       CORS_ORIGIN: 'https://actio-cloud-demo.web.app,https://actio-cloud-demo.firebaseapp.com',
-      DATABASE_URL: 'postgresql://user:pass@ep-demo.neon.tech/neondb?sslmode=require',
+      DATABASE_URL: 'postgresql://test_runner@ep-demo.neon.tech/neondb?sslmode=require',
       STORAGE_DRIVER: 'GCS',
       GCS_BUCKET_NAME: 'actio-cloud-demo-uploads',
     });

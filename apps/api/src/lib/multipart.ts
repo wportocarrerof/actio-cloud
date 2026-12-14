@@ -31,8 +31,8 @@ export async function readSingleMultipartUpload(
   for await (const part of request.parts()) {
     if (part.type === 'file') {
       if (fileData) {
-        // Drenar cualquier archivo adicional para liberar el stream antes de rechazar
-        await part.toBuffer();
+        // Drenar cualquier archivo adicional sin acumularlo en RAM antes de rechazar
+        part.file.resume();
         throw new AppError(400, 'TOO_MANY_FILES', 'Solo se permite subir un archivo por solicitud.');
       }
       const buffer = await part.toBuffer();

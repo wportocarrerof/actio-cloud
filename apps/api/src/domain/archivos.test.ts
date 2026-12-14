@@ -83,6 +83,31 @@ describe('dominio archivos — detección magic bytes y validaciones', () => {
       label: 'documento vehicular',
     });
     expect(jsRes.ok).toBe(false);
+
+    const launchPdf = Buffer.from(
+      '%PDF-1.7\n1 0 obj\n<< /S /Launch /F (calc.exe) >>\nendobj\n%%EOF\n',
+      'utf8',
+    );
+    expect(
+      validateUploadedFile(launchPdf, {
+        allowedMimeTypes: DOCUMENTO_ADJUNTO_MIME_TYPES,
+        maxBytes: DOCUMENTO_ADJUNTO_MAX_BYTES,
+        label: 'documento vehicular',
+      }).ok,
+    ).toBe(false);
+
+    // Token similar pero con sufijo alfanumérico (no es acción /JavaScript)
+    const benignPdf = Buffer.from(
+      '%PDF-1.7\n1 0 obj\n<< /JavaScriptInfo (metadata) >>\nendobj\n%%EOF\n',
+      'utf8',
+    );
+    expect(
+      validateUploadedFile(benignPdf, {
+        allowedMimeTypes: DOCUMENTO_ADJUNTO_MIME_TYPES,
+        maxBytes: DOCUMENTO_ADJUNTO_MAX_BYTES,
+        label: 'documento vehicular',
+      }).ok,
+    ).toBe(true);
   });
 
   it('rechaza archivos vacíos o que exceden el límite configurado', () => {

@@ -1,4 +1,6 @@
 # Entornos y secretos locales
+.env
+.env.*
 **/.env
 **/.env.*
 !.env.example
@@ -14,8 +16,6 @@ coverage
 
 # Documentación y archivos locales pesados
 artefactos/
-apps/api/storage/
-backups/
 docs/
 img/
 .git

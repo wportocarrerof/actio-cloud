@@ -11,19 +11,12 @@ import type {
 } from '@actio/shared';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { buildApp } from '../app.js';
-import type { Env } from '../config/env.js';
 import { AppError } from '../lib/errors.js';
 import * as prismaLib from '../lib/prisma.js';
 import { clientesService } from '../services/clientes.service.js';
+import { buildTestEnv } from '../test/fixtures-env.js';
 
-const testEnv: Env = {
-  NODE_ENV: 'test',
-  HOST: '127.0.0.1',
-  PORT: 3001,
-  TRUST_PROXY: false,
-  CORS_ORIGIN: 'http://localhost:5173',
-  DATABASE_URL: 'postgresql://postgres:test@localhost:5432/actio_dev?schema=public',
-};
+const testEnv = buildTestEnv();
 
 const CLIENTE_ID = '11111111-1111-4111-8111-111111111111';
 const OPERACION_ID = '22222222-2222-4222-8222-222222222222';
