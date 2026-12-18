@@ -344,6 +344,14 @@ export function ClienteFormDialog({
           </div>
         </div>
 
+        {cliente &&
+        codigoPrefijo.trim().toUpperCase() !== cliente.codigoPrefijo.toUpperCase() ? (
+          <div className="alert alert--warning" role="status">
+            Cambiar el código prefijo solo aplicará a las nuevas cotizaciones y valorizaciones. Los
+            documentos ya emitidos conservarán su código anterior.
+          </div>
+        ) : null}
+
         <div className="field">
           <label htmlFor={`${idPrefix}-razon`}>Razón social / Nombre completo *</label>
           <span id={`${idPrefix}-razon-hint`} className="field-hint">
