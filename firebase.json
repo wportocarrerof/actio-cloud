@@ -6,6 +6,23 @@
       "**/.*",
       "**/node_modules/**"
     ],
+    "redirects": [
+      {
+        "regex": "^/flujos$",
+        "destination": "/flujos/",
+        "type": 301
+      },
+      {
+        "regex": "^/flujos/index$",
+        "destination": "/flujos/",
+        "type": 301
+      },
+      {
+        "regex": "^/flujos/index\\.html$",
+        "destination": "/flujos/",
+        "type": 301
+      }
+    ],
     "rewrites": [
       {
         "source": "/api/**",
@@ -85,7 +102,6 @@
         ]
       }
     ],
-    "cleanUrls": true,
-    "trailingSlash": false
+    "cleanUrls": true
   }
 }

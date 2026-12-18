@@ -5146,10 +5146,30 @@ button:focus-visible {
 
 .manual-flujo-ext-link {
   text-decoration: none;
-  display: inline-flex;
-  align-items: center;
-  gap: 0.35rem;
-  white-space: nowrap;
+  gap: 0.45rem;
+  box-shadow: 0 1px 2px rgb(37 99 235 / 0.08);
+  transition:
+    background-color 140ms ease,
+    border-color 140ms ease,
+    color 140ms ease,
+    box-shadow 140ms ease,
+    transform 140ms ease;
+}
+
+.manual-flujo-ext-link:hover {
+  box-shadow: 0 2px 6px rgb(37 99 235 / 0.14);
+  transform: translateY(-1px);
+}
+
+.manual-flujo-ext-link svg {
+  flex-shrink: 0;
+}
+
+@media (pointer: coarse) {
+  .manual-flujo-ext-link {
+    min-height: 44px;
+    padding-inline: 0.9rem;
+  }
 }
 
 .manual-flujo-frame-wrap {

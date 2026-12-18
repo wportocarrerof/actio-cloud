@@ -327,13 +327,28 @@
         .replace(/'/g, '&#39;');
     }
 
+    const isHttpProtocol =
+      window.location.protocol === 'http:' || window.location.protocol === 'https:';
+
+    function normalizeBoardHref(href) {
+      if (!isHttpProtocol) return href;
+      return href.replace(/^index\.html(?=#|$)/, './');
+    }
+
     function sanitizeRelativeOrHttpHref(rawHref) {
       const href = String(rawHref ?? '').trim();
       if (!href) return '#';
       if (/^(https?:\/\/[^\s"'<>]+|[a-zA-Z0-9._/-]+(?:#[a-zA-Z0-9_-]+)?)$/.test(href)) {
-        return href;
+        return normalizeBoardHref(href);
       }
       return '#';
+    }
+
+    if (isHttpProtocol) {
+      document.querySelectorAll('a[href="index.html"], a[href^="index.html#"]').forEach((link) => {
+        const currentHref = link.getAttribute('href') || '';
+        link.setAttribute('href', normalizeBoardHref(currentHref));
+      });
     }
 
     function selectNode(key, updateHash = false) {
