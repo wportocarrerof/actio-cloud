@@ -8,7 +8,8 @@
 window.ACTIO_MODULES = [
   { id: 'index', label: 'Mapa General', href: 'index.html', status: 'activo' },
   { id: 'm1', label: '1. Maestros', href: '01-maestros.html', status: 'listo' },
-  { id: 'm2', label: '2. Cotizaciones', href: '02-cotizaciones.html', status: 'validacion' },
+  { id: 'm2', label: '2. Cotizaciones', href: '02-cotizaciones.html', status: 'listo' },
+  { id: 'm4', label: '4.1 Valorizaciones', href: '04-valorizaciones.html', status: 'validacion' },
 ];
 
 window.ACTIO_GLOSSARY = [
@@ -27,7 +28,7 @@ window.ACTIO_GLOSSARY = [
     term: 'Proveedores y Cuentas Bancarias',
     areas: ['Operaciones', 'Administración'],
     summary:
-      'Empresas o personas que subarriendan vehículos, brindan servicios o operan talleres. Se guardan sus datos de contacto, servicios que ofrecen y cuentas bancarias (incluyendo cuenta de detracción).',
+      'Empresas o personas que subarriendan vehículos, brindan servicios o operan talleres. Se guardan sus datos de contacto, cuentas bancarias (incluyendo detracción), tarifas vinculadas y unidades con vista previa fotográfica.',
     page: '01-maestros.html',
     nodeId: 'm1-proveedores',
     pageLabel: 'M1 · Maestros',
@@ -37,7 +38,7 @@ window.ACTIO_GLOSSARY = [
     term: 'Flota Propia vs. Flota de Terceros',
     areas: ['Operaciones'],
     summary:
-      'En el sistema conviven las unidades propias de ACTIO Perú y las unidades subarrendadas a proveedores. Cada placa tiene su historial de kilometraje, mantenimiento y documentos al día.',
+      'En el sistema conviven las unidades propias de ACTIO Perú y las unidades subarrendadas a proveedores. Cada placa tiene su registro fotográfico, historial de kilometraje, mantenimiento y documentos al día.',
     page: '01-maestros.html',
     nodeId: 'm1-flota',
     pageLabel: 'M1 · Maestros',
@@ -165,12 +166,22 @@ window.ACTIO_GLOSSARY = [
   {
     id: 'valorizacion-cliente',
     term: 'Valorización a Clientes',
-    areas: ['Administración'],
+    areas: ['Administración', 'Comercial'],
     summary:
-      'Resumen económico periódico (días de alquiler, exceso de KM, adicionales y reparaciones + IGV 18%) que se envía al cliente para su conformidad antes de emitir la factura.',
-    page: 'index.html',
-    nodeId: 'm4-clientes',
-    pageLabel: 'Mapa General',
+      'Resumen económico periódico (Alquiler Regular, Spot, Exceso de KM, Retén y Correctivos/Adicionales + IGV 18%) que se genera manualmente o desde una cotización aprobada y se envía al cliente para su conformidad.',
+    page: '04-valorizaciones.html',
+    nodeId: 'v-cabecera',
+    pageLabel: 'M4.1 · Valorizaciones',
+  },
+  {
+    id: 'importacion-excel-correctivos',
+    term: 'Importación Excel de Correctivos',
+    areas: ['Administración', 'Operaciones'],
+    summary:
+      'Permite cargar en lote desde una hoja de Excel los ítems de mantenimientos correctivos o adicionales dentro de una valorización, evitando digitación manual línea por línea.',
+    page: '04-valorizaciones.html',
+    nodeId: 'v-items',
+    pageLabel: 'M4.1 · Valorizaciones',
   },
   {
     id: 'valorizacion-proveedor-48h',

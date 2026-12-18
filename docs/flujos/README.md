@@ -7,8 +7,9 @@ No requiere servidor ni conexión a internet para abrirse: funciona haciendo dob
 ## Contenido actual
 
 - `index.html` — **Mapa General del Sistema** (estado actual vs. pendiente, con acceso directo a cada módulo).
-- `01-maestros.html` — **Módulo 1: Maestros de Negocio y Tarifarios** (Datos de ACTIO Perú, Clientes y Sedes, Proveedores, Flota y Tarifarios).
-- `02-cotizaciones.html` — **Módulo 2: Gestión de Cotizaciones** (Planes Regulares y Spot, PDF formal, vigencia, aprobación y duplicación).
+- `01-maestros.html` — **Módulo 1: Maestros de Negocio y Tarifarios** (Datos de ACTIO Perú, Clientes y Sedes, Proveedores con tarifas y flota, Flota con registro fotográfico y Servicios/Tarifarios).
+- `02-cotizaciones.html` — **Módulo 2: Gestión de Cotizaciones** (Planes Regulares y Spot, condiciones generales editables, PDF formal, vigencia, aprobación, duplicación y pase directo a valorización).
+- `04-valorizaciones.html` — **Módulo 4.1: Valorizaciones a Clientes** (Alquiler Regular, Spot, Exceso de KM, Retén, Correctivos con importación Excel, cálculo exacto + IGV 18% y ciclo de estados).
 - `_shared/` — Estilos Miro, motor interactivo compartido (zoom, arrastre, filtro por área, buscador y descarga PNG) y diccionario central (`glosario.js`).
 
 ## Cómo actualizar cuando cambien los requerimientos del cliente

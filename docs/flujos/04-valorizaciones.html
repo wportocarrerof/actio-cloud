@@ -1,0 +1,524 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Actio Cloud — Flujograma Módulo 4.1: Valorizaciones a Clientes</title>
+  <link rel="stylesheet" href="_shared/miro-theme.css" />
+</head>
+<body>
+
+  <!-- BARRA SUPERIOR MIRO -->
+  <header class="miro-header">
+    <div class="miro-header-left">
+      <a href="index.html" class="brand-link" title="Volver al Mapa General">
+        <span class="brand-mark">
+          <svg width="13" height="13" viewBox="0 0 14 14" fill="none" aria-hidden="true">
+            <rect x="2" y="2" width="4" height="4" rx="1" fill="#60A5FA"/>
+            <rect x="8" y="2" width="4" height="4" rx="1" fill="#FFFFFF"/>
+            <rect x="2" y="8" width="4" height="4" rx="1" fill="#FFFFFF"/>
+            <rect x="8" y="8" width="4" height="4" rx="1" fill="#34D399"/>
+          </svg>
+        </span>
+        <span class="brand-name">Actio Cloud</span>
+      </a>
+      <span class="header-sep"></span>
+      <a href="index.html" class="back-pill">← Mapa General</a>
+      <h1 class="page-title">Módulo 4.1 — Valorizaciones a Clientes</h1>
+      <span class="header-sep header-sep--sub"></span>
+      <span class="page-subtitle">Alquiler, KM, Retén y Correctivos (PEN / USD)</span>
+    </div>
+
+    <div class="miro-header-right">
+      <select id="roleFilter" class="role-select" aria-label="Filtrar pasos por área">
+        <option value="ALL">Todas las áreas</option>
+        <option value="Administración">Área: Administración</option>
+        <option value="Comercial">Área: Comercial</option>
+        <option value="Operaciones">Área: Operaciones</option>
+        <option value="Cliente">Participa: Cliente</option>
+        <option value="Gerencia">Área: Gerencia</option>
+      </select>
+      <button id="openDictionary" type="button" class="header-btn" title="Abrir diccionario de términos y procesos">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 1 0-5H20"/></svg>
+        <span>Diccionario</span>
+      </button>
+      <span class="pill-soft">Estado: ● En validación</span>
+      <span class="pill-primary">Fase 1 · ACTIO Perú</span>
+    </div>
+  </header>
+
+  <!-- PIZARRA PRINCIPAL -->
+  <div id="boardWrap" class="miro-workspace">
+
+    <div class="living-doc-badge" title="Estos flujos pueden ajustarse según los requerimientos del cliente">
+      <span class="living-doc-dot"></span>
+      <span>Flujo vivo · Ajustable con el cliente</span>
+    </div>
+
+    <!-- BARRA FLOTANTE IZQUIERDA -->
+    <aside class="miro-toolbar" aria-label="Herramientas de pizarra">
+      <button type="button" class="miro-tool-btn active" title="Arrastra para moverte · Clic para inspeccionar">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M5 3l14 9-6.2 1.8L10 20 5 3z"/></svg>
+      </button>
+      <button id="toolDict" type="button" class="miro-tool-btn" title="Abrir diccionario">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 1 0-5H20"/></svg>
+      </button>
+      <button id="toolNotes" type="button" class="miro-tool-btn" title="Ver resumen de estados">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V8Z"/><path d="M15 3v4a2 2 0 0 0 2 2h4"/></svg>
+      </button>
+      <button id="toolFit" type="button" class="miro-tool-btn" title="Centrar diagrama al 100%">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 17L17 7M7 7h10v10"/></svg>
+      </button>
+      <button id="toolGrid" type="button" class="miro-tool-btn" title="Mostrar / ocultar cuadrícula">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg>
+      </button>
+      <div class="miro-tool-divider"></div>
+      <button id="toolExport" type="button" class="miro-tool-btn" title="Descargar imagen PNG">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+      </button>
+    </aside>
+
+    <!-- ÁREA INTERACTIVA DE ZOOM Y PANEO -->
+    <main id="canvasScroll" class="canvas-viewport">
+      <div id="zoomStage" class="zoom-stage">
+        <svg id="flowchartSvg" viewBox="0 0 1400 720" width="100%" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Flujograma de Valorizaciones a Clientes en Actio Cloud">
+          <defs>
+            <filter id="cardShadow" x="-8%" y="-8%" width="116%" height="124%">
+              <feDropShadow dx="0" dy="4" stdDeviation="5" flood-color="#0F172A" flood-opacity="0.08"/>
+            </filter>
+            <filter id="pillShadow" x="-15%" y="-15%" width="130%" height="145%">
+              <feDropShadow dx="0" dy="2" stdDeviation="3" flood-color="#0F172A" flood-opacity="0.12"/>
+            </filter>
+            <marker id="arrowDark" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+              <path d="M 1 1.5 L 9 5 L 1 8.5 z" fill="#334155"/>
+            </marker>
+            <marker id="arrowRose" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+              <path d="M 1 1.5 L 9 5 L 1 8.5 z" fill="#E11D48"/>
+            </marker>
+            <marker id="arrowTeal" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+              <path d="M 1 1.5 L 9 5 L 1 8.5 z" fill="#0F766E"/>
+            </marker>
+          </defs>
+
+          <!-- ============================================================= -->
+          <!-- ZONA 1: CREACIÓN Y CARGA DE CONCEPTOS                         -->
+          <!-- ============================================================= -->
+          <g id="zone-creacion">
+            <rect x="20" y="16" width="420" height="688" rx="16" fill="#EFFBF5" stroke="#6EE7B7" stroke-width="1.6"/>
+            <rect x="38" y="30" width="230" height="24" rx="12" fill="#D1FAE5"/>
+            <text x="50" y="46" font-size="10.5" font-weight="800" fill="#065F46" letter-spacing="0.4">1. CREACIÓN Y CARGA DE CONCEPTOS</text>
+
+            <g transform="translate(310, 26)" filter="url(#pillShadow)">
+              <path d="M0,0 L4,14 L7.5,9.5 L13,9 Z" fill="#1E2448"/>
+              <rect x="11" y="8" width="104" height="22" rx="11" fill="#1E2448"/>
+              <text x="63" y="22.5" text-anchor="middle" font-size="10.5" font-weight="700" fill="#FFFFFF">Administración</text>
+            </g>
+
+            <g class="node-group" data-node="v-origen">
+              <rect x="44" y="84" width="372" height="100" rx="12" fill="#1E2448" filter="url(#cardShadow)"/>
+              <rect x="310" y="94" width="92" height="18" rx="9" fill="#10B981"/>
+              <text x="356" y="106.5" text-anchor="middle" font-size="8.5" font-weight="800" fill="#FFFFFF">✓ 2 FORMAS</text>
+              <text x="60" y="114" font-size="13" font-weight="700" fill="#FFFFFF">Origen de la Valorización</text>
+              <text x="60" y="136" font-size="10.5" fill="#CBD5E1">• Directo desde Cotización Aprobada (hereda datos)</text>
+              <text x="60" y="155" font-size="10.5" fill="#94A3B8">• Creación manual para período, KM o correctivos</text>
+            </g>
+
+            <g class="node-group" data-node="v-cabecera">
+              <rect x="44" y="220" width="372" height="122" rx="12" fill="#FFFFFF" stroke="#10B981" stroke-width="1.6" filter="url(#cardShadow)"/>
+              <text x="60" y="248" font-size="13" font-weight="800" fill="#1E2448">Datos de Cabecera y Período</text>
+              <text x="60" y="270" font-size="10.5" fill="#475569">• Cliente, Operación/Sede y Código correlativo automático</text>
+              <text x="60" y="289" font-size="10.5" fill="#475569">• Tipo: Alquiler Regular, Spot, Exceso KM o Correctivo</text>
+              <text x="60" y="308" font-size="10.5" fill="#475569">• Período (fecha inicio / fin) y Moneda única (PEN o USD)</text>
+              <text x="60" y="327" font-size="10" fill="#047857" font-weight="700">Respeta prefijo de cliente y requisitos OC/HES de la sede</text>
+            </g>
+
+            <g class="node-group" data-node="v-items">
+              <rect x="44" y="378" width="372" height="130" rx="12" fill="#154354" stroke="#2DD4BF" stroke-width="1.6" filter="url(#cardShadow)"/>
+              <text x="60" y="406" font-size="13" font-weight="700" fill="#FFFFFF">Registro de Ítems / Conceptos</text>
+              <text x="60" y="428" font-size="10.5" fill="#CCFBF1">• Alquiler Regular y Servicio Spot (días / unidades)</text>
+              <text x="60" y="447" font-size="10.5" fill="#CCFBF1">• Exceso de Kilometraje y Unidad Retén</text>
+              <text x="60" y="466" font-size="10.5" fill="#CCFBF1">• Mantenimientos Correctivos y Adicionales</text>
+              <text x="60" y="488" font-size="10" fill="#FDE68A" font-weight="700">Vincula placa/unidad, fechas y precio unitario</text>
+            </g>
+
+            <g class="node-group" data-node="v-excel">
+              <rect x="44" y="544" width="372" height="126" rx="12" fill="#FFFFFF" stroke="#0EA5E9" stroke-width="1.6" filter="url(#cardShadow)"/>
+              <rect x="292" y="554" width="110" height="18" rx="9" fill="#E0F2FE"/>
+              <text x="347" y="566.5" text-anchor="middle" font-size="8.5" font-weight="800" fill="#0369A1">CARGA MASIVA</text>
+              <text x="60" y="576" font-size="13" font-weight="800" fill="#1E2448">Importación desde Excel (Correctivos)</text>
+              <text x="60" y="598" font-size="10.5" fill="#475569">• Sube archivo Excel (.xlsx) con detalle de reparaciones</text>
+              <text x="60" y="617" font-size="10.5" fill="#475569">• Valida columnas, cantidades y montos antes de guardar</text>
+              <text x="60" y="636" font-size="10.5" fill="#475569">• Agrega los ítems en lote sin digitación manual</text>
+            </g>
+          </g>
+
+          <!-- ============================================================= -->
+          <!-- ZONA 2: CÁLCULO, BORRADOR Y ENVÍO AL CLIENTE                  -->
+          <!-- ============================================================= -->
+          <g id="zone-emision">
+            <rect x="462" y="16" width="414" height="688" rx="16" fill="#F4F6FF" stroke="#818CF8" stroke-width="1.6"/>
+            <rect x="480" y="30" width="234" height="24" rx="12" fill="#E0E7FF"/>
+            <text x="492" y="46" font-size="10.5" font-weight="800" fill="#3730A3" letter-spacing="0.4">2. CÁLCULO, REVISIÓN Y ENVÍO</text>
+
+            <g class="node-group" data-node="v-calculo">
+              <rect x="488" y="84" width="362" height="114" rx="12" fill="#FFFFFF" stroke="#6366F1" stroke-width="1.6" filter="url(#cardShadow)"/>
+              <text x="504" y="112" font-size="13" font-weight="800" fill="#1E2448">Cálculo Exacto + IGV 18%</text>
+              <text x="504" y="134" font-size="10.5" fill="#475569">• Suma exacta sin errores de redondeo decimal</text>
+              <text x="504" y="153" font-size="10.5" fill="#475569">• Subtotal + IGV 18% = Total en PEN o USD</text>
+              <text x="504" y="172" font-size="10.5" fill="#475569">• Jamás mezcla Soles y Dólares en la misma valorización</text>
+            </g>
+
+            <g class="node-group" data-node="v-borrador">
+              <rect x="488" y="236" width="362" height="110" rx="12" fill="#1E2448" filter="url(#cardShadow)"/>
+              <rect x="752" y="246" width="84" height="18" rx="9" fill="#64748B"/>
+              <text x="794" y="258.5" text-anchor="middle" font-size="8.5" font-weight="800" fill="#FFFFFF">BORRADOR</text>
+              <text x="504" y="268" font-size="13" font-weight="700" fill="#FFFFFF">Estado: Borrador</text>
+              <text x="504" y="290" font-size="10.5" fill="#CBD5E1">• Permite agregar, editar o eliminar ítems libremente</text>
+              <text x="504" y="309" font-size="10.5" fill="#94A3B8">• Revisión interna de tarifas, placas y período</text>
+            </g>
+
+            <g class="node-group" data-node="v-pdf">
+              <rect x="488" y="384" width="362" height="110" rx="12" fill="#FFFFFF" stroke="#0EA5E9" stroke-width="1.6" filter="url(#cardShadow)"/>
+              <text x="504" y="412" font-size="13" font-weight="800" fill="#1E2448">Vista Previa y Sustento Imprimible</text>
+              <text x="504" y="434" font-size="10.5" fill="#475569">• Membrete oficial y cuentas bancarias de ACTIO Perú</text>
+              <text x="504" y="453" font-size="10.5" fill="#475569">• Detalle ordenado por concepto, placa y montos</text>
+              <text x="504" y="472" font-size="10.5" fill="#475569">• Listo para compartir con el cliente por correo o PDF</text>
+            </g>
+
+            <g class="node-group" data-node="v-enviada">
+              <rect x="488" y="532" width="362" height="122" rx="12" fill="#154354" stroke="#2DD4BF" stroke-width="1.8" filter="url(#cardShadow)"/>
+              <rect x="752" y="542" width="84" height="18" rx="9" fill="#0EA5E9"/>
+              <text x="794" y="554.5" text-anchor="middle" font-size="8.5" font-weight="800" fill="#FFFFFF">ENVIADA</text>
+              <text x="504" y="566" font-size="13" font-weight="700" fill="#FFFFFF">Estado: Enviada al Cliente</text>
+              <text x="504" y="588" font-size="10.5" fill="#CCFBF1">• Registra fecha de envío formal al cliente</text>
+              <text x="504" y="607" font-size="10.5" fill="#99F6E4">• Queda a la espera de conformidad u observaciones</text>
+              <text x="504" y="628" font-size="10" fill="#FDE68A" font-weight="700">Protegida contra cambios accidentales mientras se revisa</text>
+            </g>
+          </g>
+
+          <!-- ============================================================= -->
+          <!-- ZONA 3: RESPUESTA DEL CLIENTE Y CIERRE                        -->
+          <!-- ============================================================= -->
+          <g id="zone-cierre">
+            <rect x="898" y="16" width="482" height="688" rx="16" fill="#F8FAFC" stroke="#CBD5E1" stroke-width="1.6"/>
+            <rect x="916" y="30" width="238" height="24" rx="12" fill="#E2E8F0"/>
+            <text x="928" y="46" font-size="10.5" font-weight="800" fill="#334155" letter-spacing="0.4">3. CONFORMIDAD Y CIERRE FASE 1</text>
+
+            <g transform="translate(1254, 26)" filter="url(#pillShadow)">
+              <path d="M0,0 L4,14 L7.5,9.5 L13,9 Z" fill="#F59E0B"/>
+              <rect x="11" y="8" width="76" height="22" rx="11" fill="#F59E0B"/>
+              <text x="49" y="22.5" text-anchor="middle" font-size="10.5" font-weight="700" fill="#FFFFFF">Cliente</text>
+            </g>
+
+            <!-- Rombo Decisión -->
+            <g class="node-group" data-node="v-decision">
+              <polygon points="1138,108 1236,174 1138,240 1040,174" fill="#FFE4E6" stroke="#F43F5E" stroke-width="1.8" filter="url(#cardShadow)"/>
+              <text x="1138" y="166" text-anchor="middle" font-size="12" font-weight="800" fill="#1E2448">¿Cliente aprueba</text>
+              <text x="1138" y="184" text-anchor="middle" font-size="12" font-weight="800" fill="#1E2448">la valorización?</text>
+            </g>
+
+            <!-- Observada -->
+            <g class="node-group" data-node="v-observada">
+              <rect x="922" y="286" width="204" height="106" rx="12" fill="#FFF1F2" stroke="#FB7185" stroke-width="1.6" filter="url(#cardShadow)"/>
+              <rect x="1032" y="295" width="84" height="17" rx="8.5" fill="#F43F5E"/>
+              <text x="1074" y="307" text-anchor="middle" font-size="8.3" font-weight="800" fill="#FFFFFF">OBSERVADA</text>
+              <text x="936" y="328" font-size="12.5" font-weight="800" fill="#9F1239">Observada</text>
+              <text x="936" y="348" font-size="10" fill="#475569">Registra motivo de ajuste</text>
+              <text x="936" y="364" font-size="10" fill="#475569">y permite volver a Borrador</text>
+              <text x="936" y="380" font-size="10" fill="#BE123C" font-weight="700">o reenviar corregida</text>
+            </g>
+
+            <!-- Pospuesta -->
+            <g class="node-group" data-node="v-pospuesta">
+              <rect x="1150" y="286" width="204" height="106" rx="12" fill="#FFFFFF" stroke="#94A3B8" stroke-width="1.6" filter="url(#cardShadow)"/>
+              <rect x="1256" y="295" width="88" height="17" rx="8.5" fill="#64748B"/>
+              <text x="1300" y="307" text-anchor="middle" font-size="8.3" font-weight="800" fill="#FFFFFF">POSPUESTA</text>
+              <text x="1164" y="328" font-size="12.5" font-weight="800" fill="#334155">Pospuesta / No Cobrable</text>
+              <text x="1164" y="348" font-size="10" fill="#475569">Se pausa o cierra sin cobro</text>
+              <text x="1164" y="364" font-size="10" fill="#475569">manteniendo el motivo y</text>
+              <text x="1164" y="380" font-size="10" fill="#475569">trazabilidad completa</text>
+            </g>
+
+            <!-- Aprobada -->
+            <g class="node-group" data-node="v-aprobada">
+              <rect x="946" y="434" width="384" height="100" rx="12" fill="#1E2448" filter="url(#cardShadow)"/>
+              <rect x="1232" y="444" width="84" height="18" rx="9" fill="#10B981"/>
+              <text x="1274" y="456.5" text-anchor="middle" font-size="8.5" font-weight="800" fill="#FFFFFF">APROBADA</text>
+              <text x="964" y="466" font-size="13" font-weight="700" fill="#FFFFFF">Estado: Aprobada por Cliente</text>
+              <text x="964" y="488" font-size="10.5" fill="#CBD5E1">• Conformidad del cliente confirmada</text>
+              <text x="964" y="507" font-size="10.5" fill="#94A3B8">• Lista para adjuntar OC / HES / OS en Módulo 5</text>
+            </g>
+
+            <!-- Lista para Facturar -->
+            <g class="node-group" data-node="v-lista">
+              <rect x="946" y="566" width="384" height="106" rx="12" fill="#2E3192" filter="url(#cardShadow)"/>
+              <rect x="1212" y="576" width="104" height="18" rx="9" fill="#6366F1"/>
+              <text x="1264" y="588.5" text-anchor="middle" font-size="8.5" font-weight="800" fill="#FFFFFF">META FASE 1</text>
+              <text x="964" y="600" font-size="14" font-weight="800" fill="#FFFFFF">Lista para Facturar</text>
+              <text x="964" y="622" font-size="10.5" fill="#E0E7FF">• Expediente conciliado y aprobado para emisión</text>
+              <text x="964" y="641" font-size="10.5" fill="#C7D2FE">• Cierre del flujo de Valorización a Clientes</text>
+            </g>
+          </g>
+
+          <!-- ============================================================= -->
+          <!-- CONECTORES                                                    -->
+          <!-- ============================================================= -->
+          <g id="connectors" fill="none" stroke-linecap="round" stroke-linejoin="round">
+            <!-- Zona 1 vertical -->
+            <path d="M 230 184 V 217" stroke="#334155" stroke-width="1.7" marker-end="url(#arrowDark)"/>
+            <path d="M 230 342 V 375" stroke="#334155" stroke-width="1.7" marker-end="url(#arrowDark)"/>
+            <path d="M 230 508 V 541" stroke="#0EA5E9" stroke-width="1.5" stroke-dasharray="4 3" marker-end="url(#arrowTeal)"/>
+
+            <!-- Zona 1 -> Zona 2 -->
+            <path d="M 416 443 H 446 V 141 H 485" stroke="#334155" stroke-width="1.7" marker-end="url(#arrowDark)"/>
+
+            <!-- Zona 2 vertical -->
+            <path d="M 669 198 V 233" stroke="#334155" stroke-width="1.7" marker-end="url(#arrowDark)"/>
+            <path d="M 669 346 V 381" stroke="#334155" stroke-width="1.7" marker-end="url(#arrowDark)"/>
+            <path d="M 669 494 V 529" stroke="#334155" stroke-width="1.7" marker-end="url(#arrowDark)"/>
+
+            <!-- Zona 2 -> Zona 3 Decisión -->
+            <path d="M 850 593 H 882 V 174 H 1037" stroke="#334155" stroke-width="1.7" marker-end="url(#arrowDark)"/>
+
+            <!-- Decisión -> Observada -->
+            <path d="M 1088 206 V 256 H 1024 V 283" stroke="#E11D48" stroke-width="1.6" marker-end="url(#arrowRose)"/>
+            <rect x="996" y="246" width="56" height="17" rx="8.5" fill="#FFFFFF" stroke="#FECDD3" stroke-width="1"/>
+            <text x="1024" y="257.5" text-anchor="middle" font-size="8.8" font-weight="800" fill="#BE123C">Observa</text>
+
+            <!-- Decisión -> Pospuesta -->
+            <path d="M 1188 206 V 256 H 1252 V 283" stroke="#64748B" stroke-width="1.6" marker-end="url(#arrowDark)"/>
+            <rect x="1220" y="246" width="64" height="17" rx="8.5" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1"/>
+            <text x="1252" y="257.5" text-anchor="middle" font-size="8.8" font-weight="800" fill="#475569">Pospone</text>
+
+            <!-- Decisión -> Aprobada -->
+            <path d="M 1138 240 V 431" stroke="#0F766E" stroke-width="1.8" marker-end="url(#arrowTeal)"/>
+            <rect x="1110" y="398" width="56" height="18" rx="9" fill="#FFFFFF" stroke="#A7F3D0" stroke-width="1"/>
+            <text x="1138" y="410" text-anchor="middle" font-size="9" font-weight="800" fill="#047857">SÍ · OK</text>
+
+            <!-- Aprobada -> Lista para Facturar -->
+            <path d="M 1138 534 V 563" stroke="#2E3192" stroke-width="1.8" marker-end="url(#arrowDark)"/>
+
+            <!-- Observada -> vuelve a Borrador -->
+            <path d="M 922 339 H 866 V 291 H 853" stroke="#E11D48" stroke-width="1.5" stroke-dasharray="4 3" marker-end="url(#arrowRose)"/>
+          </g>
+        </svg>
+      </div>
+    </main>
+
+    <!-- NOTA ADHESIVA -->
+    <div id="stickyNote" class="sticky-note hidden">
+      <div class="sticky-note-head">
+        <span class="sticky-note-title">Estados de una Valorización</span>
+        <button id="closeSticky" type="button" class="icon-close">✕</button>
+      </div>
+      <ul>
+        <li><strong>Borrador:</strong> Edición libre de cabecera e ítems (manual o desde Excel).</li>
+        <li><strong>Enviada:</strong> Remitida al cliente para su revisión y conformidad.</li>
+        <li><strong>Observada:</strong> El cliente pidió ajustes; puede volver a Borrador y reenviarse.</li>
+        <li><strong>Aprobada → Lista para Facturar:</strong> Conformidad lista para emitir factura.</li>
+        <li><strong>Pospuesta:</strong> Cerrada o pausada sin cobro, con motivo registrado.</li>
+      </ul>
+    </div>
+
+    <!-- INSPECTOR DE NODO -->
+    <dialog id="inspector" class="inspector-card" closedby="any" aria-labelledby="inspTitle">
+      <div class="inspector-head">
+        <div>
+          <span id="inspTag" class="inspector-tag"></span>
+          <h3 id="inspTitle" class="inspector-title"></h3>
+        </div>
+        <button id="closeInspector" type="button" class="icon-close" aria-label="Cerrar">✕</button>
+      </div>
+      <div id="inspRoles" class="inspector-roles"></div>
+      <p id="inspDesc" class="inspector-desc"></p>
+      <div id="inspRules" class="inspector-rules"></div>
+      <div id="inspActions" class="inspector-actions">
+        <a id="inspDrillLink" class="btn-drilldown hidden" href="#">Ver detalle →</a>
+        <button id="inspCopyLink" type="button" class="btn-copy-link">Copiar enlace</button>
+      </div>
+    </dialog>
+
+    <!-- DICCIONARIO -->
+    <aside id="dictionaryDrawer" class="dictionary-drawer hidden" aria-label="Diccionario de procesos">
+      <div class="dictionary-head">
+        <div>
+          <h2>Diccionario de Procesos</h2>
+          <p class="dictionary-sub">Términos de negocio en lenguaje simple · ACTIO Perú</p>
+        </div>
+        <button id="closeDictionary" type="button" class="icon-close" aria-label="Cerrar diccionario">✕</button>
+      </div>
+      <div class="dictionary-nav-modules" id="dictionaryModules"></div>
+      <div class="dictionary-search-box">
+        <input id="dictionarySearch" class="dictionary-input" type="search" placeholder="Buscar: valorización, Excel, IGV, retén..." />
+      </div>
+      <div id="dictionaryList" class="dictionary-list"></div>
+    </aside>
+
+    <!-- LEYENDA -->
+    <footer class="miro-legend">
+      <div class="legend-item">
+        <span class="legend-swatch" style="background:#1E2448;"></span>
+        <span>Paso clave / Estado</span>
+      </div>
+      <div class="legend-item">
+        <span class="legend-swatch" style="background:#154354;border:1px solid #2DD4BF;"></span>
+        <span>Carga / Envío</span>
+      </div>
+      <div class="legend-item">
+        <span class="legend-diamond" style="background:#FFE4E6;border:1px solid #F43F5E;"></span>
+        <span>Decisión del cliente</span>
+      </div>
+      <div class="legend-item">
+        <span class="legend-swatch" style="background:#2E3192;"></span>
+        <span>Meta Fase 1</span>
+      </div>
+    </footer>
+
+    <!-- CONTROLES DE ZOOM -->
+    <div class="zoom-bar">
+      <button id="zoomOut" type="button" class="zoom-btn" title="Alejar">−</button>
+      <button id="zoomReset" type="button" class="zoom-readout" title="Restablecer vista">100%</button>
+      <button id="zoomIn" type="button" class="zoom-btn" title="Acercar">+</button>
+    </div>
+  </div>
+
+  <script src="_shared/glosario.js"></script>
+  <script src="_shared/miro-engine.js"></script>
+  <script>
+    ActioMiroBoard.init({
+      pageId: 'm4',
+      exportFilename: 'flujo-modulo-4-valorizaciones-actio.png',
+      nodeInfo: {
+        'v-origen': {
+          tag: 'Paso 1 · Inicio',
+          title: 'Origen de la Valorización',
+          roles: ['Administración', 'Comercial'],
+          desc: 'Una valorización puede generarse directamente desde una Cotización Aprobada (heredando cliente, sede, moneda y conceptos) o crearse manualmente desde cero.',
+          rules: [
+            'Desde Cotización Aprobada: acelera el trabajo y evita errores de transcripción.',
+            'Manual: ideal para valorizaciones periódicas de exceso de KM o mantenimientos correctivos.'
+          ],
+          href: '02-cotizaciones.html',
+          hrefLabel: 'Ver Módulo 2 (Cotizaciones) →'
+        },
+        'v-cabecera': {
+          tag: 'Paso 2 · Cabecera',
+          title: 'Datos de Cabecera y Período',
+          roles: ['Administración'],
+          desc: 'Define a qué cliente y sede corresponde la valorización, el tipo de servicio, el rango de fechas del período y la moneda única (Soles o Dólares).',
+          rules: [
+            'Genera un código correlativo automático usando el prefijo del cliente.',
+            'Tipos disponibles: Alquiler Regular, Servicio Spot, Exceso de KM y Correctivo / Adicional.'
+          ]
+        },
+        'v-items': {
+          tag: 'Paso 3 · Detalle',
+          title: 'Registro de Ítems y Conceptos',
+          roles: ['Administración', 'Operaciones'],
+          desc: 'Detalla cada línea a cobrar: días de alquiler regular o spot, kilómetros excedentes, unidades retén y mantenimientos correctivos o adicionales.',
+          rules: [
+            'Cada ítem puede vincularse a una placa de la flota y a fechas específicas.',
+            'El sistema calcula automáticamente el subtotal de cada línea.'
+          ]
+        },
+        'v-excel': {
+          tag: 'Atajo · Carga Masiva',
+          title: 'Importación desde Excel (Correctivos)',
+          roles: ['Administración', 'Operaciones'],
+          desc: 'Permite subir un archivo Excel (.xlsx) con el listado de reparaciones, repuestos o trabajos de taller para cargarlos en bloque dentro de la valorización.',
+          rules: [
+            'Valida el formato antes de importar para evitar montos inválidos o filas vacías.',
+            'Ahorra tiempo cuando hay decenas de líneas de mantenimiento correctivo.'
+          ]
+        },
+        'v-calculo': {
+          tag: 'Regla Financiera',
+          title: 'Cálculo Exacto + IGV 18%',
+          roles: ['Administración', 'Gerencia'],
+          desc: 'Calcula el subtotal general, el IGV (18%) y el total final usando aritmética decimal exacta en una sola moneda.',
+          rules: [
+            'Nunca suma Soles y Dólares dentro de la misma valorización.',
+            'Mantiene consistencia exacta entre lo que ve Administración y lo que se imprime.'
+          ]
+        },
+        'v-borrador': {
+          tag: 'Estado 1',
+          title: 'Estado: Borrador',
+          roles: ['Administración'],
+          desc: 'Estado inicial donde el equipo puede armar la valorización, revisar placas, ajustar precios y cargar ítems desde Excel antes de enviarla.',
+          rules: [
+            'Solo en Borrador (o al volver desde Observada) se permite editar el detalle.'
+          ]
+        },
+        'v-pdf': {
+          tag: 'Entregable',
+          title: 'Vista Previa y Sustento Imprimible',
+          roles: ['Administración', 'Cliente'],
+          desc: 'Genera el documento formal con el logo, RUC y cuentas bancarias de ACTIO Perú, detallando todos los conceptos y el total con IGV.',
+          rules: [
+            'Listo para imprimir o guardar en PDF y enviarlo al contacto de valorización del cliente.'
+          ]
+        },
+        'v-enviada': {
+          tag: 'Estado 2',
+          title: 'Estado: Enviada al Cliente',
+          roles: ['Administración', 'Cliente'],
+          desc: 'Marca formalmente que la valorización fue remitida al cliente y registra la fecha de envío para su seguimiento.',
+          rules: [
+            'Queda protegida contra ediciones accidentales mientras el cliente la revisa.'
+          ]
+        },
+        'v-decision': {
+          tag: 'Decisión del Cliente',
+          title: '¿Cliente aprueba la valorización?',
+          roles: ['Cliente', 'Administración'],
+          desc: 'El cliente revisa el sustento enviado y responde con su aprobación, observaciones de ajuste o postergación.',
+          rules: [
+            'Aprueba → Pasa a estado Aprobada.',
+            'Observa → Pasa a Observada y puede volver a Borrador para corregir y reenviar.',
+            'Pospone → Pasa a Pospuesta / No Cobrable con motivo registrado.'
+          ]
+        },
+        'v-observada': {
+          tag: 'Ciclo de Ajuste',
+          title: 'Estado: Observada',
+          roles: ['Administración', 'Cliente'],
+          desc: 'Registra las observaciones del cliente (por ejemplo, ajuste de días o kilómetros) y permite regresar a Borrador para corregir sin perder el historial.',
+          rules: [
+            'Mantiene trazabilidad de por qué se modificó una valorización enviada.'
+          ]
+        },
+        'v-pospuesta': {
+          tag: 'Cierre Controlado',
+          title: 'Estado: Pospuesta / No Cobrable',
+          roles: ['Administración', 'Gerencia'],
+          desc: 'Permite marcar una valorización que no se cobrará en este período o que fue cancelada, conservando el motivo para auditoría.',
+          rules: [
+            'Evita que queden valorizaciones abiertas indefinidamente en el tablero.'
+          ]
+        },
+        'v-aprobada': {
+          tag: 'Estado 3',
+          title: 'Estado: Aprobada por Cliente',
+          roles: ['Administración', 'Cliente'],
+          desc: 'Confirma que el cliente dio su visto bueno a los montos y conceptos de la valorización.',
+          rules: [
+            'Habilita el paso final hacia Lista para Facturar una vez completados los respaldos (OC/HES).'
+          ]
+        },
+        'v-lista': {
+          tag: 'Meta Fase 1',
+          title: 'Lista para Facturar',
+          roles: ['Administración', 'Gerencia'],
+          desc: 'Expediente completo, conciliado y aprobado por el cliente, listo para emitir la factura sin demoras ni rechazos.',
+          rules: [
+            'Marca el cierre exitoso del flujo de Valorización a Clientes en Fase 1.'
+          ],
+          href: 'index.html',
+          hrefLabel: 'Volver al Mapa General →'
+        }
+      }
+    });
+  </script>
+</body>
+</html>

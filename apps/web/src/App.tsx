@@ -4,6 +4,7 @@ import { ClientesPage } from './features/clientes/ClientesPage';
 import { CotizacionesPage } from './features/cotizaciones/CotizacionesPage';
 import { EmpresaPage } from './features/empresa/EmpresaPage';
 import { FlotaPage } from './features/flota/FlotaPage';
+import { ManualFlujoPage } from './features/manual-flujo/ManualFlujoPage';
 import { ProveedoresPage } from './features/proveedores/ProveedoresPage';
 import { ServiciosTarifariosPage } from './features/servicios-tarifarios/ServiciosTarifariosPage';
 import { ValorizacionesPage } from './features/valorizaciones/ValorizacionesPage';
@@ -18,6 +19,7 @@ function readSubmoduloFromLocation(): Submodulo {
   if (modulo === 'cotizaciones') return 'cotizaciones';
   if (modulo === 'valorizaciones') return 'valorizaciones';
   if (modulo === 'empresa') return 'empresa';
+  if (modulo === 'manual-flujo') return 'manual-flujo';
   return 'clientes';
 }
 
@@ -111,7 +113,7 @@ export function App() {
         onSelectSubmodulo={switchSubmodulo}
       />
 
-      <main className="app-main">
+      <main className={`app-main ${submodulo === 'manual-flujo' ? 'app-main--fluid' : ''}`}>
         {submodulo === 'proveedores' ? (
           <ProveedoresPage onOpenUnidad={openUnidadInFlota} />
         ) : submodulo === 'flota' ? (
@@ -131,6 +133,8 @@ export function App() {
           />
         ) : submodulo === 'empresa' ? (
           <EmpresaPage />
+        ) : submodulo === 'manual-flujo' ? (
+          <ManualFlujoPage />
         ) : (
           <ClientesPage />
         )}

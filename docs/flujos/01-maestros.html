@@ -339,7 +339,7 @@
     </div>
 
     <!-- INSPECTOR -->
-    <div id="inspector" class="inspector-card hidden" role="dialog" aria-label="Detalle del paso">
+    <dialog id="inspector" class="inspector-card" closedby="any" aria-labelledby="inspTitle">
       <div class="inspector-head">
         <div>
           <span id="inspTag" class="inspector-tag"></span>
@@ -354,7 +354,7 @@
         <a id="inspDrillLink" class="btn-drilldown hidden" href="#">Abrir módulo →</a>
         <button id="inspCopyLink" type="button" class="btn-copy-link">Copiar enlace</button>
       </div>
-    </div>
+    </dialog>
 
     <!-- DICCIONARIO -->
     <aside id="dictionaryDrawer" class="dictionary-drawer hidden" aria-label="Diccionario de procesos">
@@ -471,21 +471,21 @@
         },
         'm1-cuentas-prov': {
           tag: 'Ficha de Proveedor',
-          title: 'Cuentas Bancarias y Servicios',
+          title: 'Cuentas, Tarifas y Flota del Proveedor',
           roles: ['Administración', 'Operaciones'],
-          desc: 'Centraliza la información bancaria para pagar sin errores y qué servicios brinda cada proveedor.',
+          desc: 'Centraliza las cuentas bancarias, las tarifas pactadas y las unidades vinculadas a cada proveedor con vista previa fotográfica.',
           rules: [
             'Admite cuenta corriente, ahorros y cuenta de detracción Banco de la Nación.',
-            'Muestra las placas vinculadas a ese proveedor y su catálogo de servicios.'
+            'Permite gestionar tarifas de proveedor y navegar directo a cada unidad en Flota con retorno contextual.'
           ]
         },
         'm1-flota': {
           tag: 'Submódulo 1.3 · Listo',
           title: 'Flota y Unidades',
           roles: ['Operaciones'],
-          desc: 'Inventario de todas las placas, diferenciando claramente cuáles son propias de ACTIO Perú y cuáles son subarrendadas.',
+          desc: 'Inventario de todas las placas, diferenciando claramente cuáles son propias de ACTIO Perú y cuáles son subarrendadas, con registro fotográfico integrado.',
           rules: [
-            'Registra marca, modelo, tipo de vehículo, año, combustible y kilometraje.',
+            'Registra marca, modelo, tipo de vehículo, año, combustible, kilometraje y fotos de la unidad.',
             'Muestra el estado operativo: Disponible, En Servicio o En Mantenimiento.'
           ]
         },
@@ -502,9 +502,9 @@
         },
         'm1-tarifarios': {
           tag: 'Submódulo 1.4 · Listo',
-          title: 'Tarifarios y Catálogo de Servicios',
+          title: 'Servicios y Tarifarios',
           roles: ['Comercial', 'Gerencia'],
-          desc: 'Lista oficial de tarifas de alquiler y catálogo de servicios adicionales, viáticos o correctivos.',
+          desc: 'Catálogo de servicios adicionales/correctivos y lista oficial de tarifas de alquiler vinculadas a proveedores y modalidades.',
           rules: [
             'Separa tarifas de Plan Regular y Servicio Spot, con o sin conductor.',
             'Sirve como referencia rápida al momento de armar una cotización.'

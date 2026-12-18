@@ -21,7 +21,8 @@ export type Submodulo =
   | 'tarifarios'
   | 'cotizaciones'
   | 'valorizaciones'
-  | 'empresa';
+  | 'empresa'
+  | 'manual-flujo';
 
 export type HealthState =
   | { status: 'loading' }
@@ -193,8 +194,12 @@ export const NAV_AREAS: readonly NavAreaConfig[] = [
   },
 ] as const;
 
+function isConfigSubmodulo(submodulo: Submodulo): boolean {
+  return submodulo === 'empresa' || submodulo === 'manual-flujo';
+}
+
 function getActiveArea(submodulo: Submodulo): NavAreaConfig | null {
-  if (submodulo === 'empresa') return null;
+  if (isConfigSubmodulo(submodulo)) return null;
   const found = NAV_AREAS.find((area) => area.items.some((item) => item.submodulo === submodulo));
   return found ?? NAV_AREAS[NAV_AREAS.length - 1]!;
 }
@@ -567,6 +572,11 @@ export function AppNavigation({ submodulo, health, onSelectSubmodulo }: AppNavig
     onSelectSubmodulo('empresa');
   }, [closeAllMenus, onSelectSubmodulo]);
 
+  const handleSelectManualFlujo = useCallback(() => {
+    closeAllMenus();
+    onSelectSubmodulo('manual-flujo');
+  }, [closeAllMenus, onSelectSubmodulo]);
+
   const handleAreaPointerEnter = useCallback(
     (areaId: AreaId, event: ReactPointerEvent<HTMLLIElement>) => {
       if (!isWide || !supportsPopoverApi()) return;
@@ -822,14 +832,14 @@ export function AppNavigation({ submodulo, health, onSelectSubmodulo }: AppNavig
 
               {/* Configuración: ruedita a la derecha de Maestros en escritorio; opción separada al final en móvil */}
               <li
-                className={`nav-config-item ${submodulo === 'empresa' ? 'nav-config-item--active' : ''}`}
+                className={`nav-config-item ${isConfigSubmodulo(submodulo) ? 'nav-config-item--active' : ''}`}
               >
                 <button
                   type="button"
-                  className={`nav-config-trigger ${submodulo === 'empresa' ? 'nav-config-trigger--active' : ''}`}
-                  aria-current={submodulo === 'empresa' ? 'page' : undefined}
-                  aria-label={isWide ? 'Configuración — Datos de la Empresa' : undefined}
-                  title="Configuración · Datos de la Empresa"
+                  className={`nav-config-trigger ${isConfigSubmodulo(submodulo) ? 'nav-config-trigger--active' : ''}`}
+                  aria-current={isConfigSubmodulo(submodulo) ? 'page' : undefined}
+                  aria-label={isWide ? 'Configuración del Sistema' : undefined}
+                  title="Configuración del Sistema"
                   onClick={handleSelectConfig}
                 >
                   <span className="nav-config-icon" aria-hidden="true">
@@ -838,14 +848,14 @@ export function AppNavigation({ submodulo, health, onSelectSubmodulo }: AppNavig
                   <span className="nav-config-copy">
                     <span className="nav-dropdown-title-row">
                       <span className="nav-dropdown-title">Configuración</span>
-                      {submodulo === 'empresa' ? (
+                      {isConfigSubmodulo(submodulo) ? (
                         <span className="nav-item-badge nav-item-badge--current">Actual</span>
                       ) : (
-                        <span className="nav-item-badge nav-item-badge--ready">Empresa</span>
+                        <span className="nav-item-badge nav-item-badge--ready">Sistema</span>
                       )}
                     </span>
                     <span className="nav-dropdown-desc">
-                      Datos fiscales, logo y cuentas para documentos
+                      Datos de la empresa y Manual del Flujo
                     </span>
                   </span>
                 </button>
@@ -905,11 +915,19 @@ export function AppNavigation({ submodulo, health, onSelectSubmodulo }: AppNavig
             <div className="subbar-tabs">
               <button
                 type="button"
-                className="subbar-tab subbar-tab--active"
-                aria-current="page"
+                className={`subbar-tab ${submodulo === 'empresa' ? 'subbar-tab--active' : ''}`}
+                aria-current={submodulo === 'empresa' ? 'page' : undefined}
                 onClick={handleSelectConfig}
               >
                 <span>Datos de la Empresa</span>
+              </button>
+              <button
+                type="button"
+                className={`subbar-tab ${submodulo === 'manual-flujo' ? 'subbar-tab--active' : ''}`}
+                aria-current={submodulo === 'manual-flujo' ? 'page' : undefined}
+                onClick={handleSelectManualFlujo}
+              >
+                <span>Manual del Flujo</span>
               </button>
             </div>
             <span className="subbar-context" aria-hidden="true">

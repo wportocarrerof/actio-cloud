@@ -42,7 +42,7 @@
         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 1 0-5H20"/></svg>
         <span>Diccionario</span>
       </button>
-      <span class="pill-soft">Estado: ● En validación</span>
+      <span class="pill-soft">Estado: ✓ Listo</span>
       <span class="pill-primary">Fase 1 · ACTIO Perú</span>
     </div>
   </header>
@@ -389,7 +389,7 @@
     </div>
 
     <!-- INSPECTOR -->
-    <div id="inspector" class="inspector-card hidden" role="dialog" aria-label="Detalle del paso">
+    <dialog id="inspector" class="inspector-card" closedby="any" aria-labelledby="inspTitle">
       <div class="inspector-head">
         <div>
           <span id="inspTag" class="inspector-tag"></span>
@@ -404,7 +404,7 @@
         <a id="inspDrillLink" class="btn-drilldown hidden" href="#">Ir al módulo →</a>
         <button id="inspCopyLink" type="button" class="btn-copy-link">Copiar enlace</button>
       </div>
-    </div>
+    </dialog>
 
     <!-- DICCIONARIO -->
     <aside id="dictionaryDrawer" class="dictionary-drawer hidden" aria-label="Diccionario de procesos">
@@ -530,6 +530,7 @@
           desc: 'Toda cotización comienza en Borrador para poder armarla con calma, corregir precios o ajustar condiciones antes de enviarla.',
           rules: [
             'Registra fecha de emisión, fecha de vigencia, plazo de crédito y condiciones de pago.',
+            'Permite editar las condiciones generales directamente desde la cotización.',
             'Verifica al instante que el código de cotización no esté repetido.'
           ]
         },
@@ -582,8 +583,11 @@
           desc: 'Representa el acuerdo comercial cerrado con el cliente y sirve como respaldo directo para Operaciones y Valorizaciones.',
           rules: [
             'Queda protegida contra ediciones y eliminaciones para no alterar el acuerdo.',
+            'Permite generar directamente una Valorización a Cliente (Módulo 4.1) heredando sus datos.',
             'Si más adelante el cliente pide cambios, se usa la opción Duplicar.'
-          ]
+          ],
+          href: '04-valorizaciones.html',
+          hrefLabel: 'Ver flujo de Valorizaciones (4.1) →'
         },
         'c-rechazada': {
           tag: 'Cierre: Rechazada / Vencida',

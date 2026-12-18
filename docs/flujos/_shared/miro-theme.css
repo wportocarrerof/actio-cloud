@@ -393,21 +393,33 @@ body {
 }
 
 /* --------------------------------------------------------------------------
-   Inspector de Paso (al hacer clic en una tarjeta)
+   Inspector de Paso (modal nativo centrado al hacer clic en una tarjeta)
    -------------------------------------------------------------------------- */
-.inspector-card {
-  position: absolute;
-  bottom: 58px;
-  right: 16px;
-  z-index: 32;
-  width: 340px;
-  max-width: calc(100vw - 32px);
+dialog.inspector-card {
+  position: fixed;
+  inset: 0;
+  margin: auto;
+  width: min(440px, calc(100vw - 32px));
+  max-height: calc(100dvh - 32px);
+  overflow-y: auto;
   background: #FFFFFF;
   border: 1px solid #CBD5E1;
-  border-radius: 14px;
-  padding: 14px 16px;
-  box-shadow: 0 14px 32px rgba(15, 23, 42, 0.16);
+  border-radius: 16px;
+  padding: 18px 20px;
+  box-shadow: 0 24px 60px rgba(15, 23, 42, 0.24);
+  color: inherit;
   user-select: text;
+}
+
+dialog.inspector-card:modal {
+  overscroll-behavior: contain;
+}
+
+dialog.inspector-card::backdrop {
+  background: rgba(15, 23, 42, 0.36);
+  backdrop-filter: blur(2px);
+  overflow: hidden;
+  overscroll-behavior: contain;
 }
 
 .inspector-head {

@@ -18,7 +18,6 @@
     let activePointerId = null;
     let pointerCaptured = false;
     let didDrag = false;
-    let downNodeKey = null;
     let dragStartX = 0;
     let dragStartY = 0;
     let panStartX = 0;
@@ -107,6 +106,7 @@
 
     // Pointer Drag to Pan (mouse & touch) + reliable single-click selection
     const DRAG_THRESHOLD_PX = 8;
+    let suppressNextClick = false;
 
     canvasViewport.addEventListener('pointerdown', (e) => {
       if (e.button !== 0 && e.pointerType === 'mouse') return;
@@ -114,8 +114,6 @@
       activePointerId = e.pointerId;
       pointerCaptured = false;
       didDrag = false;
-      const targetNode = e.target && e.target.closest ? e.target.closest('.node-group') : null;
-      downNodeKey = targetNode ? targetNode.dataset.node || null : null;
       dragStartX = e.clientX;
       dragStartY = e.clientY;
       panStartX = panX;
@@ -148,12 +146,10 @@
       if (e && e.pointerId !== undefined && e.pointerId !== activePointerId) return;
 
       const wasDrag = didDrag;
-      const clickedKey = downNodeKey;
 
       isPointerDown = false;
       activePointerId = null;
       didDrag = false;
-      downNodeKey = null;
       canvasViewport.classList.remove('is-panning');
 
       if (pointerCaptured && e && e.pointerId !== undefined) {
@@ -167,18 +163,32 @@
       }
       pointerCaptured = false;
 
-      if (!isCancel && !wasDrag) {
-        if (clickedKey && nodeInfo[clickedKey]) {
-          if (selectedNodeKey === clickedKey) {
-            clearSelection();
-          } else {
-            selectNode(clickedKey, true);
-          }
-        } else {
-          clearSelection();
-        }
+      if (!isCancel && wasDrag) {
+        suppressNextClick = true;
+        setTimeout(() => {
+          suppressNextClick = false;
+        }, 0);
       }
     }
+
+    canvasViewport.addEventListener('click', (e) => {
+      if (suppressNextClick) {
+        suppressNextClick = false;
+        return;
+      }
+      const targetNode = e.target && e.target.closest ? e.target.closest('.node-group') : null;
+      const clickedKey = targetNode ? targetNode.dataset.node || null : null;
+
+      if (clickedKey && nodeInfo[clickedKey]) {
+        if (selectedNodeKey === clickedKey) {
+          clearSelection();
+        } else {
+          selectNode(clickedKey, true);
+        }
+      } else {
+        clearSelection();
+      }
+    });
 
     window.addEventListener('pointerup', (e) => finishPointer(e, false));
     window.addEventListener('pointercancel', (e) => finishPointer(e, true));
@@ -274,18 +284,37 @@
       roleSelect.addEventListener('change', () => {
         activeRole = roleSelect.value;
         roleSelect.classList.toggle('filtered', activeRole !== 'ALL');
-        selectedNodeKey = null;
-        if (inspector) inspector.classList.add('hidden');
-        applyNodeHighlights();
+        clearSelection();
       });
     }
 
     // -----------------------------------------------------------------------
     // Inspector & Deep-link Handling
     // -----------------------------------------------------------------------
+    const isNativeDialog =
+      inspector && typeof HTMLDialogElement !== 'undefined' && inspector instanceof HTMLDialogElement;
+
+    function closeInspectorEl() {
+      if (!inspector) return;
+      if (isNativeDialog) {
+        if (inspector.open) inspector.close();
+      } else {
+        inspector.classList.add('hidden');
+      }
+    }
+
+    function openInspectorEl() {
+      if (!inspector) return;
+      if (isNativeDialog) {
+        if (!inspector.open) inspector.showModal();
+      } else {
+        inspector.classList.remove('hidden');
+      }
+    }
+
     function clearSelection() {
       selectedNodeKey = null;
-      if (inspector) inspector.classList.add('hidden');
+      closeInspectorEl();
       applyNodeHighlights();
     }
 
@@ -367,7 +396,7 @@
       }
 
       if (actionsBox) actionsBox.classList.remove('hidden');
-      inspector.classList.remove('hidden');
+      openInspectorEl();
 
       if (updateHash) {
         try {
@@ -402,6 +431,38 @@
     if (inspector) {
       inspector.addEventListener('pointerdown', (e) => e.stopPropagation());
       inspector.addEventListener('click', (e) => e.stopPropagation());
+
+      if (isNativeDialog) {
+        inspector.addEventListener('close', () => {
+          if (selectedNodeKey !== null) {
+            selectedNodeKey = null;
+            applyNodeHighlights();
+          }
+        });
+
+        // Light-dismiss fallback for browsers without native closedby="any" support (e.g. Safari)
+        if (!('closedBy' in HTMLDialogElement.prototype)) {
+          const isOutside = (ev) => {
+            const r = inspector.getBoundingClientRect();
+            return (
+              ev.clientX < r.left ||
+              ev.clientX > r.right ||
+              ev.clientY < r.top ||
+              ev.clientY > r.bottom
+            );
+          };
+          let pressedOutside = false;
+          inspector.addEventListener('pointerdown', (ev) => {
+            pressedOutside = isOutside(ev);
+          });
+          inspector.addEventListener('pointerup', (ev) => {
+            if (pressedOutside && isOutside(ev)) {
+              clearSelection();
+            }
+            pressedOutside = false;
+          });
+        }
+      }
     }
     if (stickyNote) {
       stickyNote.addEventListener('click', (e) => e.stopPropagation());
